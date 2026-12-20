@@ -1,0 +1,21 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { AuthModule } from './auth/auth.module';
+import { PrismaModule } from './prisma/prisma.module';
+import { SocialModule } from './social/social.module';
+import { WalletModule } from './wallet/wallet.module';
+import { RealtimeModule } from './realtime/realtime.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
+    PrismaModule,
+    AuthModule,
+    SocialModule,
+    WalletModule,
+    RealtimeModule,
+  ],
+})
+export class AppModule {}

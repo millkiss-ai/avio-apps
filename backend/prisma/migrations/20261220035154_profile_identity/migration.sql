@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "Profile" ADD COLUMN     "uniqueId" TEXT NOT NULL DEFAULT '420957910';

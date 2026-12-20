@@ -1,0 +1,166 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+  BANNED
+  DELETED
+}
+
+enum TransactionType {
+  COIN_PURCHASE
+  GIFT_SENT
+  GIFT_RECEIVED
+  WITHDRAWAL
+  REFUND
+  SUBSCRIPTION
+}
+
+model User {
+  id            String         @id @default(cuid())
+  email         String?        @unique
+  phone         String?        @unique
+  username      String         @unique
+  passwordHash  String
+  status        AccountStatus  @default(ACTIVE)
+  dateOfBirth   DateTime?
+  country       String?
+  language      String         @default("en")
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  profile       Profile?
+  wallet        Wallet?
+  refreshTokens RefreshToken[]
+  posts         Post[]
+  sentFollows   Follow[]       @relation("sentFollows")
+  receivedFollows Follow[]     @relation("receivedFollows")
+  conversations ConversationMember[]
+  messages      Message[]
+  sentLedger    LedgerEntry[]  @relation("ledgerActor")
+}
+
+model Profile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  displayName String
+  uniqueId    String   @default("420957910")
+  biography   String   @default("")
+  avatarUrl   String?
+  coverUrl    String?
+  interests   String[]
+  age         Int?
+  distanceKm  Int?
+  relationshipStatus String @default("Single")
+  isPrivate   Boolean  @default(false)
+  isVerified  Boolean  @default(false)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Follow {
+  id          String   @id @default(cuid())
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+  follower    User     @relation("sentFollows", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("receivedFollows", fields: [followingId], references: [id], onDelete: Cascade)
+  @@unique([followerId, followingId])
+}
+
+model Post {
+  id        String    @id @default(cuid())
+  authorId  String
+  text      String
+  mediaUrls String[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments  Comment[]
+  likes     Like[]
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  postId    String
+  authorId  String
+  text      String
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+}
+
+model Like {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  @@unique([postId, userId])
+}
+
+model Conversation {
+  id        String               @id @default(cuid())
+  createdAt DateTime             @default(now())
+  members   ConversationMember[]
+  messages  Message[]
+}
+
+model ConversationMember {
+  conversationId String
+  userId         String
+  joinedAt       DateTime @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([conversationId, userId])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  senderId       String
+  text           String
+  mediaUrl       String?
+  createdAt      DateTime     @default(now())
+  editedAt       DateTime?
+  deletedAt      DateTime?
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+}
+
+model Wallet {
+  id        String        @id @default(cuid())
+  userId    String        @unique
+  balance   BigInt        @default(0)
+  updatedAt DateTime      @updatedAt
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entries   LedgerEntry[]
+}
+
+model LedgerEntry {
+  id            String          @id @default(cuid())
+  walletId      String
+  actorId       String?
+  type          TransactionType
+  amount        BigInt
+  balanceAfter  BigInt
+  providerRef   String?
+  idempotencyKey String         @unique
+  createdAt     DateTime        @default(now())
+  wallet        Wallet          @relation(fields: [walletId], references: [id])
+  actor         User?           @relation("ledgerActor", fields: [actorId], references: [id])
+}

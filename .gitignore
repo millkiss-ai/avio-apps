@@ -1,0 +1,16 @@
+.env
+node_modules/
+dist/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+coverage/
+.idea/
+.vscode/
+backend/.env
+backend/dist/
+backend/node_modules/
+mobile/build/
+mobile/.dart_tool/

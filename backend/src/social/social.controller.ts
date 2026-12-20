@@ -1,0 +1,70 @@
+import { Body, Controller, Delete, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { SocialService } from './social.service';
+
+@UseGuards(JwtAuthGuard)
+@Controller()
+export class SocialController {
+  constructor(private readonly social: SocialService) {}
+
+  @Get('discover')
+  discover(@Query('search') search?: string) {
+    return this.social.discover(search);
+  }
+
+  @Get('feed')
+  feed() {
+    return this.social.feed();
+  }
+
+  @Post('posts')
+  createPost(@Req() req: any, @Body() body: { text: string; mediaUrls?: string[] }) {
+    return this.social.createPost(req.user.userId, body);
+  }
+
+  @Post('posts/:postId/like')
+  like(@Req() req: any, @Param('postId') postId: string) {
+    return this.social.like(req.user.userId, postId);
+  }
+
+  @Post('posts/:postId/comments')
+  comment(@Req() req: any, @Param('postId') postId: string, @Body() body: { text: string }) {
+    return this.social.comment(req.user.userId, postId, body.text);
+  }
+
+  @Post('users/:userId/follow')
+  follow(@Req() req: any, @Param('userId') userId: string) {
+    return this.social.follow(req.user.userId, userId);
+  }
+
+  @Delete('users/:userId/follow')
+  unfollow(@Req() req: any, @Param('userId') userId: string) {
+    return this.social.unfollow(req.user.userId, userId);
+  }
+
+  @Get('conversations')
+  conversations(@Req() req: any) {
+    return this.social.conversations(req.user.userId);
+  }
+
+  @Post('users/me/profile')
+  updateProfile(
+    @Req() req: any,
+    @Body() body: {
+      displayName?: string;
+      biography?: string;
+      avatarUrl?: string;
+      interests?: string[];
+      age?: number;
+      relationshipStatus?: string;
+      isPrivate?: boolean;
+    },
+  ) {
+    return this.social.updateProfile(req.user.userId, body);
+  }
+
+  @Post('conversations/:conversationId/messages')
+  sendMessage(@Req() req: any, @Param('conversationId') conversationId: string, @Body() body: { text: string }) {
+    return this.social.sendMessage(req.user.userId, conversationId, body.text);
+  }
+}
