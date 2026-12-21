@@ -33,6 +33,21 @@ npm run start:dev
 
 The API runs at `http://localhost:3000`.
 
+## Test accounts
+
+The seed creates 500 accounts:
+
+- Main account: `nova@pulse.local` / `Pulse!123`
+- Test accounts: `test001@pulse.test` through `test498@pulse.test`
+- Shared test password: `Pulse!123`
+
+To regenerate or add test accounts safely:
+
+```powershell
+cd backend
+npm run prisma:seed
+```
+
 ## Mobile setup
 
 ```powershell
