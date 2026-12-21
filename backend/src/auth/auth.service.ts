@@ -53,6 +53,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
     if (user.status !== 'ACTIVE') throw new UnauthorizedException('Account is not active');
+    await this.prisma.user.update({ where: { id: user.id }, data: { lastActiveAt: new Date() } });
     return this.issueSession(user.id);
   }
 
@@ -62,6 +63,9 @@ export class AuthService {
       include: { profile: true, wallet: true },
     });
     if (!user) throw new UnauthorizedException('Account not found');
+    await this.prisma.user
+      .update({ where: { id: userId }, data: { lastActiveAt: new Date() } })
+      .catch(() => undefined);
     const { passwordHash: _passwordHash, ...safeUser } = user;
     return {
       ...safeUser,

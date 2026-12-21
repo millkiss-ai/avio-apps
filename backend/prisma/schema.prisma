@@ -35,6 +35,7 @@ model User {
   dateOfBirth   DateTime?
   country       String?
   language      String         @default("en")
+  lastActiveAt  DateTime?
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
   profile       Profile?
@@ -46,6 +47,10 @@ model User {
   conversations ConversationMember[]
   messages      Message[]
   sentLedger    LedgerEntry[]  @relation("ledgerActor")
+
+  @@index([country])
+  @@index([lastActiveAt])
+  @@index([createdAt])
 }
 
 model Profile {
@@ -65,7 +70,12 @@ model Profile {
   location           String?
   isPrivate   Boolean  @default(false)
   isVerified  Boolean  @default(false)
+  rank        Int      @default(0)
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([rank])
+  @@index([age])
+  @@index([distanceKm])
 }
 
 model RefreshToken {

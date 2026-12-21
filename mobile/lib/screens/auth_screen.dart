@@ -38,6 +38,11 @@ class _AuthScreenState extends State<AuthScreen> {
       } else {
         await api.login(_identifier.text.trim(), _password.text);
       }
+      if (mounted && Navigator.of(context).canPop()) {
+        // The app root swaps to MainShell once a session exists; drop the
+        // pushed auth route so it does not keep covering the home screen.
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
     } catch (error) {
       setState(() {
         if (error is DioException) {

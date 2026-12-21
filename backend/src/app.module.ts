@@ -6,6 +6,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { SocialModule } from './social/social.module';
 import { WalletModule } from './wallet/wallet.module';
 import { RealtimeModule } from './realtime/realtime.module';
+import { DiscoveryModule } from './discovery/discovery.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { RealtimeModule } from './realtime/realtime.module';
     SocialModule,
     WalletModule,
     RealtimeModule,
+    DiscoveryModule,
   ],
 })
 export class AppModule {}
