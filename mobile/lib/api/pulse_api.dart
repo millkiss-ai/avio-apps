@@ -78,11 +78,23 @@ class PulseApi extends ChangeNotifier {
     await restoreSession();
   }
 
-  Future<List<dynamic>> getDiscover([String? search]) async {
+  Future<List<dynamic>> getDiscover([
+    String? search,
+    String sort = 'recommended',
+    String? country,
+    int? ageMin,
+    int? ageMax,
+    bool onlineOnly = false,
+  ]) async {
     final response = await dio.get('/discover', queryParameters: {
       if (search != null) 'search': search,
       'take': 500,
       'skip': 0,
+      'sort': sort,
+      if (country != null) 'country': country,
+      if (ageMin != null) 'ageMin': ageMin,
+      if (ageMax != null) 'ageMax': ageMax,
+      'online': onlineOnly ? 'true' : 'false',
     });
     return response.data as List<dynamic>;
   }

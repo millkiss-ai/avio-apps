@@ -12,11 +12,21 @@ export class SocialController {
     @Query('search') search?: string,
     @Query('take') take?: string,
     @Query('skip') skip?: string,
+    @Query('sort') sort?: string,
+    @Query('online') online?: string,
+    @Query('country') country?: string,
+    @Query('ageMin') ageMin?: string,
+    @Query('ageMax') ageMax?: string,
   ) {
     return this.social.discover(
       search,
       take ? Math.min(Math.max(Number(take), 1), 500) : 50,
       skip ? Math.max(Number(skip), 0) : 0,
+      sort,
+      online,
+      country,
+      ageMin ? Number(ageMin) : undefined,
+      ageMax ? Number(ageMax) : undefined,
     );
   }
 

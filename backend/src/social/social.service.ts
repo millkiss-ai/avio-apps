@@ -5,14 +5,41 @@ import { PrismaService } from '../prisma/prisma.service';
 export class SocialService {
   constructor(private readonly prisma: PrismaService) {}
 
-  discover(search?: string, take = 50, skip = 0) {
+  discover(
+    search?: string,
+    take = 50,
+    skip = 0,
+    sort?: string,
+    online?: string,
+    country?: string,
+    ageMin?: number,
+    ageMax?: number,
+  ) {
+    const where: any = {};
+    if (search) {
+      where.OR = [
+        { username: { contains: search, mode: 'insensitive' } },
+        { profile: { displayName: { contains: search, mode: 'insensitive' } } },
+      ];
+    }
+    if (country) {
+      where.country = country;
+    }
+    if (ageMin !== undefined || ageMax !== undefined) {
+      where.profile = {
+        ...(where.profile ?? {}),
+        age: {
+          ...(ageMin !== undefined ? { gte: ageMin } : {}),
+          ...(ageMax !== undefined ? { lte: ageMax } : {}),
+        },
+      };
+    }
+    if (online === 'true') {
+      where.status = 'ACTIVE';
+    }
+
     return this.prisma.user.findMany({
-      where: search ? {
-        OR: [
-          { username: { contains: search, mode: 'insensitive' } },
-          { profile: { displayName: { contains: search, mode: 'insensitive' } } },
-        ],
-      } : undefined,
+      where: Object.keys(where).length ? where : undefined,
       select: {
         id: true,
         username: true,
@@ -20,6 +47,11 @@ export class SocialService {
         status: true,
         profile: true,
       },
+      orderBy: sort === 'new'
+        ? { createdAt: 'desc' }
+        : sort === 'recommended'
+          ? [{ status: 'asc' }, { createdAt: 'desc' }]
+          : { createdAt: 'desc' },
       take,
       skip,
     });
