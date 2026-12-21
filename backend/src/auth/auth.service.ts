@@ -9,9 +9,11 @@ export class AuthService {
   constructor(private readonly prisma: PrismaService, private readonly jwt: JwtService) {}
 
   async register(body: {
+    fullName?: string;
+    username: string;
+    gender?: string;
     email?: string;
     phone?: string;
-    username: string;
     password: string;
     dateOfBirth?: string;
     country?: string;
@@ -27,13 +29,15 @@ export class AuthService {
 
     const user = await this.prisma.user.create({
       data: {
+        fullName: body.fullName,
+        gender: body.gender,
         email: body.email,
         phone: body.phone,
         username: body.username,
         passwordHash: await bcrypt.hash(body.password, 12),
         dateOfBirth: dob,
         country: body.country,
-        profile: { create: { displayName: body.username } },
+        profile: { create: { displayName: body.fullName?.trim() || body.username } },
         wallet: { create: { balance: 0 } },
       },
       include: { profile: true },

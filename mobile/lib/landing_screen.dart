@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'screens/auth_screen.dart';
+import 'screens/onboarding_screen.dart';
 
 class LandingScreen extends StatelessWidget {
   const LandingScreen({super.key});
@@ -121,7 +121,7 @@ class _LandingCopy extends StatelessWidget {
         OutlinedButton(
           onPressed: () {
             Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const AuthScreen()),
+              MaterialPageRoute<void>(builder: (_) => const WelcomeScreen()),
             );
           },
           style: OutlinedButton.styleFrom(
@@ -151,7 +151,7 @@ class _LandingCopy extends StatelessWidget {
             onPressed: () {
               Navigator.pop(dialogContext);
               Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const AuthScreen()),
+                MaterialPageRoute<void>(builder: (_) => const WelcomeScreen()),
               );
             },
             child: const Text('Use web app'),

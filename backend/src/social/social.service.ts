@@ -129,13 +129,17 @@ export class SocialService {
       interests?: string[];
       age?: number;
       relationshipStatus?: string;
+      relationshipIntent?: string;
+      preferredLanguage?: string;
+      location?: string;
+      country?: string;
       isPrivate?: boolean;
     },
   ) {
     if (body.age !== undefined && (!Number.isInteger(body.age) || body.age < 18 || body.age > 90)) {
       throw new BadRequestException('Age must be between 18 and 90');
     }
-    return this.prisma.profile.update({
+    const profile = await this.prisma.profile.update({
       where: { userId },
       data: {
         displayName: body.displayName,
@@ -144,9 +148,19 @@ export class SocialService {
         interests: body.interests,
         age: body.age,
         relationshipStatus: body.relationshipStatus,
+        relationshipIntent: body.relationshipIntent,
+        preferredLanguage: body.preferredLanguage,
+        location: body.location,
         isPrivate: body.isPrivate,
       },
     });
+    if (body.country) {
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: { country: body.country },
+      });
+    }
+    return profile;
   }
 
   async sendMessage(senderId: string, conversationId: string, text: string) {

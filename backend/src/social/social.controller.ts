@@ -75,6 +75,10 @@ export class SocialController {
       interests?: string[];
       age?: number;
       relationshipStatus?: string;
+      relationshipIntent?: string;
+      preferredLanguage?: string;
+      location?: string;
+      country?: string;
       isPrivate?: boolean;
     },
   ) {
