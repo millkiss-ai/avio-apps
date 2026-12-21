@@ -8,8 +8,16 @@ export class SocialController {
   constructor(private readonly social: SocialService) {}
 
   @Get('discover')
-  discover(@Query('search') search?: string) {
-    return this.social.discover(search);
+  discover(
+    @Query('search') search?: string,
+    @Query('take') take?: string,
+    @Query('skip') skip?: string,
+  ) {
+    return this.social.discover(
+      search,
+      take ? Math.min(Math.max(Number(take), 1), 500) : 50,
+      skip ? Math.max(Number(skip), 0) : 0,
+    );
   }
 
   @Get('feed')
@@ -45,6 +53,16 @@ export class SocialController {
   @Get('conversations')
   conversations(@Req() req: any) {
     return this.social.conversations(req.user.userId);
+  }
+
+  @Post('conversations/with/:userId')
+  startConversation(@Req() req: any, @Param('userId') userId: string) {
+    return this.social.startConversation(req.user.userId, userId);
+  }
+
+  @Get('conversations/:conversationId/messages')
+  messages(@Req() req: any, @Param('conversationId') conversationId: string) {
+    return this.social.messages(req.user.userId, conversationId);
   }
 
   @Post('users/me/profile')

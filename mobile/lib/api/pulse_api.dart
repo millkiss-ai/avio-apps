@@ -81,6 +81,8 @@ class PulseApi extends ChangeNotifier {
   Future<List<dynamic>> getDiscover([String? search]) async {
     final response = await dio.get('/discover', queryParameters: {
       if (search != null) 'search': search,
+      'take': 500,
+      'skip': 0,
     });
     return response.data as List<dynamic>;
   }
@@ -96,5 +98,31 @@ class PulseApi extends ChangeNotifier {
 
   Future<void> follow(String userId) async {
     await dio.post('/users/$userId/follow');
+  }
+
+  Future<List<dynamic>> getConversations() async {
+    final response = await dio.get('/conversations');
+    return response.data as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> startConversation(String userId) async {
+    final response = await dio.post('/conversations/with/$userId');
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<List<dynamic>> getMessages(String conversationId) async {
+    final response = await dio.get('/conversations/$conversationId/messages');
+    return response.data as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> sendConversationMessage(
+    String conversationId,
+    String text,
+  ) async {
+    final response = await dio.post(
+      '/conversations/$conversationId/messages',
+      data: {'text': text},
+    );
+    return response.data as Map<String, dynamic>;
   }
 }

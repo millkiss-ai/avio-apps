@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'api/pulse_api.dart';
-import 'screens/auth_screen.dart';
 import 'screens/main_shell.dart';
+import 'landing_screen.dart';
 
 class PulseApp extends StatefulWidget {
   const PulseApp({super.key});
@@ -40,7 +40,7 @@ class _PulseAppState extends State<PulseApp> {
       home: !_restored
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
           : api.currentUser == null
-              ? const AuthScreen()
+          ? const LandingScreen()
               : const MainShell(),
     );
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'discover_screen.dart';
 import 'feed_screen.dart';
 import 'profile_screen.dart';
+import 'chat_screen.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -18,7 +19,7 @@ class _MainShellState extends State<MainShell> {
     final pages = const [
       FeedScreen(),
       DiscoverScreen(),
-      _MessagesPlaceholder(),
+      ChatScreen(),
       ProfileScreen(),
     ];
     return Scaffold(
@@ -49,16 +50,4 @@ class _MainShellState extends State<MainShell> {
   }
 }
 
-class _MessagesPlaceholder extends StatelessWidget {
-  const _MessagesPlaceholder();
-  @override
-  Widget build(BuildContext context) {
-    return const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-      Icon(Icons.forum_outlined, size: 52),
-      SizedBox(height: 12),
-      Text('Messages'),
-      Text('Real-time conversations are ready on the API'),
-    ]));
-  }
-}
 

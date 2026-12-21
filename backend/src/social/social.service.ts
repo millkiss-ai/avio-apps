@@ -5,7 +5,7 @@ import { PrismaService } from '../prisma/prisma.service';
 export class SocialService {
   constructor(private readonly prisma: PrismaService) {}
 
-  discover(search?: string) {
+  discover(search?: string, take = 50, skip = 0) {
     return this.prisma.user.findMany({
       where: search ? {
         OR: [
@@ -20,7 +20,8 @@ export class SocialService {
         status: true,
         profile: true,
       },
-      take: 50,
+      take,
+      skip,
     });
   }
 
@@ -73,6 +74,49 @@ export class SocialService {
     return this.prisma.conversation.findMany({
       where: { members: { some: { userId } } },
       include: { members: { include: { user: { include: { profile: true } } } }, messages: { orderBy: { createdAt: 'desc' }, take: 1 } },
+    });
+  }
+
+  async startConversation(userId: string, otherUserId: string) {
+    if (userId === otherUserId) throw new BadRequestException('Cannot start a conversation with yourself');
+    await this.ensureUser(otherUserId);
+
+    const existing = await this.prisma.conversation.findFirst({
+      where: {
+        AND: [
+          { members: { some: { userId } } },
+          { members: { some: { userId: otherUserId } } },
+        ],
+      },
+      include: {
+        members: { include: { user: { include: { profile: true } } } },
+        messages: { orderBy: { createdAt: 'desc' }, take: 20 },
+      },
+    });
+    if (existing) return existing;
+
+    return this.prisma.conversation.create({
+      data: {
+        members: {
+          create: [{ userId }, { userId: otherUserId }],
+        },
+      },
+      include: {
+        members: { include: { user: { include: { profile: true } } } },
+        messages: true,
+      },
+    });
+  }
+
+  async messages(userId: string, conversationId: string) {
+    const member = await this.prisma.conversationMember.findUnique({
+      where: { conversationId_userId: { conversationId, userId } },
+    });
+    if (!member) throw new NotFoundException('Conversation not found');
+    return this.prisma.message.findMany({
+      where: { conversationId, deletedAt: null },
+      include: { sender: { include: { profile: true } } },
+      orderBy: { createdAt: 'asc' },
     });
   }
 
