@@ -2,12 +2,17 @@ import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
-import { json } from 'express';
+import { json, urlencoded } from 'express';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
-  app.getHttpAdapter().getInstance().use(json({ limit: '10mb' }));
+  // Profile gallery uploads travel as base64 data URLs inside JSON, so the
+  // body limit is raised (photos up to 5 MB, videos up to 12 MB). Registering
+  // our own parsers requires turning Nest's default 100 kb parser off.
+  const app = await NestFactory.create(AppModule, { bodyParser: false });
+  const http = app.getHttpAdapter().getInstance();
+  http.use(json({ limit: '20mb' }));
+  http.use(urlencoded({ extended: true, limit: '20mb' }));
   app.setGlobalPrefix('api');
   app.use(helmet());
   app.enableCors({

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../api/pulse_api.dart';
 import '../widgets/person_widgets.dart';
 import 'chat_thread_screen.dart';
+import 'user_profile_screen.dart';
 
 /// Page 14 — Search users by username, country, city, age, gender or interests.
 class UserSearchScreen extends StatefulWidget {
@@ -118,6 +119,14 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
         );
       }
     }
+  }
+
+  void _openProfile(Map<String, dynamic> user) {
+    final username = user['username'] as String?;
+    if (username == null || username.isEmpty) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => UserProfileScreen(username: username)),
+    );
   }
 
   @override
@@ -311,7 +320,12 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
               ..._results.map(
                 (user) => PersonResultTile(
                   user: user,
-                  onTap: () => showPersonSheet(context, user, onMessage: () => _openChat(user)),
+                  onTap: () => showPersonSheet(
+                    context,
+                    user,
+                    onMessage: () => _openChat(user),
+                    onViewProfile: () => _openProfile(user),
+                  ),
                   onMessage: () => _openChat(user),
                 ),
               ),

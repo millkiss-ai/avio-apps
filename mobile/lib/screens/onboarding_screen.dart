@@ -482,7 +482,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   Uint8List? _mainPhoto;
   final List<Uint8List?> _photos = List<Uint8List?>.filled(5, null);
   final Set<String> _interests = {};
-  String _intent = 'Long-term relationship';
+  String _intent = 'Looking for a Serious Relationship';
   String _language = 'English';
   String _country = 'United States';
 
@@ -644,11 +644,11 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
               initialValue: _intent,
               decoration: const InputDecoration(border: OutlineInputBorder()),
               items: const [
-                DropdownMenuItem(value: 'Long-term relationship', child: Text('Long-term relationship')),
-                DropdownMenuItem(value: 'Something casual', child: Text('Something casual')),
-                DropdownMenuItem(value: 'Life partner', child: Text('Life partner')),
-                DropdownMenuItem(value: 'New friends', child: Text('New friends')),
-                DropdownMenuItem(value: 'Not sure yet', child: Text('Not sure yet')),
+                DropdownMenuItem(value: 'Looking for Love', child: Text('Looking for Love')),
+                DropdownMenuItem(value: 'Looking for Friendship', child: Text('Looking for Friendship')),
+                DropdownMenuItem(value: 'Looking for a Serious Relationship', child: Text('Looking for a Serious Relationship')),
+                DropdownMenuItem(value: 'Looking for Marriage', child: Text('Looking for Marriage')),
+                DropdownMenuItem(value: 'Not Looking for a Relationship', child: Text('Not Looking for a Relationship')),
               ],
               onChanged: (value) => setState(() => _intent = value ?? _intent),
             ),

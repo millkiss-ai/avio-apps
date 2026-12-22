@@ -7,6 +7,7 @@ import { SocialModule } from './social/social.module';
 import { WalletModule } from './wallet/wallet.module';
 import { RealtimeModule } from './realtime/realtime.module';
 import { DiscoveryModule } from './discovery/discovery.module';
+import { ProfileModule } from './profile/profile.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { DiscoveryModule } from './discovery/discovery.module';
     WalletModule,
     RealtimeModule,
     DiscoveryModule,
+    ProfileModule,
   ],
 })
 export class AppModule {}

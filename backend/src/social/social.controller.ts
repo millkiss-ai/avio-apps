@@ -1,11 +1,15 @@
 import { Body, Controller, Delete, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { ProfileService, ProfileUpdateBody } from '../profile/profile.service';
 import { SocialService } from './social.service';
 
 @UseGuards(JwtAuthGuard)
 @Controller()
 export class SocialController {
-  constructor(private readonly social: SocialService) {}
+  constructor(
+    private readonly social: SocialService,
+    private readonly profiles: ProfileService,
+  ) {}
 
   @Get('discover')
   discover(
@@ -75,24 +79,13 @@ export class SocialController {
     return this.social.messages(req.user.userId, conversationId);
   }
 
+  /**
+   * Legacy profile update endpoint kept for older clients. Delegates to the
+   * profile module so validation, canonical values and rank stay in one place.
+   */
   @Post('users/me/profile')
-  updateProfile(
-    @Req() req: any,
-    @Body() body: {
-      displayName?: string;
-      biography?: string;
-      avatarUrl?: string;
-      interests?: string[];
-      age?: number;
-      relationshipStatus?: string;
-      relationshipIntent?: string;
-      preferredLanguage?: string;
-      location?: string;
-      country?: string;
-      isPrivate?: boolean;
-    },
-  ) {
-    return this.social.updateProfile(req.user.userId, body);
+  updateProfile(@Req() req: any, @Body() body: ProfileUpdateBody) {
+    return this.profiles.updateMe(req.user.userId, body ?? {});
   }
 
   @Post('conversations/:conversationId/messages')

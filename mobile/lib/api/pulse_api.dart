@@ -279,4 +279,106 @@ class PulseApi extends ChangeNotifier {
       if (exclude != null && exclude.isNotEmpty) 'exclude': exclude.join(','),
     };
   }
+
+  // --- User profiles (Module 4) ---
+
+  /// Re-fetches `/auth/me` so [currentUser] reflects profile edits.
+  Future<void> refreshSession() => restoreSession();
+
+  Future<void> unfollowUser(String userId) async {
+    await dio.delete('/users/$userId/follow');
+  }
+
+  Future<Map<String, dynamic>> getProfileOptions() async {
+    final response = await dio.get('/profile/options');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// The signed-in user's full profile with stats and gallery (Page 15).
+  Future<Map<String, dynamic>> getMyProfile() async {
+    final response = await dio.get('/profile/me');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Another user's profile. Records a profile view on the server.
+  Future<Map<String, dynamic>> getUserProfile(String username) async {
+    final response = await dio.get('/profile/users/${Uri.encodeComponent(username)}');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Updates only the fields present in [changes] (Page 17).
+  Future<Map<String, dynamic>> updateMyProfile(Map<String, dynamic> changes) async {
+    final response = await dio.patch('/profile/me', data: changes);
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Relationship status, intentions and their public visibility (Page 18).
+  Future<Map<String, dynamic>> updateRelationship(Map<String, dynamic> changes) async {
+    final response = await dio.post('/profile/me/relationship', data: changes);
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Own gallery: `{items, visibility, avatarUrl, coverUrl, limits}` (Page 16).
+  Future<Map<String, dynamic>> getGallery() async {
+    final response = await dio.get('/profile/me/gallery');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> addGalleryItem({
+    required String type,
+    required String dataUrl,
+  }) async {
+    final response = await dio.post(
+      '/profile/me/gallery',
+      data: {'type': type, 'dataUrl': dataUrl},
+    );
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> deleteGalleryItem(String itemId) async {
+    final response = await dio.delete('/profile/me/gallery/$itemId');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> reorderGallery(List<String> ids) async {
+    final response = await dio.patch('/profile/me/gallery/reorder', data: {'ids': ids});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> setGalleryAvatar(String itemId) async {
+    final response = await dio.post('/profile/me/gallery/$itemId/avatar');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> setGalleryCover(String itemId) async {
+    final response = await dio.post('/profile/me/gallery/$itemId/cover');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> setGalleryPrivacy(String visibility) async {
+    final response = await dio.patch(
+      '/profile/me/gallery/privacy',
+      data: {'visibility': visibility},
+    );
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+}
+
+/// Pulls a readable message out of an API error for snackbars and inline banners.
+String pulseErrorMessage(Object error, {String fallback = 'Something went wrong. Please try again.'}) {
+  if (error is DioException) {
+    final data = error.response?.data;
+    if (data is Map && data['message'] != null) {
+      final message = data['message'];
+      if (message is String && message.trim().isNotEmpty) return message;
+      if (message is List) return message.join('\n');
+    }
+    if (error.type == DioExceptionType.connectionError ||
+        error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.receiveTimeout ||
+        error.type == DioExceptionType.sendTimeout) {
+      return 'Could not reach Pulse. Check your connection and try again.';
+    }
+  }
+  return fallback;
 }

@@ -1,8 +1,33 @@
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { computeRank } from '../src/discovery/rank';
+import {
+  RELATIONSHIP_INTENTS,
+  RELATIONSHIP_STATUSES,
+} from '../src/profile/profile.constants';
+import { ageFromBirthday } from '../src/profile/profile.utils';
+import { gradientPhotoDataUrl } from './seed-media';
 
 const prisma = new PrismaClient();
+
+async function seedGallery(userId: string, photos: string[]) {
+  // Only seed demo photos for an empty gallery so re-seeding never overwrites
+  // photos the user uploaded themselves.
+  const existing = await prisma.galleryItem.count({ where: { userId } });
+  if (existing > 0) return;
+  await prisma.galleryItem.createMany({
+    data: photos.map((url, index) => ({ userId, type: 'PHOTO', url, sortOrder: index })),
+  });
+  const profile = await prisma.profile.findUnique({ where: { userId } });
+  if (!profile) return;
+  const changes: { avatarUrl?: string; coverUrl?: string } = {};
+  if (!profile.avatarUrl) changes.avatarUrl = photos[0];
+  if (!profile.coverUrl) changes.coverUrl = photos[1] ?? photos[0];
+  if (Object.keys(changes).length) {
+    const rank = computeRank({ ...profile, ...changes });
+    await prisma.profile.update({ where: { userId }, data: { ...changes, rank } });
+  }
+}
 
 async function main() {
   const passwordHash = await bcrypt.hash('Pulse!123', 12);
@@ -24,18 +49,8 @@ async function main() {
     'Music', 'Travel', 'Coffee', 'Fitness', 'Food', 'Movies', 'Gaming',
     'Photography', 'Dancing', 'Reading', 'Art', 'Sports', 'Fashion',
   ];
-  const relationshipStatuses = [
-    'Single', 'In a relationship', 'Engaged', 'Married',
-    'Separated', 'Divorced', 'Widowed', 'Prefer not to say',
-  ];
-  const relationshipIntents = [
-    'Long-term partner',
-    'Long-term, open to short',
-    'Short-term, open to long',
-    'Short-term fun',
-    'New friends',
-    'Still figuring it out',
-  ];
+  const relationshipStatuses = [...RELATIONSHIP_STATUSES];
+  const relationshipIntents = [...RELATIONSHIP_INTENTS];
   const citiesByCountry: Record<string, string[]> = {
     US: ['New York', 'Austin', 'Seattle'],
     GB: ['London', 'Manchester', 'Bristol'],
@@ -49,16 +64,38 @@ async function main() {
     DE: ['Berlin', 'Munich', 'Hamburg'],
   };
   const now = Date.now();
-  await prisma.user.upsert({
+  const nowDate = new Date(now);
+
+  // --- Nova (demo account) with seeded gallery photos -----------------------
+  const novaPhotos = [0, 1, 2, 3].map((variant) =>
+    gradientPhotoDataUrl(['#6C63FF', '#E08AB8', '#FFD9A0'], variant),
+  );
+  const novaProfile = {
+    displayName: 'Nova',
+    biography: 'Coffee, live music and spontaneous weekend trips.',
+    interests: ['Music', 'Travel', 'Coffee'],
+    age: 27,
+    distanceKm: 3,
+    location: 'Lagos',
+    relationshipStatus: 'Single',
+    relationshipIntent: 'Looking for a Serious Relationship',
+    isVerified: true,
+    avatarUrl: novaPhotos[0],
+    coverUrl: novaPhotos[1],
+  };
+  const novaRank = computeRank(novaProfile);
+  const nova = await prisma.user.upsert({
     where: { username: 'nova' },
     update: {
       gender: 'Woman',
       country: 'NG',
+      dateOfBirth: new Date(Date.UTC(1999, 3, 12)),
       profile: {
         update: {
-          location: 'Lagos',
-          relationshipIntent: 'Long-term partner',
-          rank: computeRank({ isVerified: true, biography: 'Coffee, live music and spontaneous weekend trips.', interests: ['Music', 'Travel'], age: 27, location: 'Lagos', relationshipIntent: 'Long-term partner' }),
+          location: novaProfile.location,
+          relationshipStatus: novaProfile.relationshipStatus,
+          relationshipIntent: novaProfile.relationshipIntent,
+          rank: novaRank,
         },
       },
     },
@@ -68,21 +105,44 @@ async function main() {
       passwordHash,
       gender: 'Woman',
       country: 'NG',
+      dateOfBirth: new Date(Date.UTC(1999, 3, 12)),
       lastActiveAt: new Date(now),
-      profile: { create: { displayName: 'Nova', biography: 'Coffee, live music and spontaneous weekend trips.', interests: ['Music', 'Travel'], age: 27, distanceKm: 3, location: 'Lagos', relationshipIntent: 'Long-term partner', isVerified: true, rank: computeRank({ isVerified: true, biography: 'Coffee, live music and spontaneous weekend trips.', interests: ['Music', 'Travel'], age: 27, location: 'Lagos', relationshipIntent: 'Long-term partner' }) } },
+      profile: { create: { ...novaProfile, rank: novaRank } },
       wallet: { create: { balance: 250 } },
     },
   });
-  await prisma.user.upsert({
+  await seedGallery(nova.id, novaPhotos);
+
+  // --- Kai (second demo account) ---------------------------------------------
+  const kaiPhotos = [0, 1, 2].map((variant) =>
+    gradientPhotoDataUrl(['#0F766E', '#38BDF8', '#FDE68A'], variant),
+  );
+  const kaiProfile = {
+    displayName: 'Kai',
+    biography: 'Photographer looking for good conversations and new places.',
+    interests: ['Photography', 'Gaming', 'Coffee'],
+    age: 29,
+    distanceKm: 8,
+    location: 'Lagos',
+    relationshipStatus: 'Dating',
+    relationshipIntent: 'Looking for Friendship',
+    isVerified: true,
+    avatarUrl: kaiPhotos[0],
+    coverUrl: kaiPhotos[1],
+  };
+  const kaiRank = computeRank(kaiProfile);
+  const kai = await prisma.user.upsert({
     where: { username: 'kai' },
     update: {
       gender: 'Man',
       country: 'NG',
+      dateOfBirth: new Date(Date.UTC(1997, 5, 15)),
       profile: {
         update: {
-          location: 'Lagos',
-          relationshipIntent: 'New friends',
-          rank: computeRank({ isVerified: true, biography: 'Photographer looking for good conversations and new places.', interests: ['Photography', 'Gaming'], age: 29, location: 'Lagos', relationshipIntent: 'New friends' }),
+          location: kaiProfile.location,
+          relationshipStatus: kaiProfile.relationshipStatus,
+          relationshipIntent: kaiProfile.relationshipIntent,
+          rank: kaiRank,
         },
       },
     },
@@ -92,12 +152,15 @@ async function main() {
       passwordHash,
       gender: 'Man',
       country: 'NG',
+      dateOfBirth: new Date(Date.UTC(1997, 5, 15)),
       lastActiveAt: new Date(now - 60_000),
-      profile: { create: { displayName: 'Kai', biography: 'Photographer looking for good conversations and new places.', interests: ['Photography', 'Gaming'], age: 29, distanceKm: 8, location: 'Lagos', relationshipIntent: 'New friends', isVerified: true, rank: computeRank({ isVerified: true, biography: 'Photographer looking for good conversations and new places.', interests: ['Photography', 'Gaming'], age: 29, location: 'Lagos', relationshipIntent: 'New friends' }) } },
+      profile: { create: { ...kaiProfile, rank: kaiRank } },
       wallet: { create: { balance: 100 } },
     },
   });
+  await seedGallery(kai.id, kaiPhotos);
 
+  // --- 498 test profiles ------------------------------------------------------
   const testUsers = Array.from({ length: 498 }, (_, index) => {
     const number = index + 1;
     const firstName = firstNames[index % firstNames.length];
@@ -107,6 +170,12 @@ async function main() {
     const country = countries[index % countries.length];
     const cities = citiesByCountry[country];
     const gender = index % 23 === 0 ? 'Non-binary' : index % 2 === 0 ? 'Woman' : 'Man';
+    // Birthday and stored age always agree, so editing/showing a birthday is
+    // consistent across discovery filters, profiles and quick match.
+    const dateOfBirth = new Date(
+      Date.UTC(1970 + (index % 35), index % 12, 1 + (index % 28)),
+    );
+    const age = ageFromBirthday(dateOfBirth, nowDate);
     const profile = {
       displayName,
       biography: [
@@ -122,7 +191,7 @@ async function main() {
           interests[(index * 7 + 6) % interests.length],
         ]),
       ),
-      age: 21 + (index % 48),
+      age,
       distanceKm: 1 + (index % 75),
       location: cities[index % cities.length],
       relationshipStatus: relationshipStatuses[index % relationshipStatuses.length],
@@ -138,13 +207,12 @@ async function main() {
       country,
       gender,
       language: 'en',
-      dateOfBirth: new Date(
-        1990 + (index % 18),
-        index % 12,
-        1 + (index % 28),
-      ),
+      dateOfBirth,
       // Spread recent activity so online-first matching has an availability pool.
-      lastActiveAt: index % 5 === 0 ? new Date(now - (index % 4) * 60_000) : new Date(now - (index % 72 + 1) * 3600_000),
+      lastActiveAt:
+        index % 5 === 0
+          ? new Date(now - (index % 4) * 60_000)
+          : new Date(now - (index % 72 + 1) * 3600_000),
       profile: { ...profile, rank: computeRank(profile) },
       wallet: {
         balance: BigInt((index % 20) * 100),
@@ -153,22 +221,24 @@ async function main() {
   });
 
   for (const testUser of testUsers) {
+    const profileUpdate = {
+      location: testUser.profile.location,
+      interests: testUser.profile.interests,
+      relationshipStatus: testUser.profile.relationshipStatus,
+      relationshipIntent: testUser.profile.relationshipIntent,
+      age: testUser.profile.age,
+      rank: testUser.profile.rank,
+    };
     await prisma.user.upsert({
       where: { username: testUser.username },
-      // Test accounts are seed-owned: refresh discovery fields on re-seed so
-      // existing local databases pick up new derived columns.
+      // Test accounts are seed-owned: refresh discovery/profile fields on
+      // re-seed so existing local databases pick up new derived columns.
       update: {
         country: testUser.country,
         gender: testUser.gender,
+        dateOfBirth: testUser.dateOfBirth,
         lastActiveAt: testUser.lastActiveAt,
-        profile: {
-          update: {
-            location: testUser.profile.location,
-            interests: testUser.profile.interests,
-            relationshipIntent: testUser.profile.relationshipIntent,
-            rank: testUser.profile.rank,
-          },
-        },
+        profile: { update: profileUpdate },
       },
       create: {
         email: testUser.email,

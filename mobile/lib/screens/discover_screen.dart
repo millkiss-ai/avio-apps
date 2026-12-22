@@ -5,6 +5,7 @@ import '../api/pulse_api.dart';
 import '../widgets/person_widgets.dart';
 import 'chat_thread_screen.dart';
 import 'quick_match_screen.dart';
+import 'user_profile_screen.dart';
 import 'user_search_screen.dart';
 
 /// Page 11 — dedicated discovery interface.
@@ -143,6 +144,14 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         );
       }
     }
+  }
+
+  void _openProfile(Map<String, dynamic> user) {
+    final username = user['username'] as String?;
+    if (username == null || username.isEmpty) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => UserProfileScreen(username: username)),
+    );
   }
 
   void _openQuickMatch() {
@@ -349,7 +358,12 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   ...items.map(
                     (user) => PersonResultTile(
                       user: user,
-                      onTap: () => showPersonSheet(context, user, onMessage: () => _openChat(user)),
+                      onTap: () => showPersonSheet(
+                        context,
+                        user,
+                        onMessage: () => _openChat(user),
+                        onViewProfile: () => _openProfile(user),
+                      ),
                       onMessage: () => _openChat(user),
                     ),
                   ),

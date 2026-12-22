@@ -284,6 +284,7 @@ Future<void> showPersonSheet(
   BuildContext context,
   Map<String, dynamic> user, {
   required Future<void> Function() onMessage,
+  required VoidCallback onViewProfile,
 }) {
   final profile = user['profile'] as Map<String, dynamic>? ?? const {};
   final name = (profile['displayName'] as String?) ?? (user['username'] as String?) ?? 'User';
@@ -397,6 +398,16 @@ Future<void> showPersonSheet(
                 ),
               ],
               const SizedBox(height: 20),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(sheetContext);
+                  onViewProfile();
+                },
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                icon: const Icon(Icons.person_outline_rounded),
+                label: const Text('View profile'),
+              ),
+              const SizedBox(height: 10),
               FilledButton.icon(
                 onPressed: () async {
                   Navigator.pop(sheetContext);

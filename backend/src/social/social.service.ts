@@ -1,6 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { computeRank } from '../discovery/rank';
 
 @Injectable()
 export class SocialService {
@@ -151,69 +150,6 @@ export class SocialService {
       include: { sender: { include: { profile: true } } },
       orderBy: { createdAt: 'asc' },
     });
-  }
-
-  async updateProfile(
-    userId: string,
-    body: {
-      displayName?: string;
-      biography?: string;
-      avatarUrl?: string;
-      interests?: string[];
-      age?: number;
-      relationshipStatus?: string;
-      relationshipIntent?: string;
-      preferredLanguage?: string;
-      location?: string;
-      country?: string;
-      isPrivate?: boolean;
-    },
-  ) {
-    if (body.age !== undefined && (!Number.isInteger(body.age) || body.age < 18 || body.age > 90)) {
-      throw new BadRequestException('Age must be between 18 and 90');
-    }
-    const existing = await this.prisma.profile.findUnique({ where: { userId } });
-    const interests = body.interests
-      ? Array.from(
-          new Set(
-            body.interests
-              .map((interest) => interest.trim())
-              .filter((interest) => interest.length > 0),
-          ),
-        )
-      : existing?.interests;
-    const rank = computeRank({
-      isVerified: existing?.isVerified,
-      avatarUrl: body.avatarUrl ?? existing?.avatarUrl,
-      biography: body.biography ?? existing?.biography,
-      interests,
-      age: body.age ?? existing?.age,
-      location: body.location ?? existing?.location,
-      relationshipIntent: body.relationshipIntent ?? existing?.relationshipIntent,
-    });
-    const profile = await this.prisma.profile.update({
-      where: { userId },
-      data: {
-        displayName: body.displayName,
-        biography: body.biography,
-        avatarUrl: body.avatarUrl,
-        interests: body.interests ? interests : undefined,
-        age: body.age,
-        relationshipStatus: body.relationshipStatus,
-        relationshipIntent: body.relationshipIntent,
-        preferredLanguage: body.preferredLanguage,
-        location: body.location,
-        isPrivate: body.isPrivate,
-        rank,
-      },
-    });
-    if (body.country) {
-      await this.prisma.user.update({
-        where: { id: userId },
-        data: { country: body.country },
-      });
-    }
-    return profile;
   }
 
   async sendMessage(senderId: string, conversationId: string, text: string) {
