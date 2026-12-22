@@ -2,7 +2,7 @@
 
 Pulse is an original social entertainment mobile app with a NestJS backend.
 This repository is an MVP foundation for Android and iOS, with authentication,
-profiles, discovery, posts, follows, real-time messaging hooks, and a secure
+profiles, discovery, posts, follows, realtime chat & messaging, and a secure
 server-owned wallet ledger.
 
 ## Structure
@@ -168,3 +168,56 @@ Legacy compatibility: `POST /api/users/me/profile` delegates to the same profile
 | `GET /api/discovery/quick-match` | One random available match; same filters plus `exclude` (comma-separated user IDs already seen) |
 | `GET /api/discovery/search` | Search by `username`, `country`, `city`, `age`, `gender`, `interests` |
 | `POST /api/discovery/activity` | Refresh your own availability timestamp |
+
+## Live Chat & Messaging (Module 5)
+
+Realtime chat runs on the existing Socket.IO gateway (`backend/src/realtime/realtime.gateway.ts`), authenticated with the same JWT access token. Chat logic lives in `backend/src/chat/`, and the legacy `/api/conversations*` routes delegate to the same service.
+
+- **Messages Dashboard (Page 19, `chat_screen.dart` / `Chat` tab)**: search conversations, people and messages; tabs with live counts for **All**, **Unread**, **New** (latest message is from the other person and arrived in the last 24 hours), **Online** and **Requests**; an **Online now** contacts strip; unread badges on the tab bar; long-press a conversation to mute, open info or delete it. **New chat** opens user search and starts a message request; **Requests** opens Page 21.
+- **Private Chat (Page 20, `chat_thread_screen.dart` + `chat_composer.dart` / `chat_message_bubble.dart`)**: text, emoji picker, sticker packs, photos, videos, voice messages, files, message reactions, replies with a quote preview, delete for me / for everyone, copy text, read receipts (`Sent` / `Read`), typing indicators, online status / last seen, pending-request banners with Accept, Decline, Block, Report, and Withdraw for sent requests. Long-press a message for React, Copy, Reply, Translate / Show original, Delete and Report.
+- **Chat Requests (Page 21, `chat_requests_screen.dart`)**: incoming and sent requests with Accept, Decline, Withdraw, Block sender and Report sender (optionally blocking at the same time).
+- **Conversation Information (Page 22, `conversation_info_screen.dart`)**: view profile, search messages (jump to and highlight a match), media gallery with Photos / Videos / Voice / Files filters, mute notifications, automatic translation shortcut, block user, report user and delete conversation.
+- **Automatic Translation (Page 23, `translation_settings_screen.dart`)**: detects each message's language, translates incoming messages into your preferred language, optionally translates outgoing messages into the other person's language, switch translation on/off, pick a preferred language from 26 options, and toggle **Show original** on any translated message. Messages translated on demand are cached on the message.
+- **Realtime**: `ChatRealtime` (`mobile/lib/api/chat_socket.dart`) receives `chat:message`, `chat:message:updated`, `chat:typing`, `chat:read`, `chat:conversation`, `chat:conversation:removed` and `chat:presence` events, tracks unread totals for the tab badge and updates screens without manual refresh. Client emits `chat:join`, `chat:leave` and `chat:typing`.
+
+### Chat behavior notes
+
+- New conversations start as **message requests** until the recipient accepts; requesters can keep adding messages while waiting. Blocking removes the conversation from both inboxes.
+- Attachments are stored as base64 data URLs in PostgreSQL (no object-storage service required). Limits: text 4,000 characters; photos up to 5 MB (PNG/JPEG/WebP/GIF); videos up to 12 MB (MP4/WebM/MOV/OGG/MKV); voice messages up to 8 MB / 5 minutes (recorded as WAV on web and AAC/M4A on native); files up to 10 MB.
+- Video messages and video gallery items show an honest placeholder ("Video preview isn't available in the app yet") because no video-playback package is bundled.
+- Saving/opening downloaded attachments works in the web build (Blob download or new tab); native builds show an honest "Saving attachments isn't supported on this device yet" message.
+- Translation tries the configured network engines in order and falls back to the bundled offline phrasebook when network translation is unavailable; the engine status is shown on the translation settings screen.
+- Voice recording needs microphone permission: Android `RECORD_AUDIO`, iOS `NSMicrophoneUsageDescription`.
+
+### Chat API (all require `Authorization: Bearer <accessToken>`)
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/chat/options` | Static catalog: languages, sticker packs, reaction emojis, report reasons, limits |
+| `GET /api/chat/dashboard` | Conversations, incoming/sent requests, online contacts, counts, translation settings; optional `q` search |
+| `GET /api/chat/requests` | Incoming and outgoing message requests with counts |
+| `GET /api/chat/translation/settings` | Preferred language, translation toggles, detected language, language list, engine status |
+| `PATCH /api/chat/translation/settings` | Update `preferredLanguage`, `translationEnabled`, `translateOutgoing` |
+| `POST /api/chat/conversations/with/:userId` | Get or create a conversation with a user (starts as a request) |
+| `GET /api/chat/conversations/:id/messages` | Conversation summary, other user, messages, read timestamps, translation settings, `canSend` |
+| `POST /api/chat/conversations/:id/messages` | Send a message (`type`: `TEXT`, `STICKER`, `IMAGE`, `VIDEO`, `AUDIO`, `FILE`; optional `replyToId`) |
+| `POST /api/chat/conversations/:id/read` | Mark the conversation as read (updates read receipt) |
+| `POST /api/chat/conversations/:id/typing` | Send a typing indicator |
+| `GET /api/chat/conversations/:id/info` | Conversation info: member settings, media counts, translation settings, request state |
+| `PATCH /api/chat/conversations/:id/settings` | Mute or unmute notifications |
+| `DELETE /api/chat/conversations/:id` | Delete the conversation for you / withdraw a sent request |
+| `GET /api/chat/conversations/:id/messages/search` | Search this conversation's messages (`q`) |
+| `GET /api/chat/conversations/:id/media` | Shared media gallery, optional `type` filter |
+| `POST /api/chat/conversations/:id/request/accept` | Accept an incoming message request |
+| `POST /api/chat/conversations/:id/request/decline` | Decline an incoming message request |
+| `POST /api/chat/conversations/:id/block` | Block the other user and remove the conversation |
+| `POST /api/chat/conversations/:id/report` | Report the other user (optional `messageId`, `details`, `block`) |
+| `POST /api/chat/messages/:id/reactions` | Toggle a reaction (`{ emoji }`) |
+| `POST /api/chat/messages/:id/translate` | Translate a message on demand (optional `targetLanguage`) |
+| `DELETE /api/chat/messages/:id?scope=me\|everyone` | Delete a message for yourself or for everyone |
+| `POST/DELETE /api/chat/users/:userId/block` | Direct user block / unblock |
+| `POST /api/chat/users/:userId/report` | Direct user report |
+
+### Chat realtime events (Socket.IO, namespace `/`)
+
+Handshake auth: `{ token: <accessToken> }`. Server emits `chat:ready`, `chat:error`, `chat:presence`, `chat:message`, `chat:message:updated`, `chat:typing`, `chat:read`, `chat:conversation`, `chat:conversation:removed`; client emits `chat:join`, `chat:leave`, `chat:typing`.

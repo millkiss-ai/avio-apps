@@ -50,6 +50,12 @@ model User {
   galleryItems  GalleryItem[]
   profileViewsReceived ProfileView[] @relation("profileViewed")
   profileViewsGiven    ProfileView[] @relation("profileViewer")
+  messageReactions MessageReaction[]
+  messageDeletions MessageDeletion[]
+  sentBlocks       Block[]      @relation("blocker")
+  receivedBlocks   Block[]      @relation("blocked")
+  sentReports      Report[]     @relation("reportReporter")
+  receivedReports  Report[]     @relation("reportReported")
 
   @@index([country])
   @@index([lastActiveAt])
@@ -73,6 +79,8 @@ model Profile {
   relationshipIntentVisible Boolean @default(true)
   galleryVisibility  String   @default("PUBLIC")
   preferredLanguage  String?
+  translationEnabled Boolean  @default(true)
+  translateOutgoing  Boolean  @default(false)
   location           String?
   isPrivate   Boolean  @default(false)
   isVerified  Boolean  @default(false)
@@ -160,32 +168,123 @@ model Like {
 }
 
 model Conversation {
-  id        String               @id @default(cuid())
-  createdAt DateTime             @default(now())
-  members   ConversationMember[]
-  messages  Message[]
+  id             String               @id @default(cuid())
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @default(now()) @updatedAt
+  lastMessageAt  DateTime?
+  /// PENDING | ACCEPTED | DECLINED. New 1:1 conversations start as PENDING
+  /// message requests and need the recipient's acceptance before both sides can chat.
+  requestStatus  String               @default("ACCEPTED")
+  requestedById  String?
+  members        ConversationMember[]
+  messages       Message[]
+  @@index([lastMessageAt])
+  @@index([requestStatus])
 }
 
 model ConversationMember {
   conversationId String
   userId         String
-  joinedAt       DateTime @default(now())
+  joinedAt       DateTime  @default(now())
+  lastReadAt     DateTime?
+  muted          Boolean   @default(false)
+  deletedAt      DateTime?
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@id([conversationId, userId])
+  @@index([userId, deletedAt])
 }
 
 model Message {
-  id             String       @id @default(cuid())
-  conversationId String
-  senderId       String
-  text           String
-  mediaUrl       String?
-  createdAt      DateTime     @default(now())
-  editedAt       DateTime?
-  deletedAt      DateTime?
-  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  id               String       @id @default(cuid())
+  conversationId   String
+  senderId         String
+  type             String       @default("TEXT")
+  text             String       @default("")
+  detectedLanguage String?
+  mediaUrl         String?
+  mediaMime        String?
+  mediaName        String?
+  mediaSize        Int?
+  durationMs       Int?
+  stickerId        String?
+  replyToId        String?
+  createdAt        DateTime     @default(now())
+  editedAt         DateTime?
+  deletedAt        DateTime?
+  conversation     Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender           User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  replyTo          Message?     @relation("messageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies          Message[]    @relation("messageReplies")
+  reactions        MessageReaction[]
+  translations     MessageTranslation[]
+  hiddenFor        MessageDeletion[]
+  @@index([conversationId, createdAt])
+  @@index([conversationId, deletedAt])
+}
+
+/// "Delete for me": hides a message for one member without touching the copy
+/// other members can still see. Deleting your own message for everyone uses
+/// Message.deletedAt instead.
+model MessageDeletion {
+  messageId String
+  userId    String
+  createdAt DateTime @default(now())
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([messageId, userId])
+  @@index([userId])
+}
+
+model MessageReaction {
+  id        String   @id @default(cuid())
+  messageId String
+  userId    String
+  emoji     String
+  createdAt DateTime @default(now())
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([messageId, userId])
+  @@index([messageId])
+}
+
+model MessageTranslation {
+  id             String   @id @default(cuid())
+  messageId      String
+  language       String
+  translatedText String
+  provider       String
+  createdAt      DateTime @default(now())
+  message        Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  @@unique([messageId, language])
+  @@index([messageId])
+}
+
+model Block {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+  blocker   User     @relation("blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+model Report {
+  id             String   @id @default(cuid())
+  reporterId     String
+  reportedUserId String
+  conversationId String?
+  messageId      String?
+  reason         String
+  details        String?
+  status         String   @default("OPEN")
+  createdAt      DateTime @default(now())
+  reporter       User     @relation("reportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reportedUser   User     @relation("reportReported", fields: [reportedUserId], references: [id], onDelete: Cascade)
+  @@index([reportedUserId])
+  @@index([reporterId])
 }
 
 model Wallet {

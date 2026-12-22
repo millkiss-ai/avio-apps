@@ -8,6 +8,7 @@ import { WalletModule } from './wallet/wallet.module';
 import { RealtimeModule } from './realtime/realtime.module';
 import { DiscoveryModule } from './discovery/discovery.module';
 import { ProfileModule } from './profile/profile.module';
+import { ChatModule } from './chat/chat.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { ProfileModule } from './profile/profile.module';
     RealtimeModule,
     DiscoveryModule,
     ProfileModule,
+    ChatModule,
   ],
 })
 export class AppModule {}

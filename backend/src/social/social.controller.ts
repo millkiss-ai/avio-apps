@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { ChatService } from '../chat/chat.service';
 import { ProfileService, ProfileUpdateBody } from '../profile/profile.service';
 import { SocialService } from './social.service';
 
@@ -9,6 +10,7 @@ export class SocialController {
   constructor(
     private readonly social: SocialService,
     private readonly profiles: ProfileService,
+    private readonly chat: ChatService,
   ) {}
 
   @Get('discover')
@@ -64,19 +66,21 @@ export class SocialController {
     return this.social.unfollow(req.user.userId, userId);
   }
 
+  /** Legacy conversation endpoints: delegate to the chat module. */
   @Get('conversations')
-  conversations(@Req() req: any) {
-    return this.social.conversations(req.user.userId);
+  async conversations(@Req() req: any) {
+    const dashboard = await this.chat.getDashboard(req.user.userId);
+    return dashboard.conversations;
   }
 
   @Post('conversations/with/:userId')
   startConversation(@Req() req: any, @Param('userId') userId: string) {
-    return this.social.startConversation(req.user.userId, userId);
+    return this.chat.startConversation(req.user.userId, userId);
   }
 
   @Get('conversations/:conversationId/messages')
   messages(@Req() req: any, @Param('conversationId') conversationId: string) {
-    return this.social.messages(req.user.userId, conversationId);
+    return this.chat.listMessages(req.user.userId, conversationId);
   }
 
   /**
@@ -89,7 +93,7 @@ export class SocialController {
   }
 
   @Post('conversations/:conversationId/messages')
-  sendMessage(@Req() req: any, @Param('conversationId') conversationId: string, @Body() body: { text: string }) {
-    return this.social.sendMessage(req.user.userId, conversationId, body.text);
+  sendMessage(@Req() req: any, @Param('conversationId') conversationId: string, @Body() body: any) {
+    return this.chat.sendMessage(req.user.userId, conversationId, body ?? {});
   }
 }

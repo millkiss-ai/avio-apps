@@ -102,65 +102,6 @@ export class SocialService {
     return { unfollowed: true };
   }
 
-  conversations(userId: string) {
-    return this.prisma.conversation.findMany({
-      where: { members: { some: { userId } } },
-      include: { members: { include: { user: { include: { profile: true } } } }, messages: { orderBy: { createdAt: 'desc' }, take: 1 } },
-    });
-  }
-
-  async startConversation(userId: string, otherUserId: string) {
-    if (userId === otherUserId) throw new BadRequestException('Cannot start a conversation with yourself');
-    await this.ensureUser(otherUserId);
-
-    const existing = await this.prisma.conversation.findFirst({
-      where: {
-        AND: [
-          { members: { some: { userId } } },
-          { members: { some: { userId: otherUserId } } },
-        ],
-      },
-      include: {
-        members: { include: { user: { include: { profile: true } } } },
-        messages: { orderBy: { createdAt: 'desc' }, take: 20 },
-      },
-    });
-    if (existing) return existing;
-
-    return this.prisma.conversation.create({
-      data: {
-        members: {
-          create: [{ userId }, { userId: otherUserId }],
-        },
-      },
-      include: {
-        members: { include: { user: { include: { profile: true } } } },
-        messages: true,
-      },
-    });
-  }
-
-  async messages(userId: string, conversationId: string) {
-    const member = await this.prisma.conversationMember.findUnique({
-      where: { conversationId_userId: { conversationId, userId } },
-    });
-    if (!member) throw new NotFoundException('Conversation not found');
-    return this.prisma.message.findMany({
-      where: { conversationId, deletedAt: null },
-      include: { sender: { include: { profile: true } } },
-      orderBy: { createdAt: 'asc' },
-    });
-  }
-
-  async sendMessage(senderId: string, conversationId: string, text: string) {
-    if (!text?.trim()) throw new BadRequestException('Message cannot be empty');
-    const member = await this.prisma.conversationMember.findUnique({
-      where: { conversationId_userId: { conversationId, userId: senderId } },
-    });
-    if (!member) throw new NotFoundException('Conversation not found');
-    return this.prisma.message.create({ data: { conversationId, senderId, text: text.trim() } });
-  }
-
   private async ensurePost(postId: string) {
     if (!await this.prisma.post.findUnique({ where: { id: postId } })) throw new NotFoundException('Post not found');
   }

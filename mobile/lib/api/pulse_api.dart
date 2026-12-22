@@ -9,6 +9,12 @@ class PulseApi extends ChangeNotifier {
     return kIsWeb ? 'http://localhost:3000/api' : 'http://10.0.2.2:3000/api';
   }
 
+  /// Socket.IO origin (the API base URL without the trailing `/api`).
+  static String get socketBaseUrl => _baseUrl.replaceFirst(RegExp(r'/api/?$'), '');
+
+  /// Reads the stored access token (used by the realtime socket handshake).
+  Future<String?> readAccessToken() => _storage.read(key: 'accessToken');
+
   final Dio dio = Dio(BaseOptions(
     baseUrl: _baseUrl,
   ));
@@ -112,30 +118,204 @@ class PulseApi extends ChangeNotifier {
     await dio.post('/users/$userId/follow');
   }
 
-  Future<List<dynamic>> getConversations() async {
-    final response = await dio.get('/conversations');
-    return response.data as List<dynamic>;
+  // --- Live chat & messaging (Module 5, Pages 19-23) ---
+
+  Map<String, dynamic>? _chatOptionsCache;
+
+  /// Languages, sticker packs, reaction emojis, report reasons and limits.
+  /// Cached per session because the catalog is static.
+  Future<Map<String, dynamic>> getChatOptions({bool refresh = false}) async {
+    final cached = _chatOptionsCache;
+    if (!refresh && cached != null) return cached;
+    final response = await dio.get('/chat/options');
+    final data = Map<String, dynamic>.from(response.data as Map);
+    _chatOptionsCache = data;
+    return data;
   }
 
+  /// Conversations, requests, online contacts, counts and search (Page 19).
+  Future<Map<String, dynamic>> getChatDashboard({String? q}) async {
+    final query = q?.trim() ?? '';
+    final response = await dio.get('/chat/dashboard', queryParameters: {
+      if (query.isNotEmpty) 'q': query,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Incoming and outgoing message requests (Page 21).
+  Future<Map<String, dynamic>> getChatRequests() async {
+    final response = await dio.get('/chat/requests');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Starts (or reopens) a 1:1 chat. New chats begin as message requests.
+  /// Returns the conversation summary used by [ChatThreadScreen].
   Future<Map<String, dynamic>> startConversation(String userId) async {
-    final response = await dio.post('/conversations/with/$userId');
-    return response.data as Map<String, dynamic>;
+    final response = await dio.post('/chat/conversations/with/$userId');
+    final data = Map<String, dynamic>.from(response.data as Map);
+    final conversation = data['conversation'];
+    if (conversation is Map) return Map<String, dynamic>.from(conversation);
+    return data;
   }
 
-  Future<List<dynamic>> getMessages(String conversationId) async {
-    final response = await dio.get('/conversations/$conversationId/messages');
-    return response.data as List<dynamic>;
+  /// Full messages payload for a conversation (Page 20).
+  Future<Map<String, dynamic>> getChatMessages(String conversationId) async {
+    final response = await dio.get('/chat/conversations/$conversationId/messages');
+    return Map<String, dynamic>.from(response.data as Map);
   }
 
-  Future<Map<String, dynamic>> sendConversationMessage(
+  /// Sends any message type: `{text, type, mediaUrl, mediaName, durationMs,
+  /// stickerId, replyToId}`.
+  Future<Map<String, dynamic>> sendChatMessage(
     String conversationId,
-    String text,
+    Map<String, dynamic> data,
   ) async {
     final response = await dio.post(
-      '/conversations/$conversationId/messages',
-      data: {'text': text},
+      '/chat/conversations/$conversationId/messages',
+      data: data,
     );
-    return response.data as Map<String, dynamic>;
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> markChatRead(String conversationId) async {
+    final response = await dio.post('/chat/conversations/$conversationId/read');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// REST typing fallback when the realtime socket isn't connected.
+  Future<void> sendChatTyping(String conversationId, bool typing) async {
+    await dio.post(
+      '/chat/conversations/$conversationId/typing',
+      data: {'typing': typing},
+    );
+  }
+
+  /// Conversation details for Page 22: profile, mute state, media counts.
+  Future<Map<String, dynamic>> getConversationInfo(String conversationId) async {
+    final response = await dio.get('/chat/conversations/$conversationId/info');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Searches messages in one conversation (Page 22).
+  Future<Map<String, dynamic>> searchConversationMessages(
+    String conversationId,
+    String query,
+  ) async {
+    final response = await dio.get(
+      '/chat/conversations/$conversationId/messages/search',
+      queryParameters: {'q': query},
+    );
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Shared photos, videos, voice messages and files in a conversation.
+  Future<Map<String, dynamic>> getConversationMedia(String conversationId) async {
+    final response = await dio.get('/chat/conversations/$conversationId/media');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> updateConversationSettings(
+    String conversationId, {
+    bool? muted,
+  }) async {
+    final response = await dio.patch(
+      '/chat/conversations/$conversationId/settings',
+      data: {if (muted != null) 'muted': muted},
+    );
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> deleteConversation(String conversationId) async {
+    final response = await dio.delete('/chat/conversations/$conversationId');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> acceptChatRequest(String conversationId) async {
+    final response = await dio.post('/chat/conversations/$conversationId/request/accept');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> declineChatRequest(String conversationId) async {
+    final response = await dio.post('/chat/conversations/$conversationId/request/decline');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> blockConversationUser(String conversationId) async {
+    final response = await dio.post('/chat/conversations/$conversationId/block');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> reportConversationUser(
+    String conversationId, {
+    required String reason,
+    String? details,
+    String? messageId,
+    bool block = false,
+  }) async {
+    final response = await dio.post(
+      '/chat/conversations/$conversationId/report',
+      data: {
+        'reason': reason,
+        if (details != null && details.trim().isNotEmpty) 'details': details.trim(),
+        if (messageId != null) 'messageId': messageId,
+        'block': block,
+      },
+    );
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Adds, swaps or removes the signed-in user's reaction (toggles emoji).
+  Future<Map<String, dynamic>> toggleChatReaction(
+    String messageId,
+    String emoji,
+  ) async {
+    final response = await dio.post(
+      '/chat/messages/$messageId/reactions',
+      data: {'emoji': emoji},
+    );
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// [scope] is `everyone` (own messages, tombstone) or `me` (hide for self).
+  Future<Map<String, dynamic>> deleteChatMessage(
+    String messageId, {
+    String scope = 'everyone',
+  }) async {
+    final response = await dio.delete(
+      '/chat/messages/$messageId',
+      queryParameters: {'scope': scope},
+    );
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// On-demand translation for a single message (Page 23).
+  Future<Map<String, dynamic>> translateChatMessage(
+    String messageId, {
+    String? targetLanguage,
+  }) async {
+    final response = await dio.post(
+      '/chat/messages/$messageId/translate',
+      data: {if (targetLanguage != null) 'targetLanguage': targetLanguage},
+    );
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> getTranslationSettings() async {
+    final response = await dio.get('/chat/translation/settings');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> updateTranslationSettings({
+    String? preferredLanguage,
+    bool? translationEnabled,
+    bool? translateOutgoing,
+  }) async {
+    final response = await dio.patch('/chat/translation/settings', data: {
+      if (preferredLanguage != null) 'preferredLanguage': preferredLanguage,
+      if (translationEnabled != null) 'translationEnabled': translationEnabled,
+      if (translateOutgoing != null) 'translateOutgoing': translateOutgoing,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
   }
 
   // --- Discovery & Matching (Module 3) ---

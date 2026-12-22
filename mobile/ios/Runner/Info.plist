@@ -33,8 +33,10 @@
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Pulse needs camera access to capture your profile picture.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Pulse needs microphone access to record voice messages in chats.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Pulse needs photo library access to choose your profile picture.</string>
+	<string>Pulse needs photo library access to choose profile pictures and photos or videos to share in chats.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
