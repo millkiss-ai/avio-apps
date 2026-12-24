@@ -19,6 +19,14 @@ export const MISSED_CALL_STATUSES = ['MISSED', 'REJECTED', 'CANCELLED'] as const
 export const CALL_FILTERS = ['all', 'missed', 'incoming', 'outgoing'] as const;
 export type CallFilter = (typeof CALL_FILTERS)[number];
 
+/** What a call carries: audio only, or audio + camera video. */
+export const CALL_KINDS = ['VOICE', 'VIDEO'] as const;
+export type CallKind = (typeof CALL_KINDS)[number];
+
+/** History buckets are per call kind so voice and video histories stay separate. */
+export const CALL_KIND_FILTERS = ['all', 'voice', 'video'] as const;
+export type CallKindFilter = (typeof CALL_KIND_FILTERS)[number];
+
 export const MAX_SDP_LENGTH = 60_000;
 export const MAX_ICE_CANDIDATE_LENGTH = 2_000;
 
@@ -29,6 +37,55 @@ export function isTerminalCallStatus(status: string): boolean {
 export function normalizeCallFilter(value: unknown): CallFilter {
   const filter = typeof value === 'string' ? value.trim().toLowerCase() : '';
   return (CALL_FILTERS as readonly string[]).includes(filter) ? (filter as CallFilter) : 'all';
+}
+
+/** Stored call kind, defaulting legacy rows without one to VOICE. */
+export function callKindOf(call: { kind?: unknown }): CallKind {
+  return call?.kind === 'VIDEO' ? 'VIDEO' : 'VOICE';
+}
+
+/** Kind supplied when placing a call: missing means VOICE, unknown is rejected. */
+export function parseCallKind(value: unknown): CallKind {
+  if (value === undefined || value === null || value === '') return 'VOICE';
+  if (typeof value !== 'string') {
+    throw new BadRequestException('Call kind must be VOICE or VIDEO');
+  }
+  const kind = value.trim().toUpperCase();
+  if (!(CALL_KINDS as readonly string[]).includes(kind)) {
+    throw new BadRequestException('Call kind must be VOICE or VIDEO');
+  }
+  return kind as CallKind;
+}
+
+/** History kind filter: all, voice or video (anything unknown means all). */
+export function normalizeCallKindFilter(value: unknown): CallKindFilter {
+  const filter = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return (CALL_KIND_FILTERS as readonly string[]).includes(filter)
+    ? (filter as CallKindFilter)
+    : 'all';
+}
+
+/** True when an SDP contains an active or rejected video media line (`m=video`). */
+export function sdpHasVideo(sdp: string): boolean {
+  return sdp
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .split('\n')
+    .some((line) => line.startsWith('m=video '));
+}
+
+/**
+ * A VIDEO call must negotiate a video m-line and a VOICE call must not, so the
+ * UI never promises video that the peer connection cannot carry.
+ */
+export function assertSdpMatchesKind(sdp: string, kind: CallKind, role: SdpKind): void {
+  const hasVideo = sdpHasVideo(sdp);
+  if (kind === 'VIDEO' && !hasVideo) {
+    throw new BadRequestException(`A video call ${role} must include a video media line`);
+  }
+  if (kind === 'VOICE' && hasVideo) {
+    throw new BadRequestException(`A voice call ${role} cannot include video`);
+  }
 }
 
 export type SdpKind = 'offer' | 'answer';

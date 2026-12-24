@@ -7,6 +7,7 @@ import 'call_history_screen.dart';
 import 'discover_screen.dart';
 import 'feed_screen.dart';
 import 'profile_screen.dart';
+import 'video_call_history_screen.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -35,7 +36,7 @@ class _MainShellState extends State<MainShell> {
           : AppBar(
               title: Text(_titles[_index]),
               actions: [
-                if (_index == 2)
+                if (_index == 2) ...[
                   IconButton(
                     tooltip: 'Call history',
                     onPressed: () {
@@ -45,6 +46,16 @@ class _MainShellState extends State<MainShell> {
                     },
                     icon: const Icon(Icons.call_rounded),
                   ),
+                  IconButton(
+                    tooltip: 'Video call history',
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(builder: (_) => const VideoCallHistoryScreen()),
+                      );
+                    },
+                    icon: const Icon(Icons.videocam_rounded),
+                  ),
+                ],
                 IconButton(
                   tooltip: 'Notifications',
                   onPressed: () {

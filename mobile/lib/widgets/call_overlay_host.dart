@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../api/call_manager.dart';
+import '../screens/incoming_video_call_screen.dart';
 import '../screens/incoming_voice_call_screen.dart';
+import '../screens/video_call_screen.dart';
 import '../screens/voice_call_screen.dart';
 
 /// Sits above the whole navigator so incoming calls ring on any screen and
@@ -25,9 +27,11 @@ class CallOverlayHost extends StatelessWidget {
     Widget? overlay;
     if (hasOtherUser) {
       if (call.phase == CallPhase.incomingRinging) {
-        overlay = const IncomingVoiceCallScreen();
+        overlay = call.isVideo
+            ? const IncomingVideoCallScreen()
+            : const IncomingVoiceCallScreen();
       } else if (call.phase != CallPhase.idle) {
-        overlay = const VoiceCallScreen();
+        overlay = call.isVideo ? const VideoCallScreen() : const VoiceCallScreen();
       }
     }
     return Stack(

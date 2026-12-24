@@ -13,6 +13,68 @@ const _historyCardBorder = Color(0xFFE6E8EF);
 const _historyMuted = Color(0xFF777C86);
 const _historyPrimary = Color(0xFF6C63FF);
 
+/// Outcome pill shown on a call history row of [kind] ('voice' or 'video'):
+/// its label, colors and leading icon, derived only from the recorded call.
+({String label, Color color, Color background, IconData icon}) callHistoryOutcome(
+  Map<String, dynamic> call, {
+  String kind = 'voice',
+}) {
+  final video = kind == 'video';
+  final status = '${call['status'] ?? ''}';
+  final direction = '${call['direction'] ?? 'outgoing'}';
+  final isMissed = call['isMissed'] == true;
+  final duration = (call['durationSeconds'] as num?)?.toInt() ?? 0;
+  final incoming = direction == 'incoming';
+  final kindLabel = video ? ' video' : '';
+
+  if (status == 'ENDED') {
+    return (
+      label: duration > 0
+          ? '${incoming ? 'Incoming' : 'Outgoing'}$kindLabel · ${formatCallDuration(duration)}'
+          : '${incoming ? 'Incoming' : 'Outgoing'}$kindLabel call',
+      color: const Color(0xFF1E8E55),
+      background: const Color(0xFFE3F7EC),
+      icon: incoming ? Icons.call_received_rounded : Icons.call_made_rounded,
+    );
+  }
+  if (isMissed) {
+    return (
+      label: status == 'REJECTED'
+          ? (video ? 'Video call declined' : 'Declined')
+          : (video ? 'Missed video call' : 'Missed'),
+      color: const Color(0xFFC0392B),
+      background: const Color(0xFFFDECEA),
+      icon: status == 'REJECTED' ? Icons.call_end_rounded : Icons.call_missed_rounded,
+    );
+  }
+  if (status == 'MISSED' || status == 'REJECTED' || status == 'CANCELLED') {
+    return (
+      label: status == 'MISSED'
+          ? 'No answer'
+          : status == 'REJECTED'
+              ? (video ? 'Video call declined' : 'Call declined')
+              : 'Cancelled',
+      color: const Color(0xFF9A6700),
+      background: const Color(0xFFFFF4D6),
+      icon: incoming ? Icons.call_received_rounded : Icons.call_made_rounded,
+    );
+  }
+  if (status == 'FAILED') {
+    return (
+      label: video ? 'Video call failed' : 'Failed',
+      color: const Color(0xFFC0392B),
+      background: const Color(0xFFFDECEA),
+      icon: Icons.call_missed_rounded,
+    );
+  }
+  return (
+    label: '${incoming ? 'Incoming' : 'Outgoing'}$kindLabel · $status',
+    color: const Color(0xFF4A4F5A),
+    background: const Color(0xFFF0F1F5),
+    icon: incoming ? Icons.call_received_rounded : Icons.call_made_rounded,
+  );
+}
+
 /// Formats a call timestamp for history rows, e.g. `Today · 14:05`.
 String formatCallHistoryDate(dynamic raw, {DateTime? now}) {
   final date = raw is String ? DateTime.tryParse(raw)?.toLocal() : null;
@@ -44,18 +106,24 @@ String formatCallHistoryDate(dynamic raw, {DateTime? now}) {
   return '${months[date.month - 1]} ${date.day}$year · $time';
 }
 
-/// Page 26 — Voice Call History.
+/// Page 26 (voice) & Page 29 (video, [kind] = 'video') — Call History.
 ///
-/// Lists incoming, outgoing and missed calls with their duration, date and a
-/// real "Return call" action that places a new WebRTC call via [CallManager].
+/// Lists incoming, outgoing and missed calls of one kind with their duration,
+/// date and a real "Return call" / "Video call" action that places a new WebRTC
+/// call via [CallManager].
 class CallHistoryScreen extends StatefulWidget {
-  const CallHistoryScreen({super.key});
+  const CallHistoryScreen({super.key, this.kind = 'voice'});
+
+  /// 'voice' for voice call history, 'video' for video call history.
+  final String kind;
 
   @override
   State<CallHistoryScreen> createState() => _CallHistoryScreenState();
 }
 
 class _CallHistoryScreenState extends State<CallHistoryScreen> {
+  bool get _isVideo => widget.kind == 'video';
+
   static const _filters = [
     ('all', 'All'),
     ('missed', 'Missed'),
@@ -103,7 +171,9 @@ class _CallHistoryScreenState extends State<CallHistoryScreen> {
       });
     }
     try {
-      final data = await context.read<PulseApi>().getCallHistory(filter: filter);
+      final data = await context
+          .read<PulseApi>()
+          .getCallHistory(filter: filter, kind: widget.kind);
       if (!mounted || seq != _requestSeq) return;
       final rawCalls = data['calls'];
       final calls = rawCalls is List
@@ -153,13 +223,13 @@ class _CallHistoryScreenState extends State<CallHistoryScreen> {
       appBar: AppBar(
         backgroundColor: _historyBackground,
         surfaceTintColor: Colors.transparent,
-        title: const Text(
-          'Call history',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: Text(
+          _isVideo ? 'Video call history' : 'Call history',
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
           IconButton(
-            tooltip: 'Refresh call history',
+            tooltip: _isVideo ? 'Refresh video call history' : 'Refresh call history',
             onPressed: _loading ? null : () => _load(silent: true),
             icon: const Icon(Icons.refresh_rounded),
           ),
@@ -235,6 +305,7 @@ class _CallHistoryScreenState extends State<CallHistoryScreen> {
             'Could not load call history',
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
           ),
+
           const SizedBox(height: 6),
           Text(
             pulseErrorMessage(
@@ -256,24 +327,33 @@ class _CallHistoryScreenState extends State<CallHistoryScreen> {
   }
 
   Widget _buildEmpty() {
+    final video = _isVideo;
     final String title;
     final String subtitle;
     switch (_filter) {
       case 'missed':
-        title = 'No missed calls';
-        subtitle = 'Incoming calls you miss or decline will show up here.';
+        title = video ? 'No missed video calls' : 'No missed calls';
+        subtitle = video
+            ? 'Incoming video calls you miss or decline will show up here.'
+            : 'Incoming calls you miss or decline will show up here.';
         break;
       case 'incoming':
-        title = 'No incoming calls';
-        subtitle = 'Calls you receive on Pulse will show up here.';
+        title = video ? 'No incoming video calls' : 'No incoming calls';
+        subtitle = video
+            ? 'Video calls you receive on Pulse will show up here.'
+            : 'Calls you receive on Pulse will show up here.';
         break;
       case 'outgoing':
-        title = 'No outgoing calls';
-        subtitle = 'Calls you make on Pulse will show up here.';
+        title = video ? 'No outgoing video calls' : 'No outgoing calls';
+        subtitle = video
+            ? 'Video calls you make on Pulse will show up here.'
+            : 'Calls you make on Pulse will show up here.';
         break;
       default:
-        title = 'No calls yet';
-        subtitle = 'Voice calls you make and receive on Pulse will appear here with their duration and date.';
+        title = video ? 'No video calls yet' : 'No calls yet';
+        subtitle = video
+            ? 'Video calls you make and receive on Pulse will appear here with their duration and date.'
+            : 'Voice calls you make and receive on Pulse will appear here with their duration and date.';
     }
     return Padding(
       padding: const EdgeInsets.only(top: 64),
@@ -286,8 +366,8 @@ class _CallHistoryScreenState extends State<CallHistoryScreen> {
               color: Color(0xFFEDEAFD),
               shape: BoxShape.circle,
             ),
-            child: const Icon(
-              Icons.call_rounded,
+            child: Icon(
+              video ? Icons.videocam_rounded : Icons.call_rounded,
               size: 36,
               color: _historyPrimary,
             ),
@@ -309,61 +389,19 @@ class _CallHistoryScreenState extends State<CallHistoryScreen> {
   }
 
   Widget _buildCallCard(Map<String, dynamic> call) {
+    final video = _isVideo;
     final otherRaw = call['otherUser'];
     final other = otherRaw is Map ? Map<String, dynamic>.from(otherRaw) : null;
     final name = callUserName(other);
     final handle = callUserHandle(other);
-    final status = '${call['status'] ?? ''}';
-    final direction = '${call['direction'] ?? 'outgoing'}';
-    final isMissed = call['isMissed'] == true;
-    final duration = (call['durationSeconds'] as num?)?.toInt() ?? 0;
     final createdAt = call['startedAt'] ?? call['createdAt'];
     final dateLabel = formatCallHistoryDate(createdAt);
 
-    final Color outcomeColor;
-    final Color outcomeBackground;
-    final IconData directionIcon;
-    final String outcome;
-    if (status == 'ENDED') {
-      outcomeColor = const Color(0xFF1E8E55);
-      outcomeBackground = const Color(0xFFE3F7EC);
-      directionIcon = direction == 'incoming'
-          ? Icons.call_received_rounded
-          : Icons.call_made_rounded;
-      outcome = duration > 0
-          ? '${direction == 'incoming' ? 'Incoming' : 'Outgoing'} · ${formatCallDuration(duration)}'
-          : (direction == 'incoming' ? 'Incoming call' : 'Outgoing call');
-    } else if (isMissed) {
-      outcomeColor = const Color(0xFFC0392B);
-      outcomeBackground = const Color(0xFFFDECEA);
-      directionIcon = status == 'REJECTED'
-          ? Icons.call_end_rounded
-          : Icons.call_missed_rounded;
-      outcome = status == 'REJECTED' ? 'Declined' : 'Missed';
-    } else if (status == 'MISSED' || status == 'REJECTED' || status == 'CANCELLED') {
-      outcomeColor = const Color(0xFF9A6700);
-      outcomeBackground = const Color(0xFFFFF4D6);
-      directionIcon = direction == 'incoming'
-          ? Icons.call_received_rounded
-          : Icons.call_made_rounded;
-      outcome = status == 'MISSED'
-          ? 'No answer'
-          : status == 'REJECTED'
-              ? 'Call declined'
-              : 'Cancelled';
-    } else if (status == 'FAILED') {
-      outcomeColor = const Color(0xFFC0392B);
-      outcomeBackground = const Color(0xFFFDECEA);
-      directionIcon = Icons.call_missed_rounded;
-      outcome = 'Failed';
-    } else {
-      outcomeColor = const Color(0xFF4A4F5A);
-      outcomeBackground = const Color(0xFFF0F1F5);
-      directionIcon = direction == 'incoming'
-          ? Icons.call_received_rounded
-          : Icons.call_made_rounded;
-      outcome = '${direction == 'incoming' ? 'Incoming' : 'Outgoing'} · $status';
-    }
+    final outcome = callHistoryOutcome(call, kind: widget.kind);
+    final outcomeColor = outcome.color;
+    final outcomeBackground = outcome.background;
+    final directionIcon = outcome.icon;
+    final outcomeLabel = outcome.label;
 
     final canCallBack = other != null && other['id'] is String;
 
@@ -410,7 +448,7 @@ class _CallHistoryScreenState extends State<CallHistoryScreen> {
                       const SizedBox(width: 4),
                       Flexible(
                         child: Text(
-                          outcome,
+                          outcomeLabel,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -448,7 +486,9 @@ class _CallHistoryScreenState extends State<CallHistoryScreen> {
           const SizedBox(width: 4),
           canCallBack
               ? TextButton.icon(
-                  onPressed: () => startVoiceCallFromUi(context, other),
+                  onPressed: () => video
+                      ? startVideoCallFromUi(context, other)
+                      : startVoiceCallFromUi(context, other),
                   style: TextButton.styleFrom(
                     foregroundColor: _historyPrimary,
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
@@ -458,10 +498,13 @@ class _CallHistoryScreenState extends State<CallHistoryScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  icon: const Icon(Icons.call_rounded, size: 17),
-                  label: const Text(
-                    'Return call',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                  icon: Icon(
+                    video ? Icons.videocam_rounded : Icons.call_rounded,
+                    size: 17,
+                  ),
+                  label: Text(
+                    video ? 'Video call' : 'Return call',
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
                   ),
                 )
               : const SizedBox.shrink(),

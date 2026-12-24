@@ -1126,6 +1126,11 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
         ),
         actions: [
           IconButton(
+            tooltip: 'Video call',
+            onPressed: () => startVideoCallFromUi(context, _otherUser),
+            icon: const Icon(Icons.videocam_rounded),
+          ),
+          IconButton(
             tooltip: 'Voice call',
             onPressed: () => startVoiceCallFromUi(context, _otherUser),
             icon: const Icon(Icons.call_rounded),

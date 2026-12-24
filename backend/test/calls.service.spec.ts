@@ -1,11 +1,15 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { CallsService } from '../src/calls/calls.service';
 import {
+  assertSdpMatchesKind,
   callDurationSeconds,
+  normalizeCallKindFilter,
   normalizeIceCandidate,
   normalizeSdp,
+  parseCallKind,
   parseIceServers,
   ringTimeoutMsFromEnv,
+  sdpHasVideo,
   signalingSdp,
 } from '../src/calls/call.utils';
 
@@ -144,6 +148,18 @@ function setup() {
 
 const OFFER = { type: 'offer', sdp: 'v=0\r\no=- 1 1 IN IP4 127.0.0.1\r\ns=-\r\n' };
 const ANSWER = { type: 'answer', sdp: 'v=0\r\no=- 2 2 IN IP4 127.0.0.1\r\ns=-\r\n' };
+const VIDEO_OFFER = {
+  type: 'offer',
+  sdp:
+    'v=0\r\no=- 3 3 IN IP4 127.0.0.1\r\ns=-\r\n' +
+    'm=audio 9 UDP/TLS/RTP/SAVPF 111\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n',
+};
+const VIDEO_ANSWER = {
+  type: 'answer',
+  sdp:
+    'v=0\r\no=- 4 4 IN IP4 127.0.0.1\r\ns=-\r\n' +
+    'm=audio 9 UDP/TLS/RTP/SAVPF 111\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n',
+};
 
 afterEach(() => {
   jest.useRealTimers();
@@ -188,6 +204,24 @@ describe('Call helpers', () => {
     expect(callDurationSeconds(null, new Date())).toBe(0);
     expect(callDurationSeconds(new Date('2026-01-01T00:00:10Z'), new Date('2026-01-01T00:01:25Z'))).toBe(75);
     expect(callDurationSeconds(new Date('2026-01-01T00:00:10Z'), new Date('2026-01-01T00:00:09Z'))).toBe(0);
+  });
+
+  it('normalizes call kinds and validates video media lines', () => {
+    expect(parseCallKind(undefined)).toBe('VOICE');
+    expect(parseCallKind('video')).toBe('VIDEO');
+    expect(parseCallKind('VOICE')).toBe('VOICE');
+    expect(() => parseCallKind('AUDIO')).toThrow(BadRequestException);
+    expect(() => parseCallKind(7)).toThrow(BadRequestException);
+    expect(normalizeCallKindFilter('Video')).toBe('video');
+    expect(normalizeCallKindFilter('voice')).toBe('voice');
+    expect(normalizeCallKindFilter('nope')).toBe('all');
+    expect(normalizeCallKindFilter(undefined)).toBe('all');
+
+    expect(sdpHasVideo(VIDEO_OFFER.sdp)).toBe(true);
+    expect(sdpHasVideo(OFFER.sdp)).toBe(false);
+    expect(() => assertSdpMatchesKind(OFFER.sdp, 'VIDEO', 'offer')).toThrow(/video media line/);
+    expect(() => assertSdpMatchesKind(VIDEO_OFFER.sdp, 'VOICE', 'offer')).toThrow(/cannot include video/);
+    expect(() => assertSdpMatchesKind(VIDEO_ANSWER.sdp, 'VIDEO', 'answer')).not.toThrow();
   });
 });
 
@@ -447,5 +481,156 @@ describe('CallsService lifecycle', () => {
     expect(missedRow.status).toBe('MISSED');
     expect(missedRow.isMissed).toBe(false);
     service.onModuleDestroy();
+  });
+});
+
+describe('Video calls', () => {
+  it('places a video call, relays the answer and records video duration', async () => {
+    const { service, realtime } = setup();
+    const started = await service.startCall('u-caller', {
+      calleeId: 'u-callee',
+      kind: 'VIDEO',
+      offer: VIDEO_OFFER,
+    });
+    expect(started.call.kind).toBe('VIDEO');
+    expect(started.call.status).toBe('RINGING');
+
+    const incoming = realtime.emitToUser.mock.calls.find((call: any[]) => call[1] === 'call:incoming');
+    expect(incoming?.[0]).toBe('u-callee');
+    expect(incoming?.[2].call.kind).toBe('VIDEO');
+    expect(incoming?.[2].call.offer).toBe(signalingSdp(VIDEO_OFFER.sdp.trim()));
+    expect(incoming?.[2].call.otherUser.username).toBe('nova');
+
+    // An audio-only answer cannot complete a video call; the call keeps ringing.
+    await expect(service.acceptCall(started.call.id, 'u-callee', { answer: ANSWER })).rejects.toThrow(
+      /video media line/,
+    );
+    const stillRinging = await service.history('u-caller', 'all', 'video');
+    expect(stillRinging.calls[0].status).toBe('RINGING');
+
+    const accepted = await service.acceptCall(started.call.id, 'u-callee', { answer: VIDEO_ANSWER });
+    expect(accepted.call.status).toBe('ONGOING');
+    expect(accepted.call.kind).toBe('VIDEO');
+    const acceptedEvent = realtime.emitToUser.mock.calls.find((call: any[]) => call[1] === 'call:accepted');
+    expect(acceptedEvent?.[0]).toBe('u-caller');
+    expect(acceptedEvent?.[2].answer).toBe(VIDEO_ANSWER.sdp);
+    expect(acceptedEvent?.[2].call.kind).toBe('VIDEO');
+
+    await jest.advanceTimersByTimeAsync(7_000);
+    const ended = await service.endCall(started.call.id, 'u-callee');
+    expect(ended.call.status).toBe('ENDED');
+    expect(ended.call.kind).toBe('VIDEO');
+    expect(ended.call.durationSeconds).toBe(7);
+    const endedEvents = realtime.emitToUser.mock.calls.filter((call: any[]) => call[1] === 'call:ended');
+    expect(endedEvents).toHaveLength(2);
+    for (const event of endedEvents) expect(event[2].call.kind).toBe('VIDEO');
+  });
+
+  it('rejects mismatched SDP kinds, unknown kinds and shares busy state with voice', async () => {
+    const { service } = setup();
+    await expect(
+      service.startCall('u-caller', { calleeId: 'u-callee', kind: 'VIDEO', offer: OFFER }),
+    ).rejects.toThrow(/video media line/);
+    await expect(
+      service.startCall('u-caller', { calleeId: 'u-callee', kind: 'VOICE', offer: VIDEO_OFFER }),
+    ).rejects.toThrow(/cannot include video/);
+    await expect(
+      service.startCall('u-caller', { calleeId: 'u-callee', kind: 'HOLOGRAM', offer: VIDEO_OFFER }),
+    ).rejects.toThrow(/VOICE or VIDEO/);
+
+    const video = await service.startCall('u-caller', {
+      calleeId: 'u-callee',
+      kind: 'VIDEO',
+      offer: VIDEO_OFFER,
+    });
+    // One active call per user across both kinds.
+    await expect(service.startCall('u-caller', { calleeId: 'u-third', offer: OFFER })).rejects.toThrow(
+      /already in a call/,
+    );
+    await expect(service.startCall('u-third', { calleeId: 'u-callee', offer: OFFER })).rejects.toThrow(
+      /already in another call/,
+    );
+    await service.endCall(video.call.id, 'u-caller');
+  });
+
+  it('keeps voice and video history counts separate', async () => {
+    const { service } = setup();
+    // Voice call placed by u-callee and answered.
+    const voice = await service.startCall('u-callee', { calleeId: 'u-caller', offer: OFFER });
+    await service.acceptCall(voice.call.id, 'u-caller', { answer: ANSWER });
+    await jest.advanceTimersByTimeAsync(5_000);
+    await service.endCall(voice.call.id, 'u-callee');
+
+    // Incoming video call answered by u-callee (11 seconds).
+    const incomingVideo = await service.startCall('u-third', {
+      calleeId: 'u-callee',
+      kind: 'VIDEO',
+      offer: VIDEO_OFFER,
+    });
+    await service.acceptCall(incomingVideo.call.id, 'u-callee', { answer: VIDEO_ANSWER });
+    await jest.advanceTimersByTimeAsync(11_000);
+    await service.endCall(incomingVideo.call.id, 'u-third');
+
+    // Incoming video call declined by u-callee (missed video).
+    const declinedVideo = await service.startCall('u-third', {
+      calleeId: 'u-callee',
+      kind: 'VIDEO',
+      offer: VIDEO_OFFER,
+    });
+    await service.rejectCall(declinedVideo.call.id, 'u-callee');
+
+    // Outgoing video call cancelled before answer.
+    const cancelledVideo = await service.startCall('u-callee', {
+      calleeId: 'u-caller',
+      kind: 'VIDEO',
+      offer: VIDEO_OFFER,
+    });
+    await service.endCall(cancelledVideo.call.id, 'u-callee');
+
+    const videoAll = await service.history('u-callee', 'all', 'video');
+    expect(videoAll.kind).toBe('video');
+    expect(videoAll.counts).toEqual({ all: 3, incoming: 1, outgoing: 1, missed: 1 });
+    expect(videoAll.calls).toHaveLength(3);
+    expect(videoAll.calls.every((call: any) => call.kind === 'VIDEO')).toBe(true);
+    const answeredRow = videoAll.calls.find((call: any) => call.id === incomingVideo.call.id);
+    expect(answeredRow!.status).toBe('ENDED');
+    expect(answeredRow!.direction).toBe('incoming');
+    expect(answeredRow!.durationSeconds).toBe(11);
+    expect(answeredRow!.otherUser?.username).toBe('amara');
+
+    const missed = await service.history('u-callee', 'missed', 'video');
+    expect(missed.calls.map((call: any) => call.id)).toEqual([declinedVideo.call.id]);
+    expect(missed.calls[0].isMissed).toBe(true);
+    const outgoing = await service.history('u-callee', 'outgoing', 'video');
+    expect(outgoing.calls.map((call: any) => call.id)).toEqual([cancelledVideo.call.id]);
+    const incoming = await service.history('u-callee', 'incoming', 'video');
+    expect(incoming.calls.map((call: any) => call.id)).toEqual([incomingVideo.call.id]);
+
+    // Voice history stays voice-only even though video calls also exist.
+    const voiceAll = await service.history('u-callee', 'all', 'voice');
+    expect(voiceAll.kind).toBe('voice');
+    expect(voiceAll.counts).toEqual({ all: 1, incoming: 0, outgoing: 1, missed: 0 });
+    expect(voiceAll.calls.every((call: any) => call.kind === 'VOICE')).toBe(true);
+    expect((await service.history('u-callee', 'all')).calls).toHaveLength(4);
+    expect((await service.history('u-callee', 'all', 'invalid')).kind).toBe('all');
+  });
+
+  it('notifies the other participant when a video call rings out', async () => {
+    const { service, realtime } = setup();
+    const started = await service.startCall('u-caller', {
+      calleeId: 'u-callee',
+      kind: 'VIDEO',
+      offer: VIDEO_OFFER,
+    });
+    await jest.advanceTimersByTimeAsync(36_000);
+    const endedEvents = realtime.emitToUser.mock.calls.filter((call: any[]) => call[1] === 'call:ended');
+    expect(endedEvents).toHaveLength(2);
+    const forCaller = endedEvents.find((call: any[]) => call[0] === 'u-caller')![2];
+    const forCallee = endedEvents.find((call: any[]) => call[0] === 'u-callee')![2];
+    expect(forCaller.call.kind).toBe('VIDEO');
+    expect(forCallee.call.kind).toBe('VIDEO');
+    expect(forCallee.call.isMissed).toBe(true);
+    const missed = await service.history('u-callee', 'missed', 'video');
+    expect(missed.calls.map((call: any) => call.id)).toEqual([started.call.id]);
   });
 });

@@ -182,6 +182,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     await startVoiceCallFromUi(context, _userForCall(profile));
   }
 
+  Future<void> _videoCall() async {
+    final profile = _profile;
+    if (profile == null || _actionBusy) return;
+    await startVideoCallFromUi(context, _userForCall(profile));
+  }
+
   void _openMedia(Map<String, dynamic> item) {
     if (item['type'] == 'VIDEO') {
       showDialog<void>(
@@ -534,56 +540,71 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     }
 
     final isFollowing = profile['isFollowing'] == true;
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: FilledButton.icon(
-            onPressed: _actionBusy ? null : _message,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 48),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            ),
-            icon: const Icon(Icons.chat_bubble_outline_rounded),
-            label: const Text('Message'),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Tooltip(
-          message: 'Voice call',
-          child: SizedBox(
-            width: 48,
-            height: 48,
-            child: OutlinedButton(
-              onPressed: _actionBusy ? null : _call,
-              style: OutlinedButton.styleFrom(
-                padding: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
-              child: const Icon(Icons.call_outlined, semanticLabel: 'Voice call'),
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: isFollowing
-              ? OutlinedButton.icon(
-                  onPressed: _actionBusy ? null : _toggleFollow,
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 48),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                  icon: const Icon(Icons.person_remove_alt_1_outlined),
-                  label: const Text('Unfollow'),
-                )
-              : OutlinedButton.icon(
-                  onPressed: _actionBusy ? null : _toggleFollow,
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 48),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                  icon: const Icon(Icons.person_add_alt_1_outlined),
-                  label: const Text('Follow'),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: _actionBusy ? null : _message,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
+                icon: const Icon(Icons.chat_bubble_outline_rounded),
+                label: const Text('Message'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Tooltip(
+              message: 'Voice call',
+              child: SizedBox(
+                width: 48,
+                height: 48,
+                child: OutlinedButton(
+                  onPressed: _actionBusy ? null : _call,
+                  style: OutlinedButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  child: const Icon(Icons.call_outlined, semanticLabel: 'Voice call'),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: isFollowing
+                  ? OutlinedButton.icon(
+                      onPressed: _actionBusy ? null : _toggleFollow,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      icon: const Icon(Icons.person_remove_alt_1_outlined),
+                      label: const Text('Unfollow'),
+                    )
+                  : OutlinedButton.icon(
+                      onPressed: _actionBusy ? null : _toggleFollow,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      icon: const Icon(Icons.person_add_alt_1_outlined),
+                      label: const Text('Follow'),
+                    ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: _actionBusy ? null : _videoCall,
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          icon: const Icon(Icons.videocam_outlined),
+          label: const Text('Video call'),
         ),
       ],
     );

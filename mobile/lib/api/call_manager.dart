@@ -9,7 +9,7 @@ import 'package:provider/provider.dart';
 import 'chat_socket.dart';
 import 'pulse_api.dart';
 
-/// Lifecycle phase of the single voice call Pulse keeps on screen.
+/// Lifecycle phase of the single call Pulse keeps on screen (voice or video).
 enum CallPhase {
   idle,
   incomingRinging,
@@ -19,6 +19,19 @@ enum CallPhase {
   ended,
   failed,
 }
+
+/// Whether the active call carries audio only or audio and camera video.
+enum CallKind { voice, video }
+
+/// Reads the server's `kind` field (`VOICE` or `VIDEO`), defaulting to voice.
+CallKind callKindFromWire(dynamic raw) {
+  return raw is String && raw.trim().toUpperCase() == 'VIDEO'
+      ? CallKind.video
+      : CallKind.voice;
+}
+
+/// Wire value understood by the calls API for [kind].
+String callKindToWire(CallKind kind) => kind == CallKind.video ? 'VIDEO' : 'VOICE';
 
 /// A call problem with a message that is safe to show to the user.
 class CallException implements Exception {
@@ -64,15 +77,42 @@ String formatCallDuration(int seconds) {
 Future<void> startVoiceCallFromUi(
   BuildContext context,
   Map<String, dynamic> user,
-) async {
+) {
+  return _startCallFromUi(
+    context,
+    user,
+    CallKind.voice,
+    fallback: 'Could not place the call. Please try again.',
+  );
+}
+
+/// Starts a video call from a screen tap and surfaces any failure as a snackbar.
+Future<void> startVideoCallFromUi(
+  BuildContext context,
+  Map<String, dynamic> user,
+) {
+  return _startCallFromUi(
+    context,
+    user,
+    CallKind.video,
+    fallback: 'Could not place the video call. Please try again.',
+  );
+}
+
+Future<void> _startCallFromUi(
+  BuildContext context,
+  Map<String, dynamic> user,
+  CallKind kind, {
+  required String fallback,
+}) async {
   final manager = context.read<CallManager>();
   final messenger = ScaffoldMessenger.of(context);
   try {
-    await manager.startCall(user);
+    await manager.startCall(user, kind: kind);
   } catch (error) {
     final message = error is CallException
         ? error.message
-        : pulseErrorMessage(error, fallback: 'Could not place the call. Please try again.');
+        : pulseErrorMessage(error, fallback: fallback);
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
@@ -86,11 +126,12 @@ class _CallOptions {
   final int ringTimeoutMs;
 }
 
-/// Owns the single active voice call for the signed-in user.
+/// Owns the single active voice or video call for the signed-in user.
 ///
-/// It negotiates a real WebRTC audio session using the REST call API and
-/// Socket.IO signaling forwarded by [ChatRealtime]. Screens listen to this
-/// manager; the app overlay host shows the incoming/active call UI globally.
+/// It negotiates a real WebRTC session (audio only, or audio + camera video
+/// for [CallKind.video]) using the REST call API and Socket.IO signaling
+/// forwarded by [ChatRealtime]. Screens listen to this manager; the app
+/// overlay host shows the incoming/active call UI globally.
 class CallManager extends ChangeNotifier {
   CallManager(this._api, this._realtime) {
     _userId = _api.currentUser?['id'] as String?;
@@ -123,6 +164,7 @@ class CallManager extends ChangeNotifier {
   bool _realtimeWasConnected = false;
 
   CallPhase _phase = CallPhase.idle;
+  CallKind _kind = CallKind.voice;
   String? _callId;
   bool _isCaller = false;
   Map<String, dynamic>? _otherUser;
@@ -138,6 +180,9 @@ class CallManager extends ChangeNotifier {
   String? _errorMessage;
   bool _micOn = true;
   bool _speakerOn = true;
+  bool _cameraOn = true;
+  bool _switchingCamera = false;
+  bool _localMirror = true;
   bool _busy = false;
   String? _busyAction;
   bool _startBusy = false;
@@ -148,6 +193,9 @@ class CallManager extends ChangeNotifier {
   rtc.MediaStream? _localStream;
   rtc.MediaStream? _remoteStream;
   rtc.RTCVideoRenderer? _remoteRenderer;
+  rtc.RTCVideoRenderer? _localRenderer;
+  int _mediaGeneration = 0;
+  Future<void> _remoteAttachChain = Future<void>.value();
   bool _remoteDescriptionSet = false;
   Future<void> _remoteIceChain = Future<void>.value();
   final List<Map<String, dynamic>> _pendingLocalIce = [];
@@ -163,6 +211,10 @@ class CallManager extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   CallPhase get phase => _phase;
+
+  CallKind get kind => _kind;
+
+  bool get isVideo => _kind == CallKind.video;
 
   bool get inCall =>
       _phase == CallPhase.incomingRinging ||
@@ -194,6 +246,27 @@ class CallManager extends ChangeNotifier {
 
   bool get speakerOn => _speakerOn;
 
+  bool get cameraOn => _cameraOn;
+
+  bool get switchingCamera => _switchingCamera;
+
+  /// Whether the local self-preview should be mirrored (front camera).
+  bool get localMirror => _localMirror;
+
+  /// The local camera preview renderer, once the camera stream is attached.
+  rtc.RTCVideoRenderer? get localRenderer => _localRenderer;
+
+  /// The remote renderer, once the other participant's stream is attached.
+  rtc.RTCVideoRenderer? get remoteRenderer => _remoteRenderer;
+
+  /// True when the local camera is live and its preview renderer is ready.
+  bool get localVideoReady =>
+      _localRenderer != null && _localStream?.getVideoTracks().isNotEmpty == true;
+
+  /// True only when a real remote video track has been received and attached.
+  bool get remoteVideoReady =>
+      _remoteRenderer != null && _remoteStream?.getVideoTracks().isNotEmpty == true;
+
   String get terminalTitle => _terminalTitle;
 
   String get terminalMessage => _terminalMessage;
@@ -212,7 +285,7 @@ class CallManager extends ChangeNotifier {
   String get statusLabel {
     switch (_phase) {
       case CallPhase.incomingRinging:
-        return 'Incoming voice call';
+        return isVideo ? 'Incoming video call' : 'Incoming voice call';
       case CallPhase.outgoingRinging:
         return 'Ringing…';
       case CallPhase.connecting:
@@ -228,14 +301,18 @@ class CallManager extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------------------
-  // Outgoing call (Page 24)
+  // Outgoing call (Page 24 voice / Page 27 video)
   // ---------------------------------------------------------------------------
 
-  /// Acquires the microphone, creates a real SDP offer and rings [user].
+  /// Acquires the microphone (and camera for [CallKind.video]), creates a real
+  /// SDP offer and rings [user].
   ///
   /// Throws [CallException] or a Dio error so the caller's screen can show why
   /// the call was not placed. On success the global call overlay takes over.
-  Future<void> startCall(Map<String, dynamic> user) async {
+  Future<void> startCall(
+    Map<String, dynamic> user, {
+    CallKind kind = CallKind.voice,
+  }) async {
     if (_disposed) return;
     if (inCall) throw CallException('You are already in a call.');
     if (_startBusy) return;
@@ -250,19 +327,25 @@ class CallManager extends ChangeNotifier {
       _resetState(notify: false);
     }
 
+    final isVideo = kind == CallKind.video;
+    final prepareError =
+        isVideo ? 'Could not prepare the video call.' : 'Could not prepare the call audio.';
     rtc.MediaStream? stream;
     try {
       final options = await _loadCallOptions();
       try {
-        stream = await _openMicrophone();
+        stream = await _openMedia(kind);
+      } on CallException {
+        rethrow;
       } catch (error) {
-        throw CallException(_mediaErrorMessage(error));
+        throw CallException(_mediaErrorMessage(error, video: isVideo));
       }
       if (_disposed) {
         await _stopStream(stream);
         return;
       }
 
+      _kind = kind;
       _isCaller = true;
       _otherUser = _normalizeUser(user);
       _offerSdp = null;
@@ -275,6 +358,9 @@ class CallManager extends ChangeNotifier {
       _errorMessage = null;
       _micOn = true;
       _speakerOn = true;
+      _cameraOn = true;
+      _switchingCamera = false;
+      _localMirror = true;
       _callId = null;
       _remoteDescriptionSet = false;
       _pendingLocalIce.clear();
@@ -285,24 +371,29 @@ class CallManager extends ChangeNotifier {
       _localStream = stream;
       _startingOutgoing = true;
 
+      if (isVideo) {
+        await _attachLocalVideo(stream);
+      }
+
       await _createPeerConnection();
       final pc = _pc;
-      if (pc == null) throw CallException('Could not prepare the call audio.');
+      if (pc == null) throw CallException(prepareError);
       for (final track in stream.getTracks()) {
         await pc.addTrack(track, stream);
       }
       final offer = await pc.createOffer({
         'offerToReceiveAudio': true,
-        'offerToReceiveVideo': false,
+        'offerToReceiveVideo': isVideo,
       });
       final offerSdp = offer.sdp;
       if (offerSdp == null || offerSdp.trim().isEmpty) {
-        throw CallException('Could not prepare the call audio.');
+        throw CallException(prepareError);
       }
       await pc.setLocalDescription(offer);
 
-      final response = await _api.startVoiceCall(
+      final response = await _api.startCall(
         calleeId: calleeId,
+        kind: callKindToWire(kind),
         offer: {'sdp': offer.sdp ?? offerSdp, 'type': 'offer'},
       );
       if (_disposed) {
@@ -339,9 +430,12 @@ class CallManager extends ChangeNotifier {
         _callId = null;
         _otherUser = null;
         _isCaller = false;
+        _kind = CallKind.voice;
+        _cameraOn = true;
+        _switchingCamera = false;
+        _localMirror = true;
       }
       _notify();
-      if (error is CallException) rethrow;
       rethrow;
     }
   }
@@ -362,15 +456,20 @@ class CallManager extends ChangeNotifier {
     _busyAction = 'accept';
     _errorMessage = null;
     _notify();
+    final video = isVideo;
+    final prepareError =
+        video ? 'Could not prepare the video call.' : 'Could not prepare the call audio.';
 
     rtc.MediaStream? stream;
     try {
-      stream = await _openMicrophone();
+      stream = await _openMedia(_kind);
     } catch (error) {
       if (_disposed) return;
       _busy = false;
       _busyAction = null;
-      _errorMessage = _mediaErrorMessage(error);
+      _errorMessage = error is CallException
+          ? error.message
+          : _mediaErrorMessage(error, video: video);
       _notify();
       return;
     }
@@ -383,9 +482,15 @@ class CallManager extends ChangeNotifier {
       _localStream = stream;
       _micOn = true;
       _speakerOn = true;
+      _cameraOn = true;
+      _switchingCamera = false;
+      _localMirror = true;
+      if (video) {
+        await _attachLocalVideo(stream);
+      }
       await _createPeerConnection();
       final pc = _pc;
-      if (pc == null) throw CallException('Could not prepare the call audio.');
+      if (pc == null) throw CallException(prepareError);
       for (final track in stream.getTracks()) {
         await pc.addTrack(track, stream);
       }
@@ -393,12 +498,12 @@ class CallManager extends ChangeNotifier {
       _remoteDescriptionSet = true;
       await _flushPendingRemoteIce();
       final answer = await pc.createAnswer({
-        'offerToReceiveAudio': false,
-        'offerToReceiveVideo': false,
+        'offerToReceiveAudio': video,
+        'offerToReceiveVideo': video,
       });
       final answerSdp = answer.sdp;
       if (answerSdp == null || answerSdp.trim().isEmpty) {
-        throw CallException('Could not prepare the call audio.');
+        throw CallException(prepareError);
       }
       await pc.setLocalDescription(answer);
       if (_disposed || _callId != callId || _phase != CallPhase.incomingRinging) {
@@ -411,7 +516,7 @@ class CallManager extends ChangeNotifier {
       _notify();
       unawaited(_applySpeaker());
 
-      final response = await _api.acceptVoiceCall(
+      final response = await _api.acceptCall(
         callId,
         answer: {'sdp': answer.sdp ?? answerSdp, 'type': 'answer'},
       );
@@ -436,14 +541,14 @@ class CallManager extends ChangeNotifier {
         _phase = CallPhase.incomingRinging;
         _errorMessage = error is CallException
             ? error.message
-            : _mediaErrorMessage(error);
+            : _mediaErrorMessage(error, video: video);
         _notify();
         return;
       }
       // The accept request failed after negotiation started. Release the call
       // so neither participant stays stuck in a half-open call.
       try {
-        await _api.endVoiceCall(callId);
+        await _api.endCall(callId);
       } catch (_) {
         // The call may already be gone; the socket event handles that too.
       }
@@ -475,11 +580,11 @@ class CallManager extends ChangeNotifier {
     _errorMessage = null;
     _notify();
     try {
-      await _api.rejectVoiceCall(callId);
+      await _api.rejectCall(callId);
       if (_disposed || _callId != callId) return;
       await _finalizeTerminal(
-        title: 'Call declined',
-        message: 'You declined the call from $otherName.',
+        title: isVideo ? 'Video call declined' : 'Call declined',
+        message: 'You declined the ${isVideo ? 'video ' : ''}call from $otherName.',
         status: 'REJECTED',
         durationSeconds: 0,
         autoDismiss: true,
@@ -534,8 +639,9 @@ class CallManager extends ChangeNotifier {
     _notify();
     final wasRinging = _phase == CallPhase.outgoingRinging;
     final seconds = elapsedSeconds;
+    final video = isVideo;
     try {
-      final response = await _api.endVoiceCall(callId);
+      final response = await _api.endCall(callId);
       if (_disposed || _callId != callId) return;
       if (_phase == CallPhase.ended || _phase == CallPhase.failed) return;
       final call = response['call'] is Map
@@ -545,24 +651,24 @@ class CallManager extends ChangeNotifier {
       final duration = (call['durationSeconds'] as num?)?.toInt() ?? seconds;
       if (status == 'CANCELLED') {
         await _finalizeTerminal(
-          title: 'Call cancelled',
-          message: 'You cancelled the call.',
+          title: video ? 'Video call cancelled' : 'Call cancelled',
+          message: 'You cancelled the ${video ? 'video ' : ''}call.',
           status: 'CANCELLED',
           durationSeconds: 0,
           autoDismiss: true,
         );
       } else if (status == 'REJECTED' || status == 'MISSED') {
         await _finalizeTerminal(
-          title: 'Call ended',
-          message: 'The call is no longer active.',
+          title: video ? 'Video call ended' : 'Call ended',
+          message: 'The ${video ? 'video ' : ''}call is no longer active.',
           status: status,
           durationSeconds: duration,
           autoDismiss: true,
         );
       } else {
         await _finalizeTerminal(
-          title: 'Call ended',
-          message: 'Call with $otherName ended.',
+          title: video ? 'Video call ended' : 'Call ended',
+          message: '${video ? 'Video call' : 'Call'} with $otherName ended.',
           status: 'ENDED',
           durationSeconds: duration,
           autoDismiss: true,
@@ -574,8 +680,8 @@ class CallManager extends ChangeNotifier {
       final status = error is DioException ? error.response?.statusCode : null;
       if (status == 404) {
         await _finalizeTerminal(
-          title: 'Call ended',
-          message: 'The call has already ended.',
+          title: video ? 'Video call ended' : 'Call ended',
+          message: 'The ${video ? 'video ' : ''}call has already ended.',
           status: 'ENDED',
           durationSeconds: seconds,
           autoDismiss: true,
@@ -593,10 +699,14 @@ class CallManager extends ChangeNotifier {
   }
 
   /// Mutes or unmutes the microphone track for the active call.
+  ///
+  /// Only audio tracks are touched so a video call keeps sending camera frames.
   void toggleMic() {
     if (!canToggleControls || _localStream == null) return;
+    final audioTracks = _localStream!.getAudioTracks();
+    if (audioTracks.isEmpty) return;
     _micOn = !_micOn;
-    for (final track in _localStream!.getTracks()) {
+    for (final track in audioTracks) {
       track.enabled = _micOn;
     }
     _notify();
@@ -608,6 +718,103 @@ class CallManager extends ChangeNotifier {
     _speakerOn = !_speakerOn;
     _notify();
     unawaited(_applySpeaker());
+  }
+
+  /// Turns the camera capture track on or off during a video call.
+  ///
+  /// Only video tracks are touched so the microphone keeps working.
+  void toggleCamera() {
+    if (!isVideo || !canToggleControls || _localStream == null) return;
+    final videoTracks = _localStream!.getVideoTracks();
+    if (videoTracks.isEmpty) return;
+    _cameraOn = !_cameraOn;
+    for (final track in videoTracks) {
+      track.enabled = _cameraOn;
+    }
+    _errorMessage = null;
+    _notify();
+  }
+
+  /// Switches to another camera when the device has one.
+  ///
+  /// Native platforms use the WebRTC camera switch; on web the next available
+  /// `videoinput` device is opened and swapped into the video sender. When no
+  /// other camera exists an inline notice says so instead of pretending.
+  Future<void> switchCamera() async {
+    if (_disposed || !isVideo || !canToggleControls || _switchingCamera) return;
+    final stream = _localStream;
+    final pc = _pc;
+    if (stream == null || pc == null) return;
+    _switchingCamera = true;
+    _errorMessage = null;
+    _notify();
+    try {
+      if (kIsWeb) {
+        await _switchWebCamera(stream, pc);
+      } else {
+        final tracks = stream.getVideoTracks();
+        if (tracks.isEmpty) throw CallException('No camera is active.');
+        final switched = await rtc.Helper.switchCamera(tracks.first);
+        if (!switched) throw CallException('Could not switch cameras on this device.');
+        _localMirror = !_localMirror;
+      }
+    } on CallException catch (error) {
+      _errorMessage = error.message;
+    } catch (_) {
+      _errorMessage = 'Could not switch cameras on this device.';
+    } finally {
+      if (!_disposed) {
+        _switchingCamera = false;
+        _notify();
+      }
+    }
+  }
+
+  Future<void> _switchWebCamera(
+    rtc.MediaStream stream,
+    rtc.RTCPeerConnection pc,
+  ) async {
+    final devices = await rtc.navigator.mediaDevices.enumerateDevices();
+    final cameras = devices
+        .where((device) => device.kind == 'videoinput')
+        .toList(growable: false);
+    if (cameras.length < 2) {
+      throw CallException('No other camera was found on this device.');
+    }
+    final currentTracks = stream.getVideoTracks();
+    if (currentTracks.isEmpty) throw CallException('No camera is active.');
+    final currentId = currentTracks.first.getSettings()['deviceId'];
+    final currentIndex = cameras.indexWhere((camera) => camera.deviceId == currentId);
+    final next = cameras[(currentIndex + 1) % cameras.length];
+    final fresh = await rtc.navigator.mediaDevices.getUserMedia({
+      'audio': false,
+      'video': {'deviceId': {'exact': next.deviceId}},
+    });
+    final newTracks = fresh.getVideoTracks();
+    if (newTracks.isEmpty) throw CallException('Could not switch cameras on this device.');
+    final newTrack = newTracks.first;
+    rtc.RTCRtpSender? sender;
+    final senders = await pc.getSenders();
+    for (final candidate in senders) {
+      if (candidate.track?.kind == 'video') {
+        sender = candidate;
+        break;
+      }
+    }
+    if (sender == null) throw CallException('No camera is active.');
+    await sender.replaceTrack(newTrack);
+    for (final old in currentTracks) {
+      await stream.removeTrack(old);
+      await old.stop();
+    }
+    await stream.addTrack(newTrack);
+    if (_localRenderer != null) {
+      _localRenderer!.srcObject = stream;
+    }
+    // A rear/environment camera should not be mirrored in the self preview.
+    final label = next.label.toLowerCase();
+    _localMirror =
+        !(label.contains('back') || label.contains('rear') || label.contains('environment'));
   }
 
   /// Closes the ended/failed call overlay.
@@ -622,7 +829,7 @@ class CallManager extends ChangeNotifier {
 
   Future<void> _autoDecline(String callId) async {
     try {
-      await _api.rejectVoiceCall(callId);
+      await _api.rejectCall(callId);
     } catch (_) {
       // The caller may already have cancelled.
     }
@@ -649,6 +856,7 @@ class CallManager extends ChangeNotifier {
     }
     _callId = callId;
     _isCaller = false;
+    _kind = callKindFromWire(call['kind']);
     _otherUser = _normalizeUser(call['otherUser']);
     _offerSdp = offer;
     _phase = CallPhase.incomingRinging;
@@ -661,6 +869,9 @@ class CallManager extends ChangeNotifier {
     _answeredAt = null;
     _micOn = true;
     _speakerOn = true;
+    _cameraOn = true;
+    _switchingCamera = false;
+    _localMirror = true;
     _busy = false;
     final timeout = payload['ringTimeoutMs'];
     _ringTimeoutMs = timeout is num && timeout > 0
@@ -695,8 +906,11 @@ class CallManager extends ChangeNotifier {
     final answer = payload['answer'];
     final pc = _pc;
     if (pc == null) return;
+    final establishError = isVideo
+        ? 'The video call could not be established.'
+        : 'The call audio could not be established.';
     if (answer is! String || answer.trim().isEmpty) {
-      await _handleConnectionFailure('The call audio could not be established.');
+      await _handleConnectionFailure(establishError);
       return;
     }
     _ringTimer?.cancel();
@@ -715,7 +929,7 @@ class CallManager extends ChangeNotifier {
       unawaited(_applySpeaker());
     } catch (_) {
       if (_pc != pc) return;
-      await _handleConnectionFailure('The call audio could not be established.');
+      await _handleConnectionFailure(establishError);
     }
   }
 
@@ -741,6 +955,7 @@ class CallManager extends ChangeNotifier {
     final duration = (call['durationSeconds'] as num?)?.toInt() ?? elapsedSeconds;
     final name = otherName;
 
+    final video = isVideo;
     String title;
     String message;
     switch (status) {
@@ -751,32 +966,34 @@ class CallManager extends ChangeNotifier {
               ? '$name went offline before answering.'
               : '$name did not answer.';
         } else {
-          title = 'Missed call';
-          message = 'Missed call from $name.';
+          title = video ? 'Missed video call' : 'Missed call';
+          message = 'Missed ${video ? 'video ' : ''}call from $name.';
         }
         break;
       case 'REJECTED':
-        title = 'Call declined';
-        message = _isCaller ? '$name declined the call.' : 'You declined the call.';
+        title = video ? 'Video call declined' : 'Call declined';
+        message = _isCaller
+            ? '$name declined the ${video ? 'video ' : ''}call.'
+            : 'You declined the ${video ? 'video ' : ''}call.';
         break;
       case 'CANCELLED':
         if (_isCaller) {
-          title = 'Call cancelled';
-          message = 'You cancelled the call.';
+          title = video ? 'Video call cancelled' : 'Call cancelled';
+          message = 'You cancelled the ${video ? 'video ' : ''}call.';
         } else {
-          title = 'Missed call';
-          message = 'Missed call from $name.';
+          title = video ? 'Missed video call' : 'Missed call';
+          message = 'Missed ${video ? 'video ' : ''}call from $name.';
         }
         break;
       case 'ENDED':
-        title = 'Call ended';
+        title = video ? 'Video call ended' : 'Call ended';
         message = reason == 'disconnected'
             ? '$name lost connection.'
-            : 'Call with $name ended.';
+            : '${video ? 'Video call' : 'Call'} with $name ended.';
         break;
       default:
-        title = 'Call ended';
-        message = 'The call with $name ended.';
+        title = video ? 'Video call ended' : 'Call ended';
+        message = 'The ${video ? 'video ' : ''}call with $name ended.';
     }
 
     unawaited(_finalizeTerminal(
@@ -854,11 +1071,53 @@ class CallManager extends ChangeNotifier {
     }
   }
 
-  Future<rtc.MediaStream> _openMicrophone() async {
-    return rtc.navigator.mediaDevices.getUserMedia({
+  /// Opens the microphone, plus the front camera for video calls.
+  Future<rtc.MediaStream> _openMedia(CallKind kind) async {
+    final video = kind == CallKind.video;
+    final stream = await rtc.navigator.mediaDevices.getUserMedia({
       'audio': true,
-      'video': false,
+      'video': video
+          ? {
+              'facingMode': 'user',
+              'width': {'ideal': 1280},
+              'height': {'ideal': 720},
+            }
+          : false,
     });
+    if (video && stream.getVideoTracks().isEmpty) {
+      await _stopStream(stream);
+      throw CallException('No camera was found on this device.');
+    }
+    return stream;
+  }
+
+  /// Creates the self-preview renderer for a video call's local camera stream.
+  Future<void> _attachLocalVideo(rtc.MediaStream stream) async {
+    if (!isVideo) return;
+    final generation = _mediaGeneration;
+    rtc.RTCVideoRenderer? renderer;
+    try {
+      renderer = rtc.RTCVideoRenderer();
+      await renderer.initialize();
+      if (_disposed || generation != _mediaGeneration || _localStream != stream) {
+        await renderer.dispose();
+        return;
+      }
+      _localRenderer = renderer;
+      renderer.srcObject = stream;
+      // The preview never plays local audio: muted on web, untouched on native
+      // (native `muted` controls the microphone, not playback).
+      if (kIsWeb) renderer.muted = true;
+    } catch (_) {
+      if (_localRenderer == renderer) _localRenderer = null;
+      try {
+        renderer?.srcObject = null;
+        await renderer?.dispose();
+      } catch (_) {
+        // Renderer was never fully created.
+      }
+      throw CallException('Could not start your camera preview.');
+    }
   }
 
   Future<void> _createPeerConnection() async {
@@ -885,7 +1144,7 @@ class CallManager extends ChangeNotifier {
     pc.onTrack = (event) {
       if (!identical(_pc, pc)) return;
       if (event.streams.isNotEmpty) {
-        unawaited(_attachRemoteStream(event.streams.first));
+        _queueRemoteStream(event.streams.first);
       }
       _markActive();
     };
@@ -959,24 +1218,48 @@ class CallManager extends ChangeNotifier {
     }
   }
 
-  Future<void> _attachRemoteStream(rtc.MediaStream stream) async {
+  /// Serializes remote stream attachment so audio and video `onTrack` events
+  /// cannot race each other into creating two renderers.
+  void _queueRemoteStream(rtc.MediaStream stream) {
+    final generation = _mediaGeneration;
+    _remoteAttachChain = _remoteAttachChain.then(
+      (_) => _attachRemoteStream(stream, generation),
+    );
+  }
+
+  Future<void> _attachRemoteStream(rtc.MediaStream stream, int generation) async {
+    if (_disposed || generation != _mediaGeneration) return;
     _remoteStream = stream;
-    if (!kIsWeb || _disposed) return;
+    // Native voice calls play remote audio through the WebRTC audio session;
+    // only web needs a renderer for them. Video calls always render.
+    if (!isVideo && !kIsWeb) return;
+    rtc.RTCVideoRenderer? created;
     try {
       if (_remoteRenderer == null) {
-        final renderer = rtc.RTCVideoRenderer();
-        await renderer.initialize();
-        if (_disposed || _remoteStream != stream) {
-          await renderer.dispose();
+        created = rtc.RTCVideoRenderer();
+        await created.initialize();
+        if (_disposed || generation != _mediaGeneration) {
+          await created.dispose();
           return;
         }
-        _remoteRenderer = renderer;
+        _remoteRenderer = created;
+        created = null;
       }
       final renderer = _remoteRenderer!;
       renderer.srcObject = stream;
-      renderer.muted = !_speakerOn;
+      // On web the renderer's audio element plays remote sound, so muting it
+      // implements the speaker toggle. Native routing uses _applySpeaker().
+      if (kIsWeb) renderer.muted = !_speakerOn;
+      _notify();
     } catch (_) {
-      // The call stays up even if the browser refuses the audio element.
+      if (created != null) {
+        try {
+          await created.dispose();
+        } catch (_) {
+          // Renderer was never fully created.
+        }
+      }
+      // The call stays up even if the platform refuses to render the stream.
     }
   }
 
@@ -1006,9 +1289,10 @@ class CallManager extends ChangeNotifier {
     _failingConnection = true;
     final callId = _callId;
     final name = otherName;
+    final video = isVideo;
     if (callId != null) {
       try {
-        await _api.endVoiceCall(callId);
+        await _api.endCall(callId);
       } catch (_) {
         // Release is best-effort; the socket event or ring timer also cleans up.
       }
@@ -1016,9 +1300,11 @@ class CallManager extends ChangeNotifier {
     if (_disposed || _callId != callId) return;
     if (_phase != CallPhase.connecting && _phase != CallPhase.active) return;
     await _finalizeTerminal(
-      title: 'Call failed',
+      title: video ? 'Video call failed' : 'Call failed',
       message: message ??
-          'Could not keep the audio connected with $name. Check your network and try again.',
+          (video
+              ? 'Could not keep the video call connected with $name. Check your network and try again.'
+              : 'Could not keep the audio connected with $name. Check your network and try again.'),
       status: 'FAILED',
       durationSeconds: elapsedSeconds,
       autoDismiss: false,
@@ -1044,8 +1330,8 @@ class CallManager extends ChangeNotifier {
         ));
       } else if (_phase == CallPhase.incomingRinging) {
         unawaited(_finalizeTerminal(
-          title: 'Missed call',
-          message: 'Missed call from $otherName.',
+          title: isVideo ? 'Missed video call' : 'Missed call',
+          message: 'Missed ${isVideo ? 'video ' : ''}call from $otherName.',
           status: 'MISSED',
           durationSeconds: 0,
           autoDismiss: true,
@@ -1113,13 +1399,17 @@ class CallManager extends ChangeNotifier {
   }
 
   Future<void> _cleanupMedia() async {
+    _mediaGeneration++;
     final pc = _pc;
     _pc = null;
     final stream = _localStream;
     _localStream = null;
     final renderer = _remoteRenderer;
     _remoteRenderer = null;
+    final localRenderer = _localRenderer;
+    _localRenderer = null;
     _remoteStream = null;
+    _remoteAttachChain = Future<void>.value();
     _remoteDescriptionSet = false;
     _remoteIceChain = Future<void>.value();
     _pendingLocalIce.clear();
@@ -1140,6 +1430,14 @@ class CallManager extends ChangeNotifier {
       }
     }
     if (stream != null) await _stopStream(stream);
+    if (localRenderer != null) {
+      try {
+        localRenderer.srcObject = null;
+        await localRenderer.dispose();
+      } catch (_) {
+        // Renderer already disposed.
+      }
+    }
     if (renderer != null) {
       try {
         renderer.srcObject = null;
@@ -1176,6 +1474,7 @@ class CallManager extends ChangeNotifier {
     _phase = CallPhase.idle;
     _callId = null;
     _isCaller = false;
+    _kind = CallKind.voice;
     _otherUser = null;
     _offerSdp = null;
     _answeredAt = null;
@@ -1187,6 +1486,9 @@ class CallManager extends ChangeNotifier {
     _errorMessage = null;
     _micOn = true;
     _speakerOn = true;
+    _cameraOn = true;
+    _switchingCamera = false;
+    _localMirror = true;
     _busy = false;
     _busyAction = null;
     _startBusy = false;
@@ -1225,9 +1527,11 @@ class CallManager extends ChangeNotifier {
     }
     if (inCall) {
       final name = otherName;
+      final video = isVideo;
       unawaited(_finalizeTerminal(
-        title: 'Call ended',
-        message: 'Your live connection dropped, so the call with $name ended.',
+        title: video ? 'Video call ended' : 'Call ended',
+        message:
+            'Your live connection dropped, so the ${video ? 'video ' : ''}call with $name ended.',
         status: 'ENDED',
         durationSeconds: elapsedSeconds,
         autoDismiss: true,
@@ -1292,28 +1596,37 @@ class CallManager extends ChangeNotifier {
     return '${normalized.replaceAll('\n', '\r\n')}\r\n';
   }
 
-  String _mediaErrorMessage(Object error) {
+  String _mediaErrorMessage(Object error, {bool video = false}) {
     final text = error.toString();
     final lower = text.toLowerCase();
     if (lower.contains('notallowed') ||
         lower.contains('permission') ||
         lower.contains('denied') ||
         lower.contains('dismissed')) {
-      return 'Microphone access is required for voice calls. Allow microphone permission and try again.';
+      return video
+          ? 'Camera and microphone access is required for video calls. Allow camera and microphone permissions and try again.'
+          : 'Microphone access is required for voice calls. Allow microphone permission and try again.';
     }
     if (lower.contains('notfound') ||
         lower.contains('devicesnotfound') ||
         lower.contains('no microphone') ||
+        lower.contains('no camera') ||
         lower.contains('requested device not found')) {
-      return 'No microphone was found on this device.';
+      return video
+          ? 'No camera or microphone was found on this device.'
+          : 'No microphone was found on this device.';
     }
     if (lower.contains('notreadable') ||
         lower.contains('could not start audio source') ||
         lower.contains('in use') ||
         lower.contains('busy')) {
-      return 'Your microphone is busy or unavailable. Close other apps using it and try again.';
+      return video
+          ? 'Your camera or microphone is busy or unavailable. Close other apps using it and try again.'
+          : 'Your microphone is busy or unavailable. Close other apps using it and try again.';
     }
-    return 'Could not access your microphone. Check your microphone permission and try again.';
+    return video
+        ? 'Could not access your camera and microphone. Check your camera and microphone permissions and try again.'
+        : 'Could not access your microphone. Check your microphone permission and try again.';
   }
 
   void _notify() {

@@ -7,7 +7,7 @@ const LinearGradient kCallGradient = LinearGradient(
   colors: [Color(0xFF2A2342), Color(0xFF15131F)],
 );
 
-/// Full-screen dark backdrop shared by the voice call screens.
+/// Full-screen dark backdrop shared by the call screens.
 class CallBackdrop extends StatelessWidget {
   const CallBackdrop({super.key, required this.child});
 
@@ -37,6 +37,7 @@ class CallRoundButton extends StatelessWidget {
     this.selected = false,
     this.foreground = Colors.white,
     this.size = 68,
+    this.labelSize = 12.5,
   });
 
   final IconData icon;
@@ -47,6 +48,7 @@ class CallRoundButton extends StatelessWidget {
   final bool selected;
   final Color foreground;
   final double size;
+  final double labelSize;
 
   @override
   Widget build(BuildContext context) {
@@ -95,9 +97,9 @@ class CallRoundButton extends StatelessWidget {
           Text(
             label,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               color: Colors.white70,
-              fontSize: 12.5,
+              fontSize: labelSize,
               fontWeight: FontWeight.w600,
             ),
           ),

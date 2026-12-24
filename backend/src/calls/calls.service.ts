@@ -15,15 +15,21 @@ import { isOnlineAt } from '../profile/profile.utils';
 import {
   ACTIVE_CALL_STATUSES,
   CALL_FILTERS,
+  CALL_KINDS,
+  CALL_KIND_FILTERS,
   CALL_STATUSES,
   MISSED_CALL_STATUSES,
+  assertSdpMatchesKind,
   callDirection,
   callDurationSeconds,
+  callKindOf,
   isMissedCall,
   isTerminalCallStatus,
   normalizeCallFilter,
+  normalizeCallKindFilter,
   normalizeIceCandidate,
   normalizeSdp,
+  parseCallKind,
   parseIceServers,
   ringTimeoutMsFromEnv,
   signalingSdp,
@@ -129,6 +135,8 @@ export class CallsService implements OnModuleInit, OnModuleDestroy {
       ringTimeoutMs: this.ringTimeoutMs(),
       statuses: [...CALL_STATUSES],
       filters: [...CALL_FILTERS],
+      kinds: [...CALL_KINDS],
+      kindFilters: [...CALL_KIND_FILTERS],
     };
   }
 
@@ -171,6 +179,7 @@ export class CallsService implements OnModuleInit, OnModuleDestroy {
       id: call.id,
       callerId: call.callerId,
       calleeId: call.calleeId,
+      kind: callKindOf(call),
       status: call.status,
       direction: callDirection(call, viewerId),
       isMissed: isMissedCall(call, viewerId),
@@ -314,14 +323,16 @@ export class CallsService implements OnModuleInit, OnModuleDestroy {
   // Call lifecycle
   // ---------------------------------------------------------------------------
 
-  /** Places a voice call: stores the offer and rings the callee in real time. */
+  /** Places a voice or video call: stores the offer and rings the callee live. */
   async startCall(userId: string, body: any) {
     await this.expireStaleCalls();
     const input = body ?? {};
     const calleeId = typeof input.calleeId === 'string' ? input.calleeId.trim() : '';
     if (!calleeId) throw new BadRequestException('Choose someone to call');
     if (calleeId === userId) throw new BadRequestException("You can't call yourself");
+    const kind = parseCallKind(input.kind);
     const offerSdp = normalizeSdp(input.offer ?? input.offerSdp, 'offer');
+    assertSdpMatchesKind(offerSdp, kind, 'offer');
 
     const callee = await this.prisma.user.findUnique({
       where: { id: calleeId },
@@ -343,7 +354,7 @@ export class CallsService implements OnModuleInit, OnModuleDestroy {
     if (theirs) throw new ConflictException(`${calleeName} is already in another call`);
 
     const call = await this.prisma.call.create({
-      data: { callerId: userId, calleeId, offerSdp, status: 'RINGING' },
+      data: { callerId: userId, calleeId, kind, offerSdp, status: 'RINGING' },
       include: CALL_INCLUDE,
     });
     this.scheduleRingTimeout(call.id);
@@ -374,6 +385,7 @@ export class CallsService implements OnModuleInit, OnModuleDestroy {
     }
     const input = body ?? {};
     const answerSdp = normalizeSdp(input.answer ?? input.answerSdp, 'answer');
+    assertSdpMatchesKind(answerSdp, callKindOf(call), 'answer');
 
     if (!this.realtime.isOnline(call.callerId)) {
       await this.finishCall(call, 'MISSED', null, 'caller_offline');
@@ -464,23 +476,36 @@ export class CallsService implements OnModuleInit, OnModuleDestroy {
   }
 
   // ---------------------------------------------------------------------------
-  // History (Page 26)
+  // History (Pages 26 & 29)
   // ---------------------------------------------------------------------------
 
-  async history(userId: string, filterInput?: unknown) {
+  /**
+   * Call history for the signed-in user. `filter` is all/missed/incoming/outgoing
+   * and `kind` scopes it to all calls, voice calls or video calls, so the voice
+   * and video history screens each count only their own call kind.
+   */
+  async history(userId: string, filterInput?: unknown, kindInput?: unknown) {
     await this.expireStaleCalls().catch(() => undefined);
     const filter = normalizeCallFilter(filterInput);
-    const involving = { OR: [{ callerId: userId }, { calleeId: userId }] };
+    const kindFilter = normalizeCallKindFilter(kindInput);
+    const kindWhere =
+      kindFilter === 'all' ? {} : { kind: kindFilter === 'video' ? 'VIDEO' : 'VOICE' };
     // The filter buckets are mutually exclusive: outgoing = calls you placed,
     // incoming = calls you received and answered, missed = incoming calls you
     // never answered (missed, declined or cancelled by the caller).
-    const answeredIncomingWhere = { calleeId: userId, status: 'ENDED' as const };
-    const missedWhere = { calleeId: userId, status: { in: [...MISSED_CALL_STATUSES] } };
+    const involving = { ...kindWhere, OR: [{ callerId: userId }, { calleeId: userId }] };
+    const answeredIncomingWhere = { ...kindWhere, calleeId: userId, status: 'ENDED' as const };
+    const outgoingWhere = { ...kindWhere, callerId: userId };
+    const missedWhere = {
+      ...kindWhere,
+      calleeId: userId,
+      status: { in: [...MISSED_CALL_STATUSES] },
+    };
 
     const [all, incoming, outgoing, missed] = await Promise.all([
       this.prisma.call.count({ where: involving }),
       this.prisma.call.count({ where: answeredIncomingWhere }),
-      this.prisma.call.count({ where: { callerId: userId } }),
+      this.prisma.call.count({ where: outgoingWhere }),
       this.prisma.call.count({ where: missedWhere }),
     ]);
 
@@ -488,7 +513,7 @@ export class CallsService implements OnModuleInit, OnModuleDestroy {
       filter === 'incoming'
         ? answeredIncomingWhere
         : filter === 'outgoing'
-          ? { callerId: userId }
+          ? outgoingWhere
           : filter === 'missed'
             ? missedWhere
             : involving;
@@ -502,6 +527,7 @@ export class CallsService implements OnModuleInit, OnModuleDestroy {
 
     return {
       filter,
+      kind: kindFilter,
       calls: rows.map((call) => this.shapeCall(call, userId)),
       counts: { all, incoming, outgoing, missed },
     };

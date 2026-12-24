@@ -318,11 +318,11 @@ class PulseApi extends ChangeNotifier {
     return Map<String, dynamic>.from(response.data as Map);
   }
 
-  // --- Voice Calling (Module 6, Pages 24-26) ---
+  // --- Voice & Video Calling (Modules 6-7, Pages 24-29) ---
 
   Map<String, dynamic>? _callOptionsCache;
 
-  /// ICE servers, ring timeout and call filters.
+  /// ICE servers, ring timeout, call filters and supported call kinds.
   Future<Map<String, dynamic>> getCallOptions({bool refresh = false}) async {
     final cached = _callOptionsCache;
     if (!refresh && cached != null) return cached;
@@ -332,28 +332,35 @@ class PulseApi extends ChangeNotifier {
     return data;
   }
 
-  /// Voice call history (Page 26): all, missed, incoming or outgoing.
-  Future<Map<String, dynamic>> getCallHistory({String filter = 'all'}) async {
+  /// Call history (Pages 26 & 29): filter = all/missed/incoming/outgoing,
+  /// kind = voice (default, Page 26) or video (Page 29).
+  Future<Map<String, dynamic>> getCallHistory({
+    String filter = 'all',
+    String kind = 'voice',
+  }) async {
     final response = await dio.get('/calls/history', queryParameters: {
       if (filter.isNotEmpty) 'filter': filter,
+      if (kind.isNotEmpty) 'kind': kind,
     });
     return Map<String, dynamic>.from(response.data as Map);
   }
 
-  /// Rings [calleeId] with a WebRTC SDP [offer] (Page 24).
-  Future<Map<String, dynamic>> startVoiceCall({
+  /// Rings [calleeId] with a WebRTC SDP [offer]: `kind` VOICE (Page 24) or VIDEO (Page 27).
+  Future<Map<String, dynamic>> startCall({
     required String calleeId,
     required Map<String, String> offer,
+    String kind = 'VOICE',
   }) async {
     final response = await dio.post('/calls', data: {
       'calleeId': calleeId,
+      'kind': kind,
       'offer': offer,
     });
     return Map<String, dynamic>.from(response.data as Map);
   }
 
-  /// Accepts an incoming call with a WebRTC SDP [answer] (Page 25).
-  Future<Map<String, dynamic>> acceptVoiceCall(
+  /// Accepts an incoming call with a WebRTC SDP [answer] (Pages 25 & 28).
+  Future<Map<String, dynamic>> acceptCall(
     String callId, {
     required Map<String, String> answer,
   }) async {
@@ -363,13 +370,14 @@ class PulseApi extends ChangeNotifier {
     return Map<String, dynamic>.from(response.data as Map);
   }
 
-  Future<Map<String, dynamic>> rejectVoiceCall(String callId) async {
+  /// Declines a ringing incoming voice or video call (Pages 25 & 28).
+  Future<Map<String, dynamic>> rejectCall(String callId) async {
     final response = await dio.post('/calls/$callId/reject');
     return Map<String, dynamic>.from(response.data as Map);
   }
 
-  /// Cancels a ringing call or ends an ongoing call.
-  Future<Map<String, dynamic>> endVoiceCall(String callId) async {
+  /// Cancels a ringing call or ends an ongoing call (Pages 24 & 27).
+  Future<Map<String, dynamic>> endCall(String callId) async {
     final response = await dio.post('/calls/$callId/end');
     return Map<String, dynamic>.from(response.data as Map);
   }

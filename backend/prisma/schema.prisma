@@ -296,6 +296,8 @@ model Call {
   id              String    @id @default(cuid())
   callerId        String
   calleeId        String
+  /// VOICE | VIDEO
+  kind            String    @default("VOICE")
   /// RINGING | ONGOING | ENDED | MISSED | REJECTED | CANCELLED | FAILED
   status          String    @default("RINGING")
   offerSdp        String?
@@ -311,6 +313,7 @@ model Call {
   @@index([callerId, createdAt])
   @@index([calleeId, createdAt])
   @@index([status])
+  @@index([kind])
 }
 
 model Wallet {

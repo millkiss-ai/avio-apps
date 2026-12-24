@@ -110,6 +110,10 @@ class _QuickMatchScreenState extends State<QuickMatchScreen> {
     startVoiceCallFromUi(context, user);
   }
 
+  void _openVideoCall(Map<String, dynamic> user) {
+    startVideoCallFromUi(context, user);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -524,6 +528,13 @@ class _QuickMatchScreenState extends State<QuickMatchScreen> {
           style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
           icon: const Icon(Icons.call_rounded),
           label: const Text('Voice call'),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: () => _openVideoCall(user),
+          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+          icon: const Icon(Icons.videocam_rounded),
+          label: const Text('Video call'),
         ),
         const SizedBox(height: 10),
         Row(

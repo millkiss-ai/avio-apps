@@ -44,4 +44,90 @@ void main() {
     expect(callUserHandle({'username': 'kai'}), '@kai');
     expect(callUserName(null), 'Pulse member');
   });
+
+  test('maps call kinds to and from the API wire format', () {
+    expect(callKindFromWire('VIDEO'), CallKind.video);
+    expect(callKindFromWire(' video '), CallKind.video);
+    expect(callKindFromWire('VOICE'), CallKind.voice);
+    expect(callKindFromWire(null), CallKind.voice);
+    expect(callKindFromWire('AUDIO'), CallKind.voice);
+    expect(callKindFromWire(7), CallKind.voice);
+    expect(callKindToWire(CallKind.video), 'VIDEO');
+    expect(callKindToWire(CallKind.voice), 'VOICE');
+  });
+
+  test('formats voice and video call history outcomes honestly', () {
+    expect(
+      callHistoryOutcome({
+        'status': 'ENDED',
+        'direction': 'incoming',
+        'durationSeconds': 75,
+      }, kind: 'video').label,
+      'Incoming video · 01:15',
+    );
+    expect(
+      callHistoryOutcome({
+        'status': 'ENDED',
+        'direction': 'outgoing',
+        'durationSeconds': 0,
+      }, kind: 'video').label,
+      'Outgoing video call',
+    );
+    expect(
+      callHistoryOutcome({
+        'status': 'MISSED',
+        'direction': 'incoming',
+        'isMissed': true,
+      }, kind: 'video').label,
+      'Missed video call',
+    );
+    expect(
+      callHistoryOutcome({
+        'status': 'REJECTED',
+        'direction': 'incoming',
+        'isMissed': true,
+      }, kind: 'video').label,
+      'Video call declined',
+    );
+    expect(
+      callHistoryOutcome({
+        'status': 'FAILED',
+        'direction': 'outgoing',
+      }, kind: 'video').label,
+      'Video call failed',
+    );
+    // Voice history wording is unchanged by the video kind.
+    expect(
+      callHistoryOutcome({
+        'status': 'ENDED',
+        'direction': 'incoming',
+        'durationSeconds': 75,
+      }).label,
+      'Incoming · 01:15',
+    );
+    expect(
+      callHistoryOutcome({
+        'status': 'MISSED',
+        'direction': 'incoming',
+        'isMissed': true,
+      }).label,
+      'Missed',
+    );
+    expect(
+      callHistoryOutcome({
+        'status': 'REJECTED',
+        'direction': 'incoming',
+        'isMissed': true,
+      }).label,
+      'Declined',
+    );
+    expect(
+      callHistoryOutcome({
+        'status': 'CANCELLED',
+        'direction': 'incoming',
+        'isMissed': true,
+      }, kind: 'video').label,
+      'Missed video call',
+    );
+  });
 }
