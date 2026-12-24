@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'api/pulse_api.dart';
 import 'screens/main_shell.dart';
+import 'widgets/call_overlay_host.dart';
 import 'landing_screen.dart';
 
 class PulseApp extends StatefulWidget {
@@ -28,6 +29,9 @@ class _PulseAppState extends State<PulseApp> {
     return MaterialApp(
       title: 'Pulse',
       debugShowCheckedModeBanner: false,
+      builder: (context, child) => CallOverlayHost(
+        child: child ?? const SizedBox.shrink(),
+      ),
       themeMode: ThemeMode.system,
       theme: ThemeData(
         useMaterial3: true,

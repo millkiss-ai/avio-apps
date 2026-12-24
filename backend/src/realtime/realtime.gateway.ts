@@ -22,6 +22,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
 
   private readonly logger = new Logger(RealtimeGateway.name);
   private readonly socketsByUser = new Map<string, Set<string>>();
+  private readonly offlineListeners = new Set<(userId: string) => void>();
 
   constructor(
     private readonly jwt: JwtService,
@@ -75,6 +76,23 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
         .update({ where: { id: userId }, data: { lastActiveAt: now } })
         .catch(() => undefined);
       await this.broadcastPresence(userId, false, now);
+      this.notifyOffline(userId);
+    }
+  }
+
+  /** Subscribes to "user's last socket disconnected" events (used to end calls). */
+  onUserOffline(listener: (userId: string) => void): () => void {
+    this.offlineListeners.add(listener);
+    return () => this.offlineListeners.delete(listener);
+  }
+
+  private notifyOffline(userId: string) {
+    for (const listener of this.offlineListeners) {
+      try {
+        listener(userId);
+      } catch (error) {
+        this.logger.warn(`Offline listener failed for ${userId}: ${error}`);
+      }
     }
   }
 

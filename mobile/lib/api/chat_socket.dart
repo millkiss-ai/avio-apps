@@ -28,6 +28,10 @@ class ChatRealtime extends ChangeNotifier {
   final _reads = StreamController<Map<String, dynamic>>.broadcast();
   final _presence = StreamController<Map<String, dynamic>>.broadcast();
   final _conversationEvents = StreamController<Map<String, dynamic>>.broadcast();
+  final _callIncoming = StreamController<Map<String, dynamic>>.broadcast();
+  final _callAccepted = StreamController<Map<String, dynamic>>.broadcast();
+  final _callEnded = StreamController<Map<String, dynamic>>.broadcast();
+  final _callIce = StreamController<Map<String, dynamic>>.broadcast();
 
   final Map<String, bool> _presenceByUser = {};
   final Map<String, String?> _lastSeenByUser = {};
@@ -50,6 +54,18 @@ class ChatRealtime extends ChangeNotifier {
 
   /// Request/accept/decline/remove events for conversations.
   Stream<Map<String, dynamic>> get conversationEvents => _conversationEvents.stream;
+
+  /// Voice-call ringing event: `{call: {..., offer}, ringTimeoutMs}`.
+  Stream<Map<String, dynamic>> get callIncoming => _callIncoming.stream;
+
+  /// The callee answered: `{call, answer}`.
+  Stream<Map<String, dynamic>> get callAccepted => _callAccepted.stream;
+
+  /// A call ended, was rejected, cancelled or timed out: `{call, reason, status}`.
+  Stream<Map<String, dynamic>> get callEnded => _callEnded.stream;
+
+  /// Trickled ICE candidate from the other participant: `{callId, candidate}`.
+  Stream<Map<String, dynamic>> get callIce => _callIce.stream;
 
   bool get connected => _connected;
 
@@ -139,6 +155,18 @@ class ChatRealtime extends ChangeNotifier {
       final payload = Map<String, dynamic>.from(data);
       _applyConversationEvent(payload);
       _emit(_conversationEvents, payload);
+    });
+    socket.on('call:incoming', (data) {
+      if (data is Map) _emit(_callIncoming, data);
+    });
+    socket.on('call:accepted', (data) {
+      if (data is Map) _emit(_callAccepted, data);
+    });
+    socket.on('call:ended', (data) {
+      if (data is Map) _emit(_callEnded, data);
+    });
+    socket.on('call:ice', (data) {
+      if (data is Map) _emit(_callIce, data);
     });
     socket.on('chat:conversation:removed', (data) {
       if (data is! Map) return;
@@ -292,6 +320,10 @@ class ChatRealtime extends ChangeNotifier {
     _reads.close();
     _presence.close();
     _conversationEvents.close();
+    _callIncoming.close();
+    _callAccepted.close();
+    _callEnded.close();
+    _callIce.close();
     super.dispose();
   }
 }

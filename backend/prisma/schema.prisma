@@ -56,6 +56,8 @@ model User {
   receivedBlocks   Block[]      @relation("blocked")
   sentReports      Report[]     @relation("reportReporter")
   receivedReports  Report[]     @relation("reportReported")
+  callsStarted     Call[]       @relation("callCaller")
+  callsReceived    Call[]       @relation("callCallee")
 
   @@index([country])
   @@index([lastActiveAt])
@@ -285,6 +287,30 @@ model Report {
   reportedUser   User     @relation("reportReported", fields: [reportedUserId], references: [id], onDelete: Cascade)
   @@index([reportedUserId])
   @@index([reporterId])
+}
+
+/// A 1:1 voice call. Signaling (SDP offer/answer and ICE candidates) is relayed
+/// live through Socket.IO; SDP is kept only while the call is active so both
+/// parties can reload it, and is cleared when the call reaches a terminal state.
+model Call {
+  id              String    @id @default(cuid())
+  callerId        String
+  calleeId        String
+  /// RINGING | ONGOING | ENDED | MISSED | REJECTED | CANCELLED | FAILED
+  status          String    @default("RINGING")
+  offerSdp        String?
+  answerSdp       String?
+  createdAt       DateTime  @default(now())
+  answeredAt      DateTime?
+  endedAt         DateTime?
+  endedById       String?
+  durationSeconds Int       @default(0)
+  caller          User      @relation("callCaller", fields: [callerId], references: [id], onDelete: Cascade)
+  callee          User      @relation("callCallee", fields: [calleeId], references: [id], onDelete: Cascade)
+
+  @@index([callerId, createdAt])
+  @@index([calleeId, createdAt])
+  @@index([status])
 }
 
 model Wallet {

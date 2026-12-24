@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:record/record.dart';
 
+import '../api/call_manager.dart';
 import '../api/chat_socket.dart';
 import '../api/pulse_api.dart';
 import '../utils/chat_platform.dart';
@@ -1124,6 +1125,11 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: 'Voice call',
+            onPressed: () => startVoiceCallFromUi(context, _otherUser),
+            icon: const Icon(Icons.call_rounded),
+          ),
           IconButton(
             tooltip: 'Translation settings',
             onPressed: _openTranslationSettings,

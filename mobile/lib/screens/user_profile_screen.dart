@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../api/call_manager.dart';
 import '../api/pulse_api.dart';
 import '../widgets/person_widgets.dart';
 import '../widgets/profile_widgets.dart';
@@ -155,6 +156,30 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       MaterialPageRoute<void>(builder: (_) => page),
     );
     if (mounted) await _refresh();
+  }
+
+  Map<String, dynamic> _userForCall(Map<String, dynamic> profile) {
+    final username = '${profile['username'] ?? widget.username}';
+    final displayName = (profile['displayName'] as String?)?.trim() ?? '';
+    final avatarUrl = profile['avatarUrl'];
+    return {
+      'id': profile['id'],
+      'username': username,
+      'isOnline': profile['isOnline'] == true,
+      'profile': {
+        'displayName': displayName.isNotEmpty ? displayName : username,
+        if (avatarUrl is String && avatarUrl.isNotEmpty) 'avatarUrl': avatarUrl,
+        'isVerified': profile['isVerified'] == true,
+        'rank': profile['rank'],
+        'age': profile['age'],
+      },
+    };
+  }
+
+  Future<void> _call() async {
+    final profile = _profile;
+    if (profile == null || _actionBusy) return;
+    await startVoiceCallFromUi(context, _userForCall(profile));
   }
 
   void _openMedia(Map<String, dynamic> item) {
@@ -522,7 +547,23 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             label: const Text('Message'),
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 8),
+        Tooltip(
+          message: 'Voice call',
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: OutlinedButton(
+              onPressed: _actionBusy ? null : _call,
+              style: OutlinedButton.styleFrom(
+                padding: EdgeInsets.zero,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              child: const Icon(Icons.call_outlined, semanticLabel: 'Voice call'),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
         Expanded(
           child: isFollowing
               ? OutlinedButton.icon(

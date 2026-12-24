@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../api/call_manager.dart';
 import '../api/pulse_api.dart';
 import '../widgets/person_widgets.dart';
-import 'call_screen.dart';
 import 'chat_thread_screen.dart';
 
 class QuickMatchScreen extends StatefulWidget {
@@ -106,10 +106,8 @@ class _QuickMatchScreenState extends State<QuickMatchScreen> {
     }
   }
 
-  void _openCall(Map<String, dynamic> user, {required bool video}) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => CallScreen(user: user, video: video)),
-    );
+  void _openCall(Map<String, dynamic> user) {
+    startVoiceCallFromUi(context, user);
   }
 
   @override
@@ -521,26 +519,11 @@ class _QuickMatchScreenState extends State<QuickMatchScreen> {
           label: Text('Send message to $name'),
         ),
         const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () => _openCall(user, video: false),
-                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 50)),
-                icon: const Icon(Icons.call_rounded),
-                label: const Text('Voice call'),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () => _openCall(user, video: true),
-                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 50)),
-                icon: const Icon(Icons.videocam_rounded),
-                label: const Text('Video call'),
-              ),
-            ),
-          ],
+        OutlinedButton.icon(
+          onPressed: () => _openCall(user),
+          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+          icon: const Icon(Icons.call_rounded),
+          label: const Text('Voice call'),
         ),
         const SizedBox(height: 10),
         Row(

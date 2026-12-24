@@ -318,6 +318,70 @@ class PulseApi extends ChangeNotifier {
     return Map<String, dynamic>.from(response.data as Map);
   }
 
+  // --- Voice Calling (Module 6, Pages 24-26) ---
+
+  Map<String, dynamic>? _callOptionsCache;
+
+  /// ICE servers, ring timeout and call filters.
+  Future<Map<String, dynamic>> getCallOptions({bool refresh = false}) async {
+    final cached = _callOptionsCache;
+    if (!refresh && cached != null) return cached;
+    final response = await dio.get('/calls/options');
+    final data = Map<String, dynamic>.from(response.data as Map);
+    _callOptionsCache = data;
+    return data;
+  }
+
+  /// Voice call history (Page 26): all, missed, incoming or outgoing.
+  Future<Map<String, dynamic>> getCallHistory({String filter = 'all'}) async {
+    final response = await dio.get('/calls/history', queryParameters: {
+      if (filter.isNotEmpty) 'filter': filter,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Rings [calleeId] with a WebRTC SDP [offer] (Page 24).
+  Future<Map<String, dynamic>> startVoiceCall({
+    required String calleeId,
+    required Map<String, String> offer,
+  }) async {
+    final response = await dio.post('/calls', data: {
+      'calleeId': calleeId,
+      'offer': offer,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Accepts an incoming call with a WebRTC SDP [answer] (Page 25).
+  Future<Map<String, dynamic>> acceptVoiceCall(
+    String callId, {
+    required Map<String, String> answer,
+  }) async {
+    final response = await dio.post('/calls/$callId/accept', data: {
+      'answer': answer,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> rejectVoiceCall(String callId) async {
+    final response = await dio.post('/calls/$callId/reject');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Cancels a ringing call or ends an ongoing call.
+  Future<Map<String, dynamic>> endVoiceCall(String callId) async {
+    final response = await dio.post('/calls/$callId/end');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Relays one trickled ICE candidate to the other participant.
+  Future<void> sendCallIceCandidate(
+    String callId,
+    Map<String, dynamic> candidate,
+  ) async {
+    await dio.post('/calls/$callId/ice', data: {'candidate': candidate});
+  }
+
   // --- Discovery & Matching (Module 3) ---
 
   Future<Map<String, dynamic>> getDiscoveryOptions() async {

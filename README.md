@@ -221,3 +221,37 @@ Realtime chat runs on the existing Socket.IO gateway (`backend/src/realtime/real
 ### Chat realtime events (Socket.IO, namespace `/`)
 
 Handshake auth: `{ token: <accessToken> }`. Server emits `chat:ready`, `chat:error`, `chat:presence`, `chat:message`, `chat:message:updated`, `chat:typing`, `chat:read`, `chat:conversation`, `chat:conversation:removed`; client emits `chat:join`, `chat:leave`, `chat:typing`.
+
+## Voice Calling (Module 6)
+
+Voice calling reuses the authenticated Socket.IO gateway for call notifications and ICE relay signals, while the call lifecycle itself is an authenticated REST resource (`backend/src/calls/`): `CallsController` validates each transition and `CallsService` pushes `call:*` events to each participant's user room through `RealtimeGateway.emitToUser`. Audio flows peer-to-peer over WebRTC (`flutter_webrtc`, driven by `mobile/lib/api/call_manager.dart`), not through the server.
+
+- **Voice Call Interface (Page 24, `voice_call_screen.dart`)**: the other person's profile picture, display name and username, live status (`Ringing…`, `Connecting…`, `Connected` with a green dot), a duration timer that only ticks while the call is really connected, and controls for microphone on/off, speaker on/off, **Cancel call** while ringing and **End call** once connected. Failures show the real reason inline instead of a fake connection. It lives in the global `CallOverlayHost` above the navigator, so an active call stays visible if the user changes pages.
+- **Incoming Voice Call (Page 25, `incoming_voice_call_screen.dart`)**: the caller's photograph, display name, `@username`, "is calling you on Pulse", **Accept** and **Reject** buttons. Accept opens the microphone, builds the WebRTC answer and connects; Reject declines the call and tells the caller. The overlay can appear on any screen.
+- **Voice Call History (Page 26, `call_history_screen.dart`, opened from the **Call history** button on the Chats tab app bar)**: incoming, outgoing and missed calls with an outcome pill (`Incoming · mm:ss`, `Outgoing · mm:ss`, `Missed`, `Declined`, `No answer`, `Cancelled`), the call date (`Today · 14:05`, `Yesterday · …`, older dates with the year when needed), counts on the **All** / **Missed** / **Incoming** / **Outgoing** filter chips, pull-to-refresh, and a **Return call** action on every row that starts a new call to that person. Filter buckets are mutually exclusive: Outgoing = calls you placed, Incoming = calls you received and answered, Missed = incoming calls you missed, declined or that the caller cancelled before you answered.
+- **Entry points**: the **Voice call** button in a chat thread (`chat_thread_screen.dart`), the Quick Match result (`quick_match_screen.dart`) and the public profile (`user_profile_screen.dart`).
+
+### Call behavior notes
+
+- Backend rules: the callee must be online right now (`lastActiveAt` inside the online window), neither user may have blocked the other, and each user can have only one active call (a second incoming call is auto-declined for the caller). A ringing call becomes `MISSED` after `CALL_RING_TIMEOUT_MS` (default 35 s, accepted range 1–120 s). The caller hanging up while ringing records `CANCELLED`; the callee declining records `REJECTED`; an answered call records `ENDED` with the real duration in whole seconds.
+- Offline cleanup: when a participant's socket disconnects, `CallsService.handleUserOffline` ends their active call (caller dropping while ringing → `CANCELLED` for the callee; callee dropping while ringing → `MISSED` for the caller; ongoing call → `ENDED` with the duration) and notifies the other participant.
+- Signaling: the SDP offer/answer are relayed with `signalingSdp` (CRLF line endings, trailing CRLF) because libwebrtc rejects a final line that is not CRLF-terminated; the database stores the trimmed SDP. Trickled candidates go through `POST /api/calls/:callId/ice` → `call:ice`. Default ICE servers are Google's public STUN servers; override with `CALL_ICE_SERVERS` (JSON array of `{ urls, username?, credential? }`). Calls between symmetric-NAT networks on different networks need a TURN server configured there — without one the UI reports that the call could not connect instead of pretending it did.
+- Controls: the mic toggle enables/disables the local audio track. The speaker toggle calls `Helper.setSpeakerphoneOn` on native platforms (ignored where the platform has no earpiece routing) and mutes/unmutes remote audio playback on web.
+- Platform permissions: Android `INTERNET`, `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `ACCESS_NETWORK_STATE`, `BLUETOOTH` (≤ API 30), `BLUETOOTH_CONNECT`; iOS `NSMicrophoneUsageDescription`. On web the browser prompts for microphone access when a call starts or is accepted, and autoplay rules may require the Accept / call-start gesture before remote audio plays.
+- Honest limits: voice only (no video call UI), no call recording, voicemail or push notification for calls that arrive while the app is closed. When microphone permission is denied or audio capture fails, the call is not faked: the incoming screen stays ringing with an inline error (and the caller sees the ring timeout / decline), and outgoing calls report the failure and end.
+
+### Calls API (all require `Authorization: Bearer <accessToken>`)
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/calls/options` | ICE servers, ring timeout in ms, call statuses and history filters |
+| `GET /api/calls/history` | Voice call history for the current user; optional `filter` = `all` \| `missed` \| `incoming` \| `outgoing`; returns `calls` (newest first with `direction`, `isMissed`, `status`, `durationSeconds`, `startedAt`, `answeredAt`, `endedAt`, `otherUser`) and `counts` |
+| `POST /api/calls` | Place a call: `{ calleeId, offer: { type: 'offer', sdp } }` (or flat `{ calleeId, offerSdp }`); returns the call, `ringTimeoutMs` and `iceServers` |
+| `POST /api/calls/:callId/accept` | Callee accepts a ringing call with `{ answer: { type: 'answer', sdp } }` (or `answerSdp`); returns the call and `iceServers` |
+| `POST /api/calls/:callId/reject` | Callee declines a ringing call |
+| `POST /api/calls/:callId/end` | Caller cancels while ringing, or either participant ends an ongoing call |
+| `POST /api/calls/:callId/ice` | Relay an ICE candidate to the other participant: `{ candidate }` or `{ candidate, sdpMid, sdpMLineIndex }` |
+
+### Call realtime events (Socket.IO, namespace `/`)
+
+Server emits `call:incoming` (to the callee: `{ call, ringTimeoutMs }`, where `call.offer` carries the SDP offer), `call:accepted` (to the caller: `{ call, answer }`), `call:ended` (to both participants: `{ call, reason, status }`) and `call:ice` (to the other participant: `{ callId, candidate, fromUserId }`). The client does not emit call events on the socket; every call action goes through the REST endpoints above, so signaling state stays consistent even if a socket reconnects.
