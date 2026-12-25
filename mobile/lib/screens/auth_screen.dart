@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import 'package:provider/provider.dart';
 import '../api/pulse_api.dart';
+import 'email_verification_screen.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -25,40 +26,84 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Future<void> _submit() async {
+    final api = context.read<PulseApi>();
     setState(() { _loading = true; _error = null; });
     try {
-      final api = context.read<PulseApi>();
       if (_register) {
-        await api.register({
-          'username': _identifier.text.trim(),
-          'email': _identifier.text.contains('@') ? _identifier.text.trim() : null,
-          'phone': _identifier.text.contains('@') ? null : _identifier.text.trim(),
+        final email = _identifier.text.trim();
+        if (!isEmailAddress(email)) {
+          setState(() {
+            _loading = false;
+            _error = 'Enter a valid email address.';
+          });
+          return;
+        }
+        final result = await api.register({
+          'username': email,
+          'email': email,
           'password': _password.text,
         });
-      } else {
-        await api.login(_identifier.text.trim(), _password.text);
+        if (!mounted) return;
+        setState(() => _loading = false);
+        final cooldown = (result['resendAfterSeconds'] as num?)?.toInt() ?? 0;
+        final expires = (result['expiresInSeconds'] as num?)?.toInt() ?? 600;
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => OtpScreen(
+              destination: email,
+              resendAfterSeconds: cooldown,
+              expiresInSeconds: expires,
+            ),
+          ),
+        );
+        return;
       }
+      await api.login(_identifier.text.trim(), _password.text);
       if (mounted && Navigator.of(context).canPop()) {
         // The app root swaps to MainShell once a session exists; drop the
         // pushed auth route so it does not keep covering the home screen.
         Navigator.of(context).popUntil((route) => route.isFirst);
       }
     } catch (error) {
-      setState(() {
-        if (error is DioException) {
-          final status = error.response?.statusCode;
-          final responseData = error.response?.data;
+      if (!mounted) return;
+      if (error is DioException) {
+        final status = error.response?.statusCode;
+        final data = error.response?.data;
+        if (status == 403 &&
+            data is Map &&
+            data['code'] == 'EMAIL_NOT_VERIFIED' &&
+            data['email'] is String) {
+          final email = data['email'] as String;
+          final cooldown = (data['retryAfterSeconds'] as num?)?.toInt() ?? 0;
+          setState(() {
+            _loading = false;
+            _error = null;
+          });
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => OtpScreen(
+                destination: email,
+                resendAfterSeconds: cooldown,
+              ),
+            ),
+          );
+          return;
+        }
+        setState(() {
           if (status == 401) {
             _error = 'Invalid email, phone or username, or password.';
-          } else if (responseData is Map && responseData['message'] is String) {
-            _error = responseData['message'] as String;
           } else {
-            _error = 'Could not reach the API at ${context.read<PulseApi>().dio.options.baseUrl}.';
+            _error = pulseErrorMessage(
+              error,
+              fallback: 'Could not reach the API at ${api.dio.options.baseUrl}.',
+            );
           }
-        } else {
+        });
+      } else {
+        setState(() {
           _error = 'Unable to continue. Check your details and connection.';
-        }
-      });
+        });
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -85,7 +130,9 @@ class _AuthScreenState extends State<AuthScreen> {
                   TextField(
                     controller: _identifier,
                     decoration: InputDecoration(
-                      labelText: _register ? 'Email, phone or username' : 'Email, phone or username',
+                      labelText: _register
+                          ? 'Email address'
+                          : 'Email, phone or username',
                       border: const OutlineInputBorder(),
                     ),
                   ),

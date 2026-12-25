@@ -16,6 +16,16 @@ export class AuthController {
     return this.auth.login(body);
   }
 
+  @Post('verify-email')
+  verifyEmail(@Body() body: { email: string; code: string }) {
+    return this.auth.verifyEmail(body);
+  }
+
+  @Post('resend-verification')
+  resendVerification(@Body() body: { email: string }) {
+    return this.auth.resendVerification(body);
+  }
+
   @Post('refresh')
   refresh(@Body() body: { refreshToken: string }) {
     return this.auth.refresh(body.refreshToken);

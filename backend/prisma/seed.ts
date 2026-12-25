@@ -87,6 +87,8 @@ async function main() {
   const nova = await prisma.user.upsert({
     where: { username: 'nova' },
     update: {
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
       gender: 'Woman',
       country: 'NG',
       dateOfBirth: new Date(Date.UTC(1999, 3, 12)),
@@ -101,6 +103,8 @@ async function main() {
     },
     create: {
       email: 'nova@pulse.local',
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
       username: 'nova',
       passwordHash,
       gender: 'Woman',
@@ -134,6 +138,8 @@ async function main() {
   const kai = await prisma.user.upsert({
     where: { username: 'kai' },
     update: {
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
       gender: 'Man',
       country: 'NG',
       dateOfBirth: new Date(Date.UTC(1997, 5, 15)),
@@ -148,6 +154,8 @@ async function main() {
     },
     create: {
       email: 'kai@pulse.local',
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
       username: 'kai',
       passwordHash,
       gender: 'Man',
@@ -234,6 +242,8 @@ async function main() {
       // Test accounts are seed-owned: refresh discovery/profile fields on
       // re-seed so existing local databases pick up new derived columns.
       update: {
+        emailVerified: true,
+        emailVerifiedAt: new Date(),
         country: testUser.country,
         gender: testUser.gender,
         dateOfBirth: testUser.dateOfBirth,
@@ -242,6 +252,8 @@ async function main() {
       },
       create: {
         email: testUser.email,
+        emailVerified: true,
+        emailVerifiedAt: new Date(),
         username: testUser.username,
         passwordHash: testUser.passwordHash,
         status: testUser.status,

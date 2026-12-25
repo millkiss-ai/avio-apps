@@ -2,6 +2,22 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+/// True when [value] looks like a deliverable email address.
+bool isEmailAddress(String value) {
+  final email = value.trim();
+  return email.length <= 254 && RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email);
+}
+
+/// Server-provided cooldown when the API throttles verification resends.
+int? pulseRetryAfterSeconds(Object error) {
+  if (error is! DioException) return null;
+  final data = error.response?.data;
+  if (data is Map && data['retryAfterSeconds'] is num) {
+    return (data['retryAfterSeconds'] as num).toInt();
+  }
+  return null;
+}
+
 class PulseApi extends ChangeNotifier {
   static String get _baseUrl {
     const configuredUrl = String.fromEnvironment('API_BASE_URL');
@@ -45,9 +61,29 @@ class PulseApi extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> register(Map<String, dynamic> data) async {
+  /// Creates an unverified account. The API emails a six-digit code and
+  /// returns `{requiresEmailVerification, email, expiresInSeconds,
+  /// resendAfterSeconds}` instead of a session; call [verifyEmail] to finish.
+  Future<Map<String, dynamic>> register(Map<String, dynamic> data) async {
     final response = await dio.post('/auth/register', data: data);
-    await _saveSession(response.data);
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Verifies the emailed six-digit code and stores the returned session.
+  Future<void> verifyEmail(String email, String code) async {
+    final response = await dio.post('/auth/verify-email', data: {
+      'email': email,
+      'code': code,
+    });
+    await _saveSession(Map<String, dynamic>.from(response.data as Map));
+  }
+
+  /// Re-sends the verification code to an unverified email address.
+  Future<Map<String, dynamic>> resendVerificationCode(String email) async {
+    final response = await dio.post('/auth/resend-verification', data: {
+      'email': email,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
   }
 
   Future<void> login(String identifier, String password) async {

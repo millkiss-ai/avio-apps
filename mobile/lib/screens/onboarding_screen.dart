@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -9,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/pulse_api.dart';
 import 'auth_screen.dart';
+import 'email_verification_screen.dart';
 import 'main_shell.dart';
 
 class WelcomeScreen extends StatelessWidget {
@@ -175,45 +175,57 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   }
 
   Future<void> _continue() async {
+    final email = _email.text.trim();
     if (_name.text.trim().isEmpty ||
         _username.text.trim().isEmpty ||
-        (_email.text.trim().isEmpty && _phone.text.trim().isEmpty) ||
+        !isEmailAddress(email) ||
         _password.text.isEmpty ||
         _password.text != _confirm.text ||
         _dob == null ||
         !_terms) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Complete all fields, passwords and terms')),
+        const SnackBar(
+          content: Text(
+            'Complete all fields with a valid email, matching passwords and accept the terms',
+          ),
+        ),
       );
       return;
     }
     setState(() => _loading = true);
     try {
-      await context.read<PulseApi>().register({
+      final result = await context.read<PulseApi>().register({
         'fullName': _name.text.trim(),
         'username': _username.text.trim(),
         'gender': _gender,
-        'email': _email.text.trim().isEmpty ? null : _email.text.trim(),
+        'email': email,
         'phone': _phone.text.trim().isEmpty ? null : _phone.text.trim(),
         'password': _password.text,
         'dateOfBirth': _dob!.toIso8601String(),
         'country': _country,
       });
       if (!mounted) return;
+      final cooldown = (result['resendAfterSeconds'] as num?)?.toInt() ?? 60;
+      final expires = (result['expiresInSeconds'] as num?)?.toInt() ?? 600;
       Navigator.push(
         context,
         MaterialPageRoute<void>(
           builder: (_) => OtpScreen(
-            destination: _email.text.trim().isNotEmpty
-                ? _email.text.trim()
-                : _phone.text.trim(),
+            destination: email,
+            resendAfterSeconds: cooldown,
+            expiresInSeconds: expires,
+            next: (_) => const ProfileSetupScreen(),
           ),
         ),
       );
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not create account')),
+        SnackBar(
+          content: Text(
+            pulseErrorMessage(error, fallback: 'Could not create account'),
+          ),
+        ),
       );
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -236,7 +248,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             const SizedBox(height: 12),
             _RegistrationField(label: 'Email address', controller: _email, keyboardType: TextInputType.emailAddress),
             const SizedBox(height: 12),
-            _RegistrationField(label: 'Phone number', controller: _phone, keyboardType: TextInputType.phone),
+            _RegistrationField(label: 'Phone number (optional)', controller: _phone, keyboardType: TextInputType.phone),
             const SizedBox(height: 12),
             _RegistrationField(label: 'Password', controller: _password, obscure: true),
             const SizedBox(height: 12),
@@ -337,133 +349,6 @@ class _RegistrationField extends StatelessWidget {
       decoration: InputDecoration(
         labelText: label,
         border: const OutlineInputBorder(),
-      ),
-    );
-  }
-}
-
-class OtpScreen extends StatefulWidget {
-  const OtpScreen({required this.destination, super.key});
-  final String destination;
-
-  @override
-  State<OtpScreen> createState() => _OtpScreenState();
-}
-
-class _OtpScreenState extends State<OtpScreen> {
-  final List<TextEditingController> _digits =
-      List.generate(6, (_) => TextEditingController());
-  int _seconds = 30;
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _startTimer();
-  }
-
-  void _startTimer() {
-    _seconds = 30;
-    _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      if (_seconds == 0) {
-        timer.cancel();
-      } else {
-        setState(() => _seconds--);
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    for (final controller in _digits) {
-      controller.dispose();
-    }
-    super.dispose();
-  }
-
-  void _verify() {
-    final code = _digits.map((controller) => controller.text).join();
-    if (code.length != 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter the six-digit code')),
-      );
-      return;
-    }
-    Navigator.push(
-      context,
-      MaterialPageRoute<void>(builder: (_) => const ProfileSetupScreen()),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Verify account')),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              const SizedBox(height: 18),
-              const Icon(Icons.mark_email_read_rounded, size: 62, color: Color(0xFF6C63FF)),
-              const SizedBox(height: 16),
-              const Text(
-                'Enter verification code',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Sent to ${widget.destination}',
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 28),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: List.generate(6, (index) {
-                  return SizedBox(
-                    width: 44,
-                    child: TextField(
-                      controller: _digits[index],
-                      textAlign: TextAlign.center,
-                      keyboardType: TextInputType.number,
-                      maxLength: 1,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      onChanged: (value) {
-                        if (value.isNotEmpty && index < 5) {
-                          FocusScope.of(context).nextFocus();
-                        }
-                      },
-                      decoration: const InputDecoration(
-                        counterText: '',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                  );
-                }),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                _seconds == 0 ? 'You can resend now' : 'Resend in 00:${_seconds.toString().padLeft(2, '0')}',
-              ),
-              TextButton(
-                onPressed: _seconds == 0 ? _startTimer : null,
-                child: const Text('Resend code'),
-              ),
-              const Spacer(),
-              FilledButton(
-                onPressed: _verify,
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                child: const Text('Verify'),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

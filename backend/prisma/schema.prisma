@@ -31,6 +31,8 @@ model User {
   phone         String?        @unique
   username      String         @unique
   passwordHash  String
+  emailVerified Boolean        @default(false)
+  emailVerifiedAt DateTime?
   status        AccountStatus  @default(ACTIVE)
   dateOfBirth   DateTime?
   country       String?
@@ -41,6 +43,7 @@ model User {
   profile       Profile?
   wallet        Wallet?
   refreshTokens RefreshToken[]
+  emailVerificationCode EmailVerificationCode?
   posts         Post[]
   sentFollows   Follow[]       @relation("sentFollows")
   receivedFollows Follow[]     @relation("receivedFollows")
@@ -125,6 +128,17 @@ model RefreshToken {
   tokenHash String   @unique
   expiresAt DateTime
   revokedAt DateTime?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model EmailVerificationCode {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  sentAt    DateTime @default(now())
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

@@ -33,6 +33,8 @@ npm run start:dev
 
 The API runs at `http://localhost:3000`.
 
+New registrations send a real email verification code, so fill in the SMTP settings in `backend/.env` before signing up (see Email Verification below).
+
 ## Test accounts
 
 The seed creates 500 accounts:
@@ -40,6 +42,7 @@ The seed creates 500 accounts:
 - Main account: `nova@pulse.local` / `Pulse!123`
 - Test accounts: `test001@pulse.test` through `test498@pulse.test`
 - Shared test password: `Pulse!123`
+- Seeded accounts are marked email-verified, so they can sign in without SMTP configured. New registrations require SMTP credentials (see Email Verification below).
 
 To regenerate or add test accounts safely:
 
@@ -70,6 +73,60 @@ To build the web client:
 cd mobile
 C:\src\flutter\bin\flutter.bat build web --release
 ```
+
+## Email Verification
+
+New registrations must verify a real email address before they receive a session. Pulse emails a 6-digit code through your SMTP provider (`nodemailer`, `backend/src/auth/email.service.ts`); the code is stored only as an HMAC hash (`backend/src/auth/auth.utils.ts`, `EmailVerificationCode` table) and expires after 10 minutes by default. Seeded accounts (`nova@pulse.local`, `test001`–`test498`) and every account that existed before the migration are grandfathered as verified, so they keep signing in.
+
+### SMTP configuration
+
+Add these to `backend/.env` (see `backend/.env.example`) and restart the API:
+
+| Variable | Purpose |
+| --- | --- |
+| `SMTP_HOST` | SMTP server hostname (required) |
+| `SMTP_PORT` | SMTP port, default `587` (use `465` with `SMTP_SECURE=true` when your provider requires implicit TLS) |
+| `SMTP_SECURE` | `true` for implicit TLS (port 465), `false` for STARTTLS/plain (default `false`) |
+| `SMTP_USER` / `SMTP_PASS` | SMTP credentials; authentication is used only when both are set |
+| `SMTP_FROM` | From header, e.g. `Pulse <no-reply@yourdomain.com>` (required) |
+| `SMTP_REPLY_TO` | Optional Reply-To header |
+| `EMAIL_VERIFICATION_TTL_MINUTES` | Code lifetime, default `10` |
+| `EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS` | Minimum seconds between resends, default `60` |
+| `EMAIL_VERIFICATION_MAX_ATTEMPTS` | Wrong-code attempts before the code is locked, default `5` |
+| `EMAIL_CODE_SECRET` | Secret for code hashing (falls back to `JWT_ACCESS_SECRET`); set a long random value in production |
+
+Provider examples:
+
+- **Gmail**: `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_SECURE=true`, `SMTP_USER=you@gmail.com`, `SMTP_PASS=<16-character app password>` (requires 2-step verification; a regular account password will not work).
+- **SendGrid**: `SMTP_HOST=smtp.sendgrid.net`, `SMTP_PORT=587`, `SMTP_SECURE=false`, `SMTP_USER=apikey`, `SMTP_PASS=<SendGrid API key>`.
+- **Brevo**: `SMTP_HOST=smtp-relay.brevo.com`, `SMTP_PORT=587`, `SMTP_SECURE=false`, `SMTP_USER=<Brevo login>`, `SMTP_PASS=<SMTP key>`.
+- **Mailtrap sandbox (testing only)**: `SMTP_HOST=sandbox.smtp.mailtrap.io`, `SMTP_PORT=2520`, `SMTP_SECURE=false`, `SMTP_USER=<user>`, `SMTP_PASS=<password>`.
+- **Local capture server** (development): any SMTP server on `127.0.0.1:1025` with no `SMTP_USER`/`SMTP_PASS`.
+
+Honest limits:
+
+- Until `SMTP_HOST` and `SMTP_FROM` are configured, `POST /api/auth/register` and `POST /api/auth/resend-verification` return `503` with `Email delivery is not configured. Set SMTP_HOST and SMTP_FROM (plus SMTP_USER and SMTP_PASS when your provider requires authentication) in backend/.env and restart the API.` No account is created and no code is faked.
+- If the provider rejects or cannot be reached during registration, the new account is rolled back and the real error is returned. If a resend fails, the previous code stays valid and the UI shows the error.
+- Codes are single-use: verifying deletes the code, marks `emailVerified`/`emailVerifiedAt`, and returns session tokens. Requesting a new code replaces the previous one and resets attempts.
+- `POST /api/auth/register` no longer accepts phone-only sign-ups; a valid email address is required. Existing accounts keep their phone/username login.
+- `GET /api/auth/me` returns `emailVerified` and `emailVerifiedAt` and never returns `passwordHash` or the verification record.
+
+### Email verification flow (mobile)
+
+- **Registration** (`onboarding_screen.dart` → `email_verification_screen.dart`): after **Continue**, the app shows **Verify email** with the destination address, the expiry sentence, six code boxes, a live resend countdown, **Resend code** and **Verify**. Wrong/expired codes show the server message inline and clear the boxes; resend confirms with `A new code was sent to <email>.`; a successful verification opens **Profile setup** and then the app shell.
+- **Sign in** (`auth_screen.dart`): signing in with an unverified account shows **Verify email** for that account (using the server's `retryAfterSeconds` for the resend timer) and lands on the app shell after verification. The **New here? Create account** form on the same screen registers with email + password, emails a code, and verifies before signing in.
+- The app never accepts a hard-coded or locally generated code; only codes verified by the API unlock the session.
+
+### Email verification API
+
+| Endpoint | Body | Result |
+| --- | --- | --- |
+| `POST /api/auth/register` | `{ fullName?, username, email, password, dateOfBirth?, phone?, gender?, country? }` | `201 { requiresEmailVerification: true, email, expiresInSeconds, resendAfterSeconds }`; sends the code and returns **no** tokens. `400` invalid email/password; `409` duplicate account (an unverified duplicate email gets a message to request a new code); `503` SMTP not configured |
+| `POST /api/auth/login` | `{ identifier, password }` | `201 { accessToken, refreshToken }` for verified accounts. Unverified accounts get `403 { message, code: 'EMAIL_NOT_VERIFIED', email, retryAfterSeconds }` |
+| `POST /api/auth/verify-email` | `{ email, code }` | `201 { accessToken, refreshToken, verified: true }`; marks the account verified and deletes the code. `400` malformed/wrong/expired/missing code (`Incorrect code. N attempts remaining.`, `Too many incorrect attempts. Request a new code.`); `409` already verified |
+| `POST /api/auth/resend-verification` | `{ email }` | `201 { sent: true, email, expiresInSeconds, resendAfterSeconds }`; replaces the code (and resets attempts). `404` unknown email; `400` already verified; `429 { retryAfterSeconds }` within the cooldown; `503` SMTP not configured |
+
+Migration `backend/prisma/migrations/20261224010000_email_verification` adds `User.emailVerified` (default `false`), `User.emailVerifiedAt`, and the `EmailVerificationCode` table, and marks every pre-existing account as verified.
 
 ## User Profiles (Module 4)
 
