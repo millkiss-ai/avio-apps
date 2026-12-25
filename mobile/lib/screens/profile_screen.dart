@@ -5,6 +5,7 @@ import '../api/pulse_api.dart';
 import '../widgets/person_widgets.dart';
 import '../widgets/profile_widgets.dart';
 import 'edit_profile_screen.dart';
+import 'follow_list_screen.dart';
 import 'profile_gallery_screen.dart';
 import 'relationship_status_screen.dart';
 
@@ -371,7 +372,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _buildStats(Map<String, dynamic> profile) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
@@ -380,11 +381,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Row(
         children: [
           Expanded(
-            child: _StatColumn(label: 'Followers', value: _asInt(profile['followers'])),
+            child: _StatColumn(
+              label: 'Followers',
+              value: _asInt(profile['followers']),
+              onTap: () => _open(const FollowListScreen(userId: 'me')),
+            ),
           ),
           _statDivider(),
           Expanded(
-            child: _StatColumn(label: 'Following', value: _asInt(profile['following'])),
+            child: _StatColumn(
+              label: 'Following',
+              value: _asInt(profile['following']),
+              onTap: () => _open(const FollowListScreen(userId: 'me', initialTab: 1)),
+            ),
           ),
           _statDivider(),
           Expanded(
@@ -802,14 +811,15 @@ class _InfoPill extends StatelessWidget {
 }
 
 class _StatColumn extends StatelessWidget {
-  const _StatColumn({required this.label, required this.value});
+  const _StatColumn({required this.label, required this.value, this.onTap});
 
   final String label;
   final int value;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final column = Column(
       children: [
         Text(
           '$value',
@@ -821,6 +831,15 @@ class _StatColumn extends StatelessWidget {
           style: const TextStyle(fontSize: 12.5, color: _mutedText, fontWeight: FontWeight.w600),
         ),
       ],
+    );
+    if (onTap == null) return column;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: column,
+      ),
     );
   }
 }

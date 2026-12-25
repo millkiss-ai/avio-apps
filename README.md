@@ -344,3 +344,53 @@ Video calling builds on the Module 6 call stack instead of duplicating it: the `
 ### Video call realtime events (Socket.IO, namespace `/`)
 
 No new event names: the existing `call:incoming`, `call:accepted`, `call:ended` and `call:ice` events carry the shaped call with `kind`, so the client picks the incoming video screen / video call interface from the same events, and `call:ended` refreshes both voice and video history automatically.
+
+## Social Community (Module 8)
+
+Module 8 turns the Feed tab into the community timeline and adds the create, post details, comments and follow-list screens. Everything is backed by authenticated REST endpoints under `/api/social/*` and Postgres (`20261225055136_social_community` migration); screens show real API results and real errors instead of faking success, and the previous convenience routes (`GET /api/feed`, `POST /api/posts`, old like/comment/follow handlers) keep working.
+
+- **Social Feed (Page 30, `feed_screen.dart`)**: timeline scopes as chips - `Recommended`, `Following`, `New` and `Trending` - with pull-to-refresh, infinite pagination (20 per page) and real loading, error/retry and empty states. Hashtag pills open a hashtag-filtered feed (`FeedScreen(tag: ...)`), tapping an author opens their profile, and a **Create post** floating button opens Page 31. Each `SocialPostCard` shows the author, audience pill for non-public posts, rank badge, text, photo/video media with captions, hashtags, counts and actions: like/unlike, comment, share (copies the API's real share text to the clipboard), save/unsave and a report sheet.
+- **Create Post (Page 31, `create_post_screen.dart`)**: text (up to 2000 characters), add photos or videos from the device with per-attachment captions, add explicit hashtags (hashtags typed in text or captions are detected automatically), choose the audience (`Everyone`, `Followers`, `Only me`) and publish. Enforces the real server limits client-side with clear messages and surfaces actual publish errors. Photo picking downscales to 1600px/quality 85; files are sent as base64 data URLs.
+- **Post Details (Page 32, `post_details_screen.dart`)**: one post with fresh counts and viewer state, like/unlike, save/unsave, share, a **Report post** bottom sheet (reason from `/api/social/options`, optional details; own posts cannot be reported) and a comments preview. **Open comments** / **Write a comment** opens Page 33; hashtags open the tag feed; the author opens their profile.
+- **Comments (Page 33, `comments_screen.dart`)**: top-level comment threads with nested replies, a composer that switches to reply mode (`Replying to @username`), comment like/unlike, and deleting your own comments after confirmation. Deleted comments become tombstones (`This comment was deleted`) while their replies stay readable. Supports pull-to-refresh and **Load more comments** pagination.
+- **Followers & Following (Page 34, `follow_list_screen.dart`)**: opened from the **Followers** / **Following** stats on `ProfileScreen` (own account, `userId: 'me'`) and on public profiles (`UserProfileScreen`). Two tabs (`Followers`, `Following`), search with debounce, paginated lists, **Follow** / **Following** toggle buttons, and **Remove** on your own followers list with a confirmation dialog. Tapping a row opens that account's profile.
+- **Shared widgets (`widgets/social_widgets.dart`)**: `SocialPostCard`, `SocialAvatar`, `SocialMediaGrid`, `ReportPostSheet`, hashtag/audience pills, `socialRelativeTime`, hashtag helpers and `socialInt`.
+
+### Social Community behavior notes
+
+- **Audiences & visibility**: `POST /api/social/posts` accepts `audience` = `PUBLIC` (default), `FOLLOWERS` or `PRIVATE`. Public posts are visible to everyone (unless blocked); `FOLLOWERS` posts are visible to the author and users who follow the author; `PRIVATE` posts only to the author. Block relationships hide the other user's posts in both directions; a hidden, private or blocked post returns 404 on `GET /api/social/posts/:postId`.
+- **Feeds**: `GET /api/social/feed` accepts `scope` = `recommended` (default), `following`, `new` or `trending`, optional `tag` (with or without `#`), `take` (default 20, max 50) and `skip`. `following` returns posts from the viewer and the people they follow; `new` is reverse chronological; `recommended` scores posts by engagement, freshness and shared interests; `trending` considers posts from the last 7 days with engagement, weighted by recency. A `tag` restricts any scope to posts carrying that hashtag. Unknown scope or invalid tag returns 400. Responses are `{ scope, tag, take, skip, total, hasMore, items }`.
+- **Post shape**: each post exposes `id`, `authorId`, `text`, `audience`, `audienceLabel` (`Everyone` / `Followers` / `Only me`), lowercase `hashtags` without `#`, `media` (`[{ id, type: 'PHOTO' | 'VIDEO', url, caption }]`), legacy `mediaUrls`, `createdAt`, `updatedAt`, `author` (`id`, `username`, `displayName`, `avatarUrl`, `isVerified`, `rank`, `rankTier`, `isOnline`), `likeCount`, `commentCount`, `shareCount`, `saveCount`, `likedByViewer`, `savedByViewer`, `isOwnPost` and `isFollowingAuthor`.
+- **Limits & validation**: post text max 2000 characters, caption max 200, max 6 attachments per post, photo max 5 MB, video max 12 MB, combined decoded attachments max 14 MB per post, max 10 hashtags, hashtag tokens `[A-Za-z0-9_]{1,30}` (case-insensitive, stored lowercase). A post needs non-empty text or at least one attachment. Explicit hashtags are merged with hashtags found in post text and captions, without duplicates.
+- **Media storage honesty**: uploaded photos/videos are stored as base64 data URLs in `PostMedia` rows with optional captions (JSON body limit is 20 MB, hence the 14 MB combined cap after base64 expansion). Legacy `mediaUrls` arrays are still accepted and exposed; their item type is inferred from the URL. Photos render in the app. There is no in-app video playback yet, so videos render an honest `Video` placeholder tile rather than pretending to play; the attachment and its caption are still stored and validated.
+- **Likes, saves, shares, reports**: like/save endpoints are idempotent toggles returning the updated counts. Saved posts are listed newest-save-first at `GET /api/social/posts/saved`. Sharing records a real share, increments `shareCount` and returns `shareText` for the clipboard. Reporting requires a valid reason from `options.reportReasons`; reporting your own post returns 400, and a second open report for the same post by the same user returns 409. Submitting a report creates a real `Report` row with status `OPEN`.
+- **Comments**: lists return top-level threads (paged by `take`/`skip`) each with its nested `replies`. Creating a comment accepts optional `parentId`; replies to a missing comment, a comment on another post or a deleted comment are rejected. Deleting is soft (`deletedAt`): the rendered tombstone has `text: ''`, `isDeleted: true`, `likeCount: 0`, `likedByViewer: false` and `canDelete: false` (the comment's original author info stays attached), the comment cannot be liked or replied to, and existing replies remain readable. Only your own comments can be deleted (403 otherwise). Deleted comments are still counted in the database's `commentCount` and top-level `total` metadata.
+- **Follow lists**: `:userId` accepts a user id or `me` (the signed-in user). Lists are paginated (`take` default 30, max 50, `skip`), searchable with `q` (username/display name), and include `isSelf`, `isFollowing` (viewer follows this person), `followsViewer`, `followedAt` and `counts: { followers, following }`. Following returns 201 `{ userId, following: true, followersCount }`; unfollowing is idempotent. Removing a follower is only allowed on your own follow list (`userId` must be `me` or the signed-in user), returns 403 otherwise and 404 if the user is not actually a follower.
+- **Mobile wiring**: `PulseApi` has `getSocialOptions`, `getSocialFeed`, `createSocialPost`, `getPost`, `setPostLiked`, `setPostSaved`, `getSavedPosts`, `sharePost`, `reportPost`, `getComments`, `addComment`, `setCommentLiked`, `deleteComment`, `getFollowers`, `getFollowing`, `setFollowing` and `removeFollower`; existing API methods used by other modules are untouched.
+
+### Social Community API (all require `Authorization: Bearer <accessToken>`)
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/social/options` | Audiences, feed scopes, report reasons and upload limits |
+| `GET` | `/api/social/feed` | Timeline by `scope`, optional `tag`, `take`, `skip` |
+| `POST` | `/api/social/posts` | Create a post with text, media, hashtags and audience |
+| `GET` | `/api/social/posts/saved` | Posts the signed-in user saved (newest save first) |
+| `GET` | `/api/social/posts/:postId` | One post with fresh counts and viewer state |
+| `POST` / `DELETE` | `/api/social/posts/:postId/like` | Like or unlike a post |
+| `POST` / `DELETE` | `/api/social/posts/:postId/save` | Save or unsave a post |
+| `POST` | `/api/social/posts/:postId/share` | Record a share and return share text |
+| `POST` | `/api/social/posts/:postId/report` | Report a post (`reason`, optional `details`) |
+| `GET` | `/api/social/posts/:postId/comments` | Paged top-level comment threads with replies |
+| `POST` | `/api/social/posts/:postId/comments` | Add a comment, or a reply with `parentId` |
+| `POST` / `DELETE` | `/api/social/comments/:commentId/like` | Like or unlike a comment |
+| `DELETE` | `/api/social/comments/:commentId` | Soft-delete your own comment |
+| `GET` | `/api/social/users/:userId/followers` | Followers of a user (`me` or id), with `q`, `take`, `skip` |
+| `GET` | `/api/social/users/:userId/following` | Accounts a user follows (`me` or id), with `q`, `take`, `skip` |
+| `POST` / `DELETE` | `/api/social/users/:userId/follow` | Follow or unfollow a user |
+| `DELETE` | `/api/social/users/:userId/followers/:followerId` | Remove a follower from your own list |
+
+### Schema & legacy routes
+
+- New Prisma models `PostMedia`, `PostSave` (unique per post + user) and `CommentLike` (unique per comment + user); `Post` gains `audience`, `hashtags` and `shareCount`; `Comment` gains `author`, `parentId`/`replies` and soft-delete `deletedAt`; `Report` can reference a `postId`.
+- Legacy routes kept for compatibility: `GET /api/discover`, `GET /api/feed` (raw post list), `POST /api/posts` (now delegates to the Module 8 create-post handler), `POST /api/posts/:postId/like`, `POST /api/posts/:postId/comments`, `POST/DELETE /api/users/:userId/follow` and the profile/gallery/conversation routes in the same controller.

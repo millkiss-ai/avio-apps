@@ -7,6 +7,7 @@ import '../widgets/person_widgets.dart';
 import '../widgets/profile_widgets.dart';
 import 'chat_thread_screen.dart';
 import 'edit_profile_screen.dart';
+import 'follow_list_screen.dart';
 import 'profile_gallery_screen.dart';
 
 const _pageBackground = Color(0xFFF6F7FB);
@@ -486,8 +487,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   }
 
   Widget _buildStats(Map<String, dynamic> profile) {
+    final isSelf = profile['isSelf'] == true;
+    final listUserId = isSelf ? 'me' : '${profile['id']}';
+    final listUsername = (profile['username'] as String?)?.trim() ?? '';
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
@@ -496,11 +500,23 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       child: Row(
         children: [
           Expanded(
-            child: _StatColumn(label: 'Followers', value: _asInt(profile['followers'])),
+            child: _StatColumn(
+              label: 'Followers',
+              value: _asInt(profile['followers']),
+              onTap: () => _openOwnPage(
+                FollowListScreen(userId: listUserId, username: listUsername),
+              ),
+            ),
           ),
           Container(width: 1, height: 34, color: _cardBorder),
           Expanded(
-            child: _StatColumn(label: 'Following', value: _asInt(profile['following'])),
+            child: _StatColumn(
+              label: 'Following',
+              value: _asInt(profile['following']),
+              onTap: () => _openOwnPage(
+                FollowListScreen(userId: listUserId, username: listUsername, initialTab: 1),
+              ),
+            ),
           ),
           Container(width: 1, height: 34, color: _cardBorder),
           Expanded(
@@ -927,14 +943,15 @@ class _InfoPill extends StatelessWidget {
 }
 
 class _StatColumn extends StatelessWidget {
-  const _StatColumn({required this.label, required this.value});
+  const _StatColumn({required this.label, required this.value, this.onTap});
 
   final String label;
   final int value;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final column = Column(
       children: [
         Text('$value', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
         const SizedBox(height: 2),
@@ -943,6 +960,15 @@ class _StatColumn extends StatelessWidget {
           style: const TextStyle(fontSize: 12.5, color: _mutedText, fontWeight: FontWeight.w600),
         ),
       ],
+    );
+    if (onTap == null) return column;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: column,
+      ),
     );
   }
 }

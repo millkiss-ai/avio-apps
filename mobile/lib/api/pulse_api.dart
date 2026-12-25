@@ -650,6 +650,202 @@ class PulseApi extends ChangeNotifier {
     );
     return Map<String, dynamic>.from(response.data as Map);
   }
+
+  // --- Social Community (Module 8, Pages 30-34) ---
+
+  Map<String, dynamic>? _socialOptionsCache;
+
+  /// Audiences, feed scopes, report reasons and upload limits (Pages 30-33).
+  Future<Map<String, dynamic>> getSocialOptions({bool refresh = false}) async {
+    final cached = _socialOptionsCache;
+    if (!refresh && cached != null) return cached;
+    final response = await dio.get('/social/options');
+    final data = Map<String, dynamic>.from(response.data as Map);
+    _socialOptionsCache = data;
+    return data;
+  }
+
+  /// Page 30 timeline. [scope] is recommended, following, new or trending;
+  /// [tag] filters posts by hashtag (with or without a leading `#`).
+  /// Returns `{scope, tag, total, hasMore, items}`.
+  Future<Map<String, dynamic>> getSocialFeed({
+    String scope = 'recommended',
+    String? tag,
+    int take = 20,
+    int skip = 0,
+  }) async {
+    final cleanTag = (tag ?? '').trim().replaceFirst(RegExp(r'^#+'), '').toLowerCase();
+    final response = await dio.get('/social/feed', queryParameters: {
+      'scope': scope,
+      if (cleanTag.isNotEmpty) 'tag': cleanTag,
+      'take': take,
+      if (skip > 0) 'skip': skip,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Page 31: publishes a post with text, base64 media, hashtags and audience.
+  Future<Map<String, dynamic>> createSocialPost({
+    String text = '',
+    List<Map<String, dynamic>> media = const [],
+    List<String> hashtags = const [],
+    String audience = 'PUBLIC',
+  }) async {
+    final response = await dio.post('/social/posts', data: {
+      'text': text,
+      'media': media,
+      'hashtags': hashtags,
+      'audience': audience,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Page 32: one post with fresh counts and viewer like/save state.
+  Future<Map<String, dynamic>> getPost(String postId) async {
+    final response = await dio.get('/social/posts/$postId');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Likes ([liked] true) or unlikes a post; returns `{liked, likeCount}`.
+  Future<Map<String, dynamic>> setPostLiked(String postId, bool liked) async {
+    final response = liked
+        ? await dio.post('/social/posts/$postId/like')
+        : await dio.delete('/social/posts/$postId/like');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Saves ([saved] true) or removes a post; returns `{saved, saveCount}`.
+  Future<Map<String, dynamic>> setPostSaved(String postId, bool saved) async {
+    final response = saved
+        ? await dio.post('/social/posts/$postId/save')
+        : await dio.delete('/social/posts/$postId/save');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Saved posts for the signed-in user, newest save first.
+  Future<Map<String, dynamic>> getSavedPosts({int take = 20, int skip = 0}) async {
+    final response = await dio.get('/social/posts/saved', queryParameters: {
+      'take': take,
+      if (skip > 0) 'skip': skip,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Records a real share and returns `{shareCount, shareText}` for the clipboard.
+  Future<Map<String, dynamic>> sharePost(String postId) async {
+    final response = await dio.post('/social/posts/$postId/share');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Reports a post for moderation; returns `{reported, reportId, status}`.
+  Future<Map<String, dynamic>> reportPost(
+    String postId, {
+    required String reason,
+    String? details,
+  }) async {
+    final trimmed = details?.trim() ?? '';
+    final response = await dio.post('/social/posts/$postId/report', data: {
+      'reason': reason,
+      if (trimmed.isNotEmpty) 'details': trimmed,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Page 33: top-level comment threads (each with nested `replies`).
+  Future<Map<String, dynamic>> getComments(
+    String postId, {
+    int take = 20,
+    int skip = 0,
+  }) async {
+    final response = await dio.get(
+      '/social/posts/$postId/comments',
+      queryParameters: {'take': take, if (skip > 0) 'skip': skip},
+    );
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Adds a comment, or a reply when [parentId] is supplied.
+  Future<Map<String, dynamic>> addComment(
+    String postId,
+    String text, {
+    String? parentId,
+  }) async {
+    final response = await dio.post('/social/posts/$postId/comments', data: {
+      'text': text,
+      if (parentId != null && parentId.isNotEmpty) 'parentId': parentId,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Likes ([liked] true) or unlikes a comment; returns `{liked, likeCount}`.
+  Future<Map<String, dynamic>> setCommentLiked(String commentId, bool liked) async {
+    final response = liked
+        ? await dio.post('/social/comments/$commentId/like')
+        : await dio.delete('/social/comments/$commentId/like');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Deletes one of the signed-in user's own comments.
+  Future<Map<String, dynamic>> deleteComment(String commentId) async {
+    final response = await dio.delete('/social/comments/$commentId');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Page 34: followers of [userId] (a user id or `me`).
+  Future<Map<String, dynamic>> getFollowers(
+    String userId, {
+    String? q,
+    int take = 30,
+    int skip = 0,
+  }) {
+    return _followList('followers', userId, q: q, take: take, skip: skip);
+  }
+
+  /// Page 34: accounts that [userId] follows (a user id or `me`).
+  Future<Map<String, dynamic>> getFollowing(
+    String userId, {
+    String? q,
+    int take = 30,
+    int skip = 0,
+  }) {
+    return _followList('following', userId, q: q, take: take, skip: skip);
+  }
+
+  Future<Map<String, dynamic>> _followList(
+    String list,
+    String userId, {
+    String? q,
+    required int take,
+    required int skip,
+  }) async {
+    final query = q?.trim() ?? '';
+    final response = await dio.get(
+      '/social/users/${Uri.encodeComponent(userId)}/$list',
+      queryParameters: {
+        'take': take,
+        if (skip > 0) 'skip': skip,
+        if (query.isNotEmpty) 'q': query,
+      },
+    );
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Follows or unfollows [userId]; returns `{following, followersCount}`.
+  Future<Map<String, dynamic>> setFollowing(String userId, bool following) async {
+    final response = following
+        ? await dio.post('/social/users/$userId/follow')
+        : await dio.delete('/social/users/$userId/follow');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Removes someone from the signed-in user's (or [userId]'s own) followers.
+  Future<Map<String, dynamic>> removeFollower(
+    String followerId, {
+    String userId = 'me',
+  }) async {
+    final response = await dio.delete('/social/users/$userId/followers/$followerId');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
 }
 
 /// Pulls a readable message out of an API error for snackbars and inline banners.

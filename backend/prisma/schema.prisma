@@ -45,6 +45,9 @@ model User {
   refreshTokens RefreshToken[]
   emailVerificationCode EmailVerificationCode?
   posts         Post[]
+  comments      Comment[]
+  commentLikes  CommentLike[]
+  postSaves     PostSave[]
   sentFollows   Follow[]       @relation("sentFollows")
   receivedFollows Follow[]     @relation("receivedFollows")
   conversations ConversationMember[]
@@ -153,25 +156,87 @@ model Follow {
   @@unique([followerId, followingId])
 }
 
+/// A community post. `text` is the main body; `audience` controls who can see
+/// it (PUBLIC | FOLLOWERS | PRIVATE); `hashtags` stores canonical tags without
+/// a leading `#`. `mediaUrls` is the legacy URL list; new uploads live in
+/// `PostMedia` (which also records per-item captions and photo/video type).
 model Post {
-  id        String    @id @default(cuid())
-  authorId  String
-  text      String
-  mediaUrls String[]
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  comments  Comment[]
-  likes     Like[]
+  id         String      @id @default(cuid())
+  authorId   String
+  text       String
+  mediaUrls  String[]
+  audience   String      @default("PUBLIC")
+  hashtags   String[]    @default([])
+  shareCount Int         @default(0)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  author     User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  media      PostMedia[]
+  comments   Comment[]
+  likes      Like[]
+  saves      PostSave[]
+  reports    Report[]
+
+  @@index([authorId, createdAt])
+  @@index([createdAt])
 }
 
-model Comment {
+model PostMedia {
   id        String   @id @default(cuid())
   postId    String
-  authorId  String
-  text      String
+  /// PHOTO | VIDEO
+  type      String   @default("PHOTO")
+  url       String
+  caption   String?
+  sortOrder Int      @default(0)
   createdAt DateTime @default(now())
   post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId, sortOrder])
+}
+
+/// A post comment or reply. Replies point at their parent comment; deleting
+/// your own comment is a soft delete (tombstone) so reply threads stay intact.
+model Comment {
+  id        String        @id @default(cuid())
+  postId    String
+  authorId  String
+  parentId  String?
+  text      String
+  createdAt DateTime      @default(now())
+  deletedAt DateTime?
+  post      Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author    User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent    Comment?      @relation("commentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[]     @relation("commentReplies")
+  likes     CommentLike[]
+
+  @@index([postId, createdAt])
+  @@index([parentId])
+}
+
+model CommentLike {
+  id        String   @id @default(cuid())
+  commentId String
+  userId    String
+  createdAt DateTime @default(now())
+  comment   Comment  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+  @@index([commentId])
+}
+
+model PostSave {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@index([userId, createdAt])
 }
 
 model Like {
@@ -293,14 +358,18 @@ model Report {
   reportedUserId String
   conversationId String?
   messageId      String?
+  postId         String?
   reason         String
   details        String?
   status         String   @default("OPEN")
   createdAt      DateTime @default(now())
   reporter       User     @relation("reportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
   reportedUser   User     @relation("reportReported", fields: [reportedUserId], references: [id], onDelete: Cascade)
+  post           Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+
   @@index([reportedUserId])
   @@index([reporterId])
+  @@index([postId])
 }
 
 /// A 1:1 voice call. Signaling (SDP offer/answer and ICE candidates) is relayed
