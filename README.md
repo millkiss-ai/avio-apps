@@ -394,3 +394,34 @@ Module 8 turns the Feed tab into the community timeline and adds the create, pos
 
 - New Prisma models `PostMedia`, `PostSave` (unique per post + user) and `CommentLike` (unique per comment + user); `Post` gains `audience`, `hashtags` and `shareCount`; `Comment` gains `author`, `parentId`/`replies` and soft-delete `deletedAt`; `Report` can reference a `postId`.
 - Legacy routes kept for compatibility: `GET /api/discover`, `GET /api/feed` (raw post list), `POST /api/posts` (now delegates to the Module 8 create-post handler), `POST /api/posts/:postId/like`, `POST /api/posts/:postId/comments`, `POST/DELETE /api/users/:userId/follow` and the profile/gallery/conversation routes in the same controller.
+
+## Module 9 — Virtual Gifts (Mobile + Backend)
+
+Pages 35–38 are implemented as real, API-backed flows (no fake success states).
+
+| Page | Flutter screen | What it does |
+| --- | --- | --- |
+| 35. Gift Store | `mobile/lib/screens/gift_store_screen.dart` | Browse the gift catalog by category (Flowers, Hearts, Romantic gifts, Luxury gifts, Animated gifts, Special occasion gifts) with emoji, price, and animated badge; shows your coin balance and entry points to send/received/history. |
+| 36. Send Gift | `mobile/lib/screens/send_gift_screen.dart` | Select a recipient (people you follow or user search), choose a gift, see the gift price and your balance, confirm the transaction, then send. Real balance/insufficient-funds/validation errors are shown inline. |
+| 37. Received Gifts | `mobile/lib/screens/received_gifts_screen.dart` | Gift collection showing received gifts with sender, gift, date, and a "Send a gift back" action. |
+| 38. Gift History | `mobile/lib/screens/gift_history_screen.dart` | Sent/Received gift tabs plus a Transactions tab (sent gifts, received gifts, coin purchases) backed by wallet ledger records. |
+
+Navigation: Profile → **Gift store / Gift history / Received gifts**; another member's profile → **Send gift** (preselects the recipient).
+
+### Gift APIs (JWT, `/api`)
+
+| Method | Endpoint | Notes |
+| --- | --- | --- |
+| `GET` | `/api/gifts/catalog?category=` | Gift categories + catalog items (optional category filter: `flowers`, `hearts`, `romantic`, `luxury`, `animated`, `special`). |
+| `GET` | `/api/gifts/balance` | Current coin balance (creates a wallet record on first access). |
+| `POST` | `/api/gifts/send` | Send a gift: `{ recipientId, giftCode }`. Atomically debits sender / credits recipient, writes `GIFT_SENT` + `GIFT_RECEIVED` ledger entries, and returns the new sender balance. Rejects self-send, missing recipient/gift, and insufficient coins. |
+| `GET` | `/api/gifts/received?take=&skip=` | Gifts received by the signed-in user (sender, gift, date). |
+| `GET` | `/api/gifts/history?type=all|sent|received&take=&skip=` | Sent/received gift history with counts and balance. |
+| `GET` | `/api/wallet/transactions?type=ALL|GIFT_SENT|GIFT_RECEIVED|COIN_PURCHASE&take=&skip=` | Wallet transaction records (ledger) including gift counterparty/gift details. |
+
+### Schema
+
+- New Prisma model `GiftSend` (sender, recipient, gift code/name/category/emoji/price, animated, createdAt) with indexes for recipient/sender history; migration `20261226023031_virtual_gifts`.
+- Gift catalog is a static, server-defined catalog (`backend/src/gifts/gifts.constants.ts`) so prices are authoritative and cannot be tampered with by the client.
+- Coin movement is transactional: wallet debit/credit + `GiftSend` + paired `LedgerEntry` rows (`GIFT_SENT` / `GIFT_RECEIVED`) are committed together.
+

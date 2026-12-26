@@ -9,6 +9,7 @@ import 'chat_thread_screen.dart';
 import 'edit_profile_screen.dart';
 import 'follow_list_screen.dart';
 import 'profile_gallery_screen.dart';
+import 'send_gift_screen.dart';
 
 const _pageBackground = Color(0xFFF6F7FB);
 const _cardBorder = Color(0xFFE6E8EF);
@@ -556,6 +557,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     }
 
     final isFollowing = profile['isFollowing'] == true;
+    final recipientId = profile['id'] as String?;
+    final recipientName = (profile['displayName'] as String?) ?? (profile['username'] as String?) ?? 'User';
+    final recipientUsername = profile['username'] as String?;
+    final recipientAvatarUrl = profile['avatarUrl'] as String?;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -611,6 +616,30 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     ),
             ),
           ],
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: recipientId == null
+              ? null
+              : () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => SendGiftScreen(
+                        recipientId: recipientId,
+                        recipientName: recipientName,
+                        recipientUsername: recipientUsername,
+                        recipientAvatarUrl: recipientAvatarUrl,
+                      ),
+                    ),
+                  );
+                },
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            foregroundColor: const Color(0xFF6C63FF),
+          ),
+          icon: const Icon(Icons.card_giftcard_rounded),
+          label: const Text('Send gift'),
         ),
         const SizedBox(height: 10),
         OutlinedButton.icon(

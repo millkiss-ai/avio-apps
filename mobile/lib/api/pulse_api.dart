@@ -846,6 +846,44 @@ class PulseApi extends ChangeNotifier {
     final response = await dio.delete('/social/users/$userId/followers/$followerId');
     return Map<String, dynamic>.from(response.data as Map);
   }
+  // Gifts (Module 9)
+  Future<Map<String, dynamic>> getGiftCatalog({String? category}) async {
+    final response = await dio.get('/gifts/catalog', queryParameters: {
+      if (category != null && category.isNotEmpty && category != 'all') 'category': category,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> getGiftBalance() async {
+    final response = await dio.get('/gifts/balance');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> sendGift({
+    required String recipientId,
+    required String giftCode,
+  }) async {
+    final response = await dio.post('/gifts/send', data: {
+      'recipientId': recipientId,
+      'giftCode': giftCode,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> getReceivedGifts({int take = 30, int skip = 0}) async {
+    final response = await dio.get('/gifts/received', queryParameters: {'take': take, 'skip': skip});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> getGiftHistory({String type = 'all', int take = 30, int skip = 0}) async {
+    final response = await dio.get('/gifts/history', queryParameters: {'type': type, 'take': take, 'skip': skip});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> getWalletTransactions({String type = 'ALL', int take = 30, int skip = 0}) async {
+    final response = await dio.get('/wallet/transactions', queryParameters: {'type': type, 'take': take, 'skip': skip});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
 }
 
 /// Pulls a readable message out of an API error for snackbars and inline banners.

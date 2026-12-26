@@ -69,21 +69,35 @@ class RankBadge extends StatelessWidget {
 class PersonAvatar extends StatelessWidget {
   const PersonAvatar({
     super.key,
-    required this.user,
+    this.user,
+    this.avatarUrl,
+    this.displayName,
     this.radius = 28,
     this.showOnlineDot = true,
   });
 
-  final Map<String, dynamic> user;
+  final Map<String, dynamic>? user;
+  final String? avatarUrl;
+  final String? displayName;
   final double radius;
   final bool showOnlineDot;
 
   @override
   Widget build(BuildContext context) {
-    final profile = user['profile'] as Map<String, dynamic>? ?? const {};
-    final name = (profile['displayName'] as String?) ?? (user['username'] as String?) ?? '?';
-    final bytes = decodeAvatarBytes(profile);
-    final isOnline = user['isOnline'] == true;
+    final profile = user?['profile'] as Map<String, dynamic>? ?? const {};
+    final name = displayName ?? (profile['displayName'] as String?) ?? (user?['username'] as String?) ?? '?';
+    final rawAvatar = avatarUrl ?? profile['avatarUrl'] as String?;
+    Uint8List? bytes;
+    if (rawAvatar != null && rawAvatar.startsWith('data:image')) {
+      try {
+        bytes = base64Decode(rawAvatar.split(',').last);
+      } catch (_) {
+        bytes = null;
+      }
+    } else {
+      bytes = decodeAvatarBytes(profile);
+    }
+    final isOnline = user?['isOnline'] == true;
 
     return Stack(
       clipBehavior: Clip.none,

@@ -9,6 +9,10 @@ import 'follow_list_screen.dart';
 import 'profile_gallery_screen.dart';
 import 'relationship_status_screen.dart';
 
+import 'gift_store_screen.dart';
+import 'gift_history_screen.dart';
+import 'received_gifts_screen.dart';
+
 const _pageBackground = Color(0xFFF6F7FB);
 const _cardBorder = Color(0xFFE6E8EF);
 const _mutedText = Color(0xFF777C86);
@@ -448,6 +452,44 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           icon: const Icon(Icons.favorite_border_rounded),
           label: const Text('Relationship status'),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _open(const GiftStoreScreen()),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                icon: const Icon(Icons.card_giftcard_outlined),
+                label: const Text('Gift store'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _open(const GiftHistoryScreen()),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                icon: const Icon(Icons.history_rounded),
+                label: const Text('Gift history'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: () => _open(const ReceivedGiftsScreen()),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          icon: const Icon(Icons.redeem_outlined),
+          label: const Text('Received gifts'),
         ),
       ],
     );

@@ -1,4 +1,4 @@
-import { Controller, Get, Headers, Post, Req, UseGuards, Body, UnauthorizedException } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Post, Query, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { WalletService } from './wallet.service';
@@ -11,6 +11,12 @@ export class WalletController {
   @Get()
   balance(@Req() req: any) {
     return this.wallet.balance(req.user.userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('transactions')
+  transactions(@Req() req: any, @Query() query: Record<string, string>) {
+    return this.wallet.transactions(req.user.userId, query ?? {});
   }
 
   @Post('provider-webhook')

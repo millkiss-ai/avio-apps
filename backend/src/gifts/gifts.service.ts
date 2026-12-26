@@ -1,0 +1,227 @@
+﻿import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { GIFT_CATALOG, GIFT_CATEGORIES } from './gifts.constants';
+import { parseSkip, parseTake, resolveCategory, resolveGift } from './gifts.utils';
+
+const USER_SELECT = {
+  id: true,
+  username: true,
+  fullName: true,
+  profile: { select: { displayName: true, avatarUrl: true } },
+} as const;
+
+type GiftUser = Prisma.UserGetPayload<{ select: typeof USER_SELECT }>;
+
+function shapeUser(user: GiftUser | null | undefined) {
+  if (!user) return null;
+  return {
+    id: user.id,
+    username: user.username,
+    displayName: user.profile?.displayName || user.fullName || user.username,
+    avatarUrl: user.profile?.avatarUrl ?? null,
+  };
+}
+
+function shapeSend(send: any) {
+  return {
+    id: send.id,
+    gift: {
+      code: send.giftCode,
+      name: send.giftName,
+      category: send.category,
+      emoji: send.emoji,
+      priceCoins: send.priceCoins,
+      animated: !!send.animated,
+    },
+    sender: shapeUser(send.sender),
+    recipient: shapeUser(send.recipient),
+    createdAt: send.createdAt,
+  };
+}
+
+@Injectable()
+export class GiftsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async catalog(category?: unknown) {
+    const selected = resolveCategory(category);
+    const items = selected
+      ? GIFT_CATALOG.filter((gift) => gift.category === selected)
+      : GIFT_CATALOG;
+    return {
+      categories: GIFT_CATEGORIES,
+      items,
+      category: selected ?? 'all',
+    };
+  }
+
+  private async ensureWallet(userId: string) {
+    const existing = await this.prisma.wallet.findUnique({ where: { userId } });
+    if (existing) return existing;
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+    if (!user) throw new NotFoundException('Wallet not found');
+    return this.prisma.wallet.create({ data: { userId, balance: 0n } });
+  }
+
+  async balance(userId: string) {
+    const wallet = await this.ensureWallet(userId);
+    return { balance: Number(wallet.balance) };
+  }
+
+  async history(userId: string, query: { type?: unknown; take?: unknown; skip?: unknown }) {
+    const type = typeof query?.type === 'string' ? query.type.toLowerCase() : 'all';
+    if (!['all', 'sent', 'received'].includes(type)) {
+      throw new BadRequestException('History type must be sent, received, or all');
+    }
+    const take = parseTake(query?.take);
+    const skip = parseSkip(query?.skip);
+    const where =
+      type === 'sent'
+        ? { senderId: userId }
+        : type === 'received'
+          ? { recipientId: userId }
+          : { OR: [{ senderId: userId }, { recipientId: userId }] };
+
+    const [items, total, sentCount, receivedCount, balance] = await Promise.all([
+      this.prisma.giftSend.findMany({
+        where,
+        include: { sender: { select: USER_SELECT }, recipient: { select: USER_SELECT } },
+        orderBy: { createdAt: 'desc' },
+        take,
+        skip,
+      }),
+      this.prisma.giftSend.count({ where }),
+      this.prisma.giftSend.count({ where: { senderId: userId } }),
+      this.prisma.giftSend.count({ where: { recipientId: userId } }),
+      this.balance(userId),
+    ]);
+
+    return {
+      type,
+      take,
+      skip,
+      total,
+      hasMore: skip + items.length < total,
+      balance: balance.balance,
+      counts: { sent: sentCount, received: receivedCount },
+      items: items.map((item) => ({ ...shapeSend(item), direction: item.senderId === userId ? 'sent' : 'received' })),
+    };
+  }
+
+  async received(userId: string, query: { take?: unknown; skip?: unknown }) {
+    const take = parseTake(query?.take);
+    const skip = parseSkip(query?.skip);
+    const where = { recipientId: userId };
+    const [items, total, balance] = await Promise.all([
+      this.prisma.giftSend.findMany({
+        where,
+        include: { sender: { select: USER_SELECT }, recipient: { select: USER_SELECT } },
+        orderBy: { createdAt: 'desc' },
+        take,
+        skip,
+      }),
+      this.prisma.giftSend.count({ where }),
+      this.balance(userId),
+    ]);
+    return {
+      take,
+      skip,
+      total,
+      hasMore: skip + items.length < total,
+      balance: balance.balance,
+      items: items.map((item) => shapeSend(item)),
+    };
+  }
+
+  async sendGift(senderId: string, body: { recipientId?: unknown; giftCode?: unknown }) {
+    const recipientId = typeof body?.recipientId === 'string' ? body.recipientId.trim() : '';
+    if (!recipientId) throw new BadRequestException('Recipient is required');
+    if (recipientId === senderId) throw new BadRequestException('You cannot send a gift to yourself');
+    const gift = resolveGift(body?.giftCode);
+
+    const recipient = await this.prisma.user.findUnique({
+      where: { id: recipientId },
+      select: { id: true, status: true, username: true, fullName: true, profile: { select: { displayName: true, avatarUrl: true } } },
+    });
+    if (!recipient || recipient.status !== 'ACTIVE') {
+      throw new NotFoundException('Recipient not found');
+    }
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      let senderWallet = await tx.wallet.findUnique({ where: { userId: senderId } });
+      if (!senderWallet) {
+        senderWallet = await tx.wallet.create({ data: { userId: senderId, balance: 0n } });
+      }
+      let recipientWallet = await tx.wallet.findUnique({ where: { userId: recipient.id } });
+      if (!recipientWallet) {
+        recipientWallet = await tx.wallet.create({ data: { userId: recipient.id, balance: 0n } });
+      }
+
+      const price = BigInt(gift.priceCoins);
+      if (senderWallet.balance < price) {
+        throw new ConflictException('Insufficient coins for this gift');
+      }
+
+      const senderBalanceAfter = senderWallet.balance - price;
+      const recipientBalanceAfter = recipientWallet.balance + price;
+
+      await tx.wallet.update({ where: { id: senderWallet.id }, data: { balance: senderBalanceAfter } });
+      await tx.wallet.update({ where: { id: recipientWallet.id }, data: { balance: recipientBalanceAfter } });
+
+      const send = await tx.giftSend.create({
+        data: {
+          senderId,
+          recipientId: recipient.id,
+          giftCode: gift.code,
+          giftName: gift.name,
+          category: gift.category,
+          emoji: gift.emoji,
+          priceCoins: gift.priceCoins,
+          animated: gift.animated,
+        },
+        include: { sender: { select: USER_SELECT }, recipient: { select: USER_SELECT } },
+      });
+
+      await tx.ledgerEntry.create({
+        data: {
+          walletId: senderWallet.id,
+          actorId: senderId,
+          type: 'GIFT_SENT',
+          amount: -price,
+          balanceAfter: senderBalanceAfter,
+          providerRef: send.id,
+          idempotencyKey: `gift:${send.id}:sent`,
+        },
+      });
+      await tx.ledgerEntry.create({
+        data: {
+          walletId: recipientWallet.id,
+          actorId: senderId,
+          type: 'GIFT_RECEIVED',
+          amount: price,
+          balanceAfter: recipientBalanceAfter,
+          providerRef: send.id,
+          idempotencyKey: `gift:${send.id}:received`,
+        },
+      });
+
+      return { send, senderBalanceAfter, recipientBalanceAfter };
+    });
+
+    const senderProfile = await this.prisma.user.findUnique({ where: { id: senderId }, select: USER_SELECT });
+    const shaped = shapeSend({ ...result.send, sender: senderProfile, recipient });
+    return {
+      ok: true,
+      message: `${gift.name} sent to ${shaped.recipient?.displayName || recipient.username}.`,
+      balance: Number(result.senderBalanceAfter),
+      gift,
+      send: shaped,
+    };
+  }
+}

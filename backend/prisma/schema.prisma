@@ -64,6 +64,8 @@ model User {
   receivedReports  Report[]     @relation("reportReported")
   callsStarted     Call[]       @relation("callCaller")
   callsReceived    Call[]       @relation("callCallee")
+  giftsSent        GiftSend[]   @relation("giftSender")
+  giftsReceived    GiftSend[]   @relation("giftRecipient")
 
   @@index([country])
   @@index([lastActiveAt])
@@ -420,4 +422,24 @@ model LedgerEntry {
   createdAt     DateTime        @default(now())
   wallet        Wallet          @relation(fields: [walletId], references: [id])
   actor         User?           @relation("ledgerActor", fields: [actorId], references: [id])
+}
+/// A virtual gift sent from one user to another. Coins move atomically:
+/// sender debited (GIFT_SENT) and recipient credited (GIFT_RECEIVED).
+model GiftSend {
+  id          String   @id @default(cuid())
+  senderId    String
+  recipientId String
+  giftCode    String
+  giftName    String
+  category    String
+  emoji       String
+  priceCoins  Int
+  animated    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  sender      User     @relation("giftSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient   User     @relation("giftRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, createdAt])
+  @@index([senderId, createdAt])
+  @@index([category])
 }
