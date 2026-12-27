@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../api/pulse_api.dart';
+import '../widgets/gift_visuals.dart';
 import '../widgets/person_widgets.dart';
 
 const _bg = Color(0xFFF6F7FB);
@@ -36,10 +37,12 @@ class _SendGiftScreenState extends State<SendGiftScreen> {
   List<Map<String, dynamic>> _items = const [];
   int? _balance;
   String _category = 'all';
+  String _query = '';
   String? _selectedGiftCode;
   Map<String, dynamic>? _recipient;
   bool _sending = false;
   String? _sendError;
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
@@ -54,6 +57,12 @@ class _SendGiftScreenState extends State<SendGiftScreen> {
       };
     }
     _load();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -94,8 +103,7 @@ class _SendGiftScreenState extends State<SendGiftScreen> {
   }
 
   List<Map<String, dynamic>> get _visibleItems {
-    if (_category == 'all') return _items;
-    return _items.where((g) => g['category'] == _category).toList();
+    return filterGiftCatalog(_items, category: _category, query: _query);
   }
 
   Map<String, dynamic>? get _selectedGift {
@@ -108,10 +116,13 @@ class _SendGiftScreenState extends State<SendGiftScreen> {
 
   int get _price => (_selectedGift?['priceCoins'] as num?)?.toInt() ?? 0;
 
-  bool get _canAfford => _balance != null && _selectedGift != null && _balance! >= _price;
+  bool get _selectedVerified => _selectedGift != null && _selectedGift!['verified'] != false;
+
+  bool get _canAfford =>
+      _balance != null && _selectedGift != null && _selectedVerified && _balance! >= _price;
 
   bool get _canSend =>
-      !_sending && _recipient != null && _selectedGift != null && _canAfford;
+      !_sending && _recipient != null && _selectedGift != null && _selectedVerified && _canAfford;
 
   Future<void> _pickRecipient() async {
     final picked = await showModalBottomSheet<Map<String, dynamic>>(
@@ -135,23 +146,56 @@ class _SendGiftScreenState extends State<SendGiftScreen> {
     final gift = _selectedGift;
     final recipient = _recipient;
     if (gift == null || recipient == null) return;
+    if (gift['verified'] == false) {
+      setState(() => _sendError = 'This gift is flagged: its TikTok coin price is not verified, so sending is disabled.');
+      return;
+    }
     if (_balance != null && _balance! < _price) {
       setState(() => _sendError = 'You do not have enough coins for this gift.');
       return;
     }
 
     final name = (recipient['displayName'] as String?) ?? (recipient['username'] as String?) ?? 'this person';
+    final verified = gift['verified'] != false;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Confirm gift'),
-        content: Text(
-          'Send ${gift['emoji'] ?? '🎁'} ${gift['name']} to $name for $_price coins?\n\n'
-          'This will be deducted from your coin balance.',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                GiftIcon(gift: gift, size: 52),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${gift['name'] ?? 'Gift'}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                      const SizedBox(height: 2),
+                      Text('${gift['categoryLabel'] ?? 'Gift'} · ${giftPriceLabel(gift)}', style: const TextStyle(color: _muted, fontSize: 12.5)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              verified
+                  ? 'Send ${gift['name']} to $name for ${formatCoins(_price)} ${_price == 1 ? 'coin' : 'coins'}?\n\n'
+                      'This will be deducted from your coin balance.'
+                  : 'This gift is flagged as unverified and cannot be sent.',
+            ),
+          ],
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Send gift')),
+          FilledButton(
+            onPressed: verified ? () => Navigator.pop(ctx, true) : null,
+            child: const Text('Send gift'),
+          ),
         ],
       ),
     );
@@ -220,8 +264,17 @@ class _SendGiftScreenState extends State<SendGiftScreen> {
                       const SizedBox(height: 18),
                       _sectionTitle('Choose a gift'),
                       const SizedBox(height: 10),
+                      _searchField(),
+                      const SizedBox(height: 10),
                       _categoryChips(),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 6),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          '${_visibleItems.length} ${_visibleItems.length == 1 ? 'gift' : 'gifts'} · cheapest first',
+                          style: const TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                      ),
                       _giftGrid(),
                       const SizedBox(height: 18),
                       _summaryCard(),
@@ -289,7 +342,7 @@ class _SendGiftScreenState extends State<SendGiftScreen> {
           const Text('Your balance', style: TextStyle(fontWeight: FontWeight.w700)),
           const Spacer(),
           Text(
-            _balance == null ? '—' : '$_balance coins',
+            _balance == null ? '—' : '${formatCoins(_balance!)} coins',
             style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
           ),
         ],
@@ -356,6 +409,35 @@ class _SendGiftScreenState extends State<SendGiftScreen> {
     );
   }
 
+  Widget _searchField() {
+    return TextField(
+      key: const Key('send-gift-search'),
+      controller: _searchController,
+      textInputAction: TextInputAction.search,
+      onChanged: (value) => setState(() => _query = value),
+      decoration: InputDecoration(
+        hintText: 'Search gifts (e.g. Lion, Heart, 500)',
+        prefixIcon: const Icon(Icons.search_rounded),
+        suffixIcon: _query.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Clear search',
+                icon: const Icon(Icons.close_rounded),
+                onPressed: () {
+                  _searchController.clear();
+                  setState(() => _query = '');
+                },
+              ),
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _border)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _border)),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _primary, width: 1.5)),
+      ),
+    );
+  }
+
   Widget _categoryChips() {
     return SizedBox(
       height: 40,
@@ -375,6 +457,11 @@ class _SendGiftScreenState extends State<SendGiftScreen> {
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: ChoiceChip(
+                avatar: Icon(
+                  giftCategoryIcon('${cat['id']}'),
+                  size: 16,
+                  color: _category == cat['id'] ? giftCategoryColor('${cat['id']}') : _muted,
+                ),
                 label: Text('${cat['label']}'),
                 selected: _category == cat['id'],
                 onSelected: (_) => setState(() => _category = '${cat['id']}'),
@@ -392,7 +479,19 @@ class _SendGiftScreenState extends State<SendGiftScreen> {
       return Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: _border)),
-        child: const Text('No gifts in this category.', style: TextStyle(color: _muted)),
+        child: Column(
+          children: [
+            const Icon(Icons.search_off_rounded, color: _muted, size: 32),
+            const SizedBox(height: 6),
+            Text(
+              _query.trim().isNotEmpty
+                  ? 'No gifts match “${_query.trim()}”.'
+                  : 'No gifts in this category.',
+              style: const TextStyle(color: _muted),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
       );
     }
     return GridView.builder(
@@ -403,56 +502,88 @@ class _SendGiftScreenState extends State<SendGiftScreen> {
         crossAxisCount: 3,
         mainAxisSpacing: 10,
         crossAxisSpacing: 10,
-        childAspectRatio: 0.82,
+        childAspectRatio: 0.74,
       ),
       itemBuilder: (context, index) {
         final gift = items[index];
         final code = gift['code'] as String?;
         final selected = code == _selectedGiftCode;
-        final price = (gift['priceCoins'] as num?)?.toInt() ?? 0;
-        final tooExpensive = _balance != null && price > _balance!;
-        return Material(
-          color: selected ? const Color(0xFFF0EEFF) : Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          child: InkWell(
+        final price = (gift['priceCoins'] as num?)?.toInt();
+        final verified = gift['verified'] != false;
+        final tooExpensive = verified && price != null && _balance != null && price > _balance!;
+        return Opacity(
+          opacity: verified ? 1 : 0.72,
+          child: Material(
+            color: selected ? const Color(0xFFF0EEFF) : Colors.white,
             borderRadius: BorderRadius.circular(16),
-            onTap: () => setState(() {
-              _selectedGiftCode = code;
-              _sendError = null;
-            }),
-            child: Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: selected ? _primary : _border, width: selected ? 1.6 : 1),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text('${gift['emoji'] ?? '🎁'}', style: const TextStyle(fontSize: 30)),
-                  const SizedBox(height: 8),
-                  Text(
-                    '${gift['name'] ?? 'Gift'}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '$price',
-                    style: TextStyle(
-                      color: tooExpensive ? const Color(0xFFD93025) : const Color(0xFF6B7280),
-                      fontWeight: FontWeight.w700,
-                      fontSize: 11,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () {
+                if (!verified) {
+                  showGiftVerificationSheet(context, gift);
+                  return;
+                }
+                setState(() {
+                  _selectedGiftCode = code;
+                  _sendError = null;
+                });
+              },
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: selected ? _primary : _border, width: selected ? 1.6 : 1),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    GiftIcon(gift: gift, size: 40),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${gift['name'] ?? 'Gift'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5),
                     ),
-                  ),
-                  if (gift['animated'] == true)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 4),
-                      child: Text('Animated', style: TextStyle(fontSize: 9, color: Color(0xFF1F8A82), fontWeight: FontWeight.w700)),
-                    ),
-                ],
+                    const SizedBox(height: 3),
+                    if (verified)
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.toll_rounded,
+                            size: 12,
+                            color: tooExpensive ? const Color(0xFFD93025) : const Color(0xFFD99700),
+                          ),
+                          const SizedBox(width: 2),
+                          Flexible(
+                            child: Text(
+                              price == null ? '—' : formatCoins(price),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: tooExpensive ? const Color(0xFFD93025) : const Color(0xFF4A4F58),
+                                fontWeight: FontWeight.w800,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      const Text(
+                        'Unverified',
+                        maxLines: 1,
+                        style: TextStyle(fontSize: 9.5, color: Color(0xFFB54708), fontWeight: FontWeight.w800),
+                      ),
+                    if (verified && gift['animated'] == true)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 3),
+                        child: Text('Animated', style: TextStyle(fontSize: 9, color: Color(0xFF1F8A82), fontWeight: FontWeight.w700)),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -467,7 +598,8 @@ class _SendGiftScreenState extends State<SendGiftScreen> {
     final recipientName = recipient == null
         ? null
         : ((recipient['displayName'] as String?) ?? (recipient['username'] as String?) ?? 'Selected user');
-    final canAfford = _balance == null || gift == null || _balance! >= _price;
+    final verified = gift == null || gift['verified'] != false;
+    final canAfford = _balance == null || gift == null || (gift['priceCoins'] as num?) == null || _balance! >= _price;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -480,14 +612,53 @@ class _SendGiftScreenState extends State<SendGiftScreen> {
         children: [
           const Text('Gift summary', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
           const SizedBox(height: 12),
+          Row(
+            children: [
+              if (gift != null) GiftIcon(gift: gift, size: 42) else _giftPlaceholder(),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      gift == null ? 'No gift selected' : '${gift['name'] ?? 'Gift'}',
+                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      gift == null
+                          ? 'Pick a gift from the catalogue above.'
+                          : '${gift['categoryLabel'] ?? 'Gift'}${gift['animated'] == true ? ' · Animated' : ''}',
+                      style: const TextStyle(color: _muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Divider(height: 1, color: _border),
+          const SizedBox(height: 12),
           _summaryRow('Recipient', recipientName ?? 'Not selected'),
           const SizedBox(height: 8),
-          _summaryRow('Gift', gift == null ? 'Not selected' : '${gift['emoji'] ?? ''} ${gift['name']}'),
+          _summaryRow('Price', gift == null ? '—' : giftPriceLabel(gift)),
           const SizedBox(height: 8),
-          _summaryRow('Price', gift == null ? '—' : '$_price coins'),
-          const SizedBox(height: 8),
-          _summaryRow('Your balance', _balance == null ? '—' : '$_balance coins'),
-          if (gift != null && !canAfford) ...[
+          _summaryRow('Your balance', _balance == null ? '—' : '${formatCoins(_balance!)} coins'),
+          if (gift != null && !verified) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF4E5),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Text(
+                'This gift is flagged as unverified: its TikTok coin price could not be confirmed, so sending is disabled.',
+                style: TextStyle(color: Color(0xFFB54708), fontSize: 12.5, height: 1.35),
+              ),
+            ),
+          ] else if (gift != null && !canAfford) ...[
             const SizedBox(height: 12),
             Container(
               width: double.infinity,
@@ -504,6 +675,15 @@ class _SendGiftScreenState extends State<SendGiftScreen> {
           ],
         ],
       ),
+    );
+  }
+
+  Widget _giftPlaceholder() {
+    return Container(
+      width: 42,
+      height: 42,
+      decoration: BoxDecoration(color: const Color(0xFFF0EEFF), borderRadius: BorderRadius.circular(12)),
+      child: const Icon(Icons.card_giftcard_rounded, color: _primary, size: 22),
     );
   }
 

@@ -847,9 +847,13 @@ class PulseApi extends ChangeNotifier {
     return Map<String, dynamic>.from(response.data as Map);
   }
   // Gifts (Module 9)
-  Future<Map<String, dynamic>> getGiftCatalog({String? category}) async {
+  /// Fetches the TikTok LIVE gift catalogue. [query] searches names,
+  /// categories and descriptions server-side; [category] filters by category id.
+  Future<Map<String, dynamic>> getGiftCatalog({String? category, String? query}) async {
+    final q = query?.trim() ?? '';
     final response = await dio.get('/gifts/catalog', queryParameters: {
       if (category != null && category.isNotEmpty && category != 'all') 'category': category,
+      if (q.isNotEmpty) 'q': q,
     });
     return Map<String, dynamic>.from(response.data as Map);
   }
@@ -862,10 +866,12 @@ class PulseApi extends ChangeNotifier {
   Future<Map<String, dynamic>> sendGift({
     required String recipientId,
     required String giftCode,
+    String? liveRoomId,
   }) async {
     final response = await dio.post('/gifts/send', data: {
       'recipientId': recipientId,
       'giftCode': giftCode,
+      if (liveRoomId != null && liveRoomId.isNotEmpty) 'liveRoomId': liveRoomId,
     });
     return Map<String, dynamic>.from(response.data as Map);
   }

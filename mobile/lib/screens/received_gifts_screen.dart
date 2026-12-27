@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../api/pulse_api.dart';
+import '../widgets/gift_visuals.dart';
 import '../widgets/person_widgets.dart';
 import 'send_gift_screen.dart';
 import 'user_profile_screen.dart';
@@ -89,7 +90,7 @@ class _ReceivedGiftsScreenState extends State<ReceivedGiftsScreen> {
                     border: Border.all(color: const Color(0xFFF3DCA8)),
                   ),
                   child: Text(
-                    '$_balance coins',
+                    '${formatCoins(_balance!)} coins',
                     style: const TextStyle(color: Color(0xFF8A5A00), fontWeight: FontWeight.w800, fontSize: 12),
                   ),
                 ),
@@ -155,7 +156,7 @@ class _ReceivedGiftsScreenState extends State<ReceivedGiftsScreen> {
                 Text(
                   _items.isEmpty
                       ? 'Gifts you receive will appear here.'
-                      : 'Total value shown: $totalCoins coins',
+                      : 'Total value shown: ${formatCoins(totalCoins)} coins',
                   style: const TextStyle(color: _muted, fontSize: 12.5),
                 ),
               ],
@@ -220,24 +221,28 @@ class _ReceivedGiftsScreenState extends State<ReceivedGiftsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: Text(
-                        senderName,
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            senderName,
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                          ),
+                          if (senderUsername != null)
+                            Text('@$senderUsername', style: const TextStyle(color: _muted, fontSize: 12.5)),
+                        ],
                       ),
                     ),
-                    Text(
-                      '${gift['emoji'] ?? '🎁'}',
-                      style: const TextStyle(fontSize: 24),
-                    ),
+                    const SizedBox(width: 8),
+                    GiftIcon(gift: gift, size: 46),
                   ],
                 ),
-                if (senderUsername != null)
-                  Text('@$senderUsername', style: const TextStyle(color: _muted, fontSize: 12.5)),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 Text(
-                  '${gift['name'] ?? 'Gift'} · ${(gift['priceCoins'] as num?)?.toInt() ?? 0} coins',
+                  '${gift['name'] ?? 'Gift'} · ${giftPriceLabel(gift)}',
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 2),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../api/pulse_api.dart';
+import '../widgets/gift_visuals.dart';
 import '../widgets/person_widgets.dart';
 import 'user_profile_screen.dart';
 
@@ -165,7 +166,7 @@ class _GiftHistoryListState extends State<_GiftHistoryList> {
                 Text('$label ($_total)', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                 const SizedBox(height: 2),
                 Text(
-                  _balance == null ? 'Your gift activity.' : 'Current balance: $_balance coins',
+                  _balance == null ? 'Your gift activity.' : 'Current balance: ${formatCoins(_balance!)} coins',
                   style: const TextStyle(color: _muted, fontSize: 12.5),
                 ),
               ],
@@ -230,19 +231,26 @@ class _GiftHistoryListState extends State<_GiftHistoryList> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: Text(
-                        isSent ? 'To $name' : 'From $name',
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isSent ? 'To $name' : 'From $name',
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
+                          ),
+                          if (username != null)
+                            Text('@$username', style: const TextStyle(color: _muted, fontSize: 12.5)),
+                        ],
                       ),
                     ),
-                    Text('${gift['emoji'] ?? '🎁'}', style: const TextStyle(fontSize: 22)),
+                    const SizedBox(width: 8),
+                    GiftIcon(gift: gift, size: 40),
                   ],
                 ),
-                if (username != null)
-                  Text('@$username', style: const TextStyle(color: _muted, fontSize: 12.5)),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 Text('${gift['name'] ?? 'Gift'}', style: const TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 2),
                 Text(widget.formatDate(item['createdAt']), style: const TextStyle(color: _muted, fontSize: 12.5)),
@@ -255,7 +263,7 @@ class _GiftHistoryListState extends State<_GiftHistoryList> {
             children: [
               const SizedBox(height: 2),
               Text(
-                isSent ? '-$price' : '+$price',
+                isSent ? '-${formatCoins(price)}' : '+${formatCoins(price)}',
                 style: TextStyle(
                   color: isSent ? const Color(0xFFD93025) : const Color(0xFF1F8A5B),
                   fontWeight: FontWeight.w900,
@@ -337,7 +345,7 @@ class _TransactionsListState extends State<_TransactionsList> {
                       const SizedBox(width: 8),
                       const Text('Balance', style: TextStyle(fontWeight: FontWeight.w700)),
                       const Spacer(),
-                      Text(_balance == null ? '—' : '$_balance coins', style: const TextStyle(fontWeight: FontWeight.w900)),
+                      Text(_balance == null ? '—' : '${formatCoins(_balance!)} coins', style: const TextStyle(fontWeight: FontWeight.w900)),
                     ],
                   ),
                 ),
@@ -470,9 +478,22 @@ class _TransactionsListState extends State<_TransactionsList> {
                 Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 2),
                 if (gift != null)
-                  Text(
-                    '${gift['emoji'] ?? '🎁'} ${gift['name'] ?? 'Gift'}',
-                    style: const TextStyle(color: _muted, fontSize: 12.5),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Row(
+                      children: [
+                        GiftIcon(gift: gift, size: 20),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            '${gift['name'] ?? 'Gift'}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: _muted, fontSize: 12.5),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 Text(widget.formatDate(item['createdAt']), style: const TextStyle(color: _muted, fontSize: 12)),
               ],
@@ -482,7 +503,7 @@ class _TransactionsListState extends State<_TransactionsList> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '${isCredit ? '+' : ''}$amount',
+                '${isCredit ? '+' : ''}${formatCoins(amount)}',
                 style: TextStyle(
                   color: isCredit ? const Color(0xFF1F8A5B) : const Color(0xFFD93025),
                   fontWeight: FontWeight.w900,

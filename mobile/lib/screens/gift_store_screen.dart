@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../api/pulse_api.dart';
+import '../widgets/gift_visuals.dart';
 import 'send_gift_screen.dart';
 import 'received_gifts_screen.dart';
 import 'gift_history_screen.dart';
@@ -29,8 +30,11 @@ class GiftStoreScreen extends StatefulWidget {
 }
 
 class _GiftStoreScreenState extends State<GiftStoreScreen> {
+  final TextEditingController _searchController = TextEditingController();
+
   Future<Map<String, dynamic>>? _future;
   String _category = 'all';
+  String _query = '';
   Map<String, dynamic>? _catalog;
   int? _balance;
   String? _balanceError;
@@ -40,6 +44,12 @@ class _GiftStoreScreenState extends State<GiftStoreScreen> {
     super.initState();
     _future = _load();
     _loadBalance();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<Map<String, dynamic>> _load() async {
@@ -77,50 +87,38 @@ class _GiftStoreScreenState extends State<GiftStoreScreen> {
     return raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
-  List<Map<String, dynamic>> _items() {
+  List<Map<String, dynamic>> _allItems() {
     final raw = _catalog?['items'];
     if (raw is! List) return const [];
-    final items = raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-    if (_category == 'all') return items;
-    return items.where((g) => g['category'] == _category).toList();
+    return raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
-  IconData _categoryIcon(String id) {
-    switch (id) {
-      case 'flowers':
-        return Icons.local_florist_rounded;
-      case 'hearts':
-        return Icons.favorite_rounded;
-      case 'romantic':
-        return Icons.volunteer_activism_rounded;
-      case 'luxury':
-        return Icons.diamond_rounded;
-      case 'animated':
-        return Icons.auto_awesome_rounded;
-      case 'special':
-        return Icons.celebration_rounded;
-      default:
-        return Icons.card_giftcard_rounded;
-    }
+  List<Map<String, dynamic>> _items() {
+    return filterGiftCatalog(_allItems(), category: _category, query: _query);
   }
 
-  Color _categoryColor(String id) {
-    switch (id) {
-      case 'flowers':
-        return const Color(0xFFE85D75);
-      case 'hearts':
-        return const Color(0xFFFF4D6D);
-      case 'romantic':
-        return const Color(0xFFB24BC8);
-      case 'luxury':
-        return const Color(0xFFD99700);
-      case 'animated':
-        return const Color(0xFF2E9E9E);
-      case 'special':
-        return const Color(0xFF6C63FF);
-      default:
-        return _primary;
+  String _categoryLabel(List<Map<String, dynamic>> categories) {
+    if (_category == 'all') return 'All gifts';
+    return categories.firstWhere(
+      (c) => c['id'] == _category,
+      orElse: () => {'label': 'Gifts'},
+    )['label'] as String? ?? 'Gifts';
+  }
+
+  String _categoryDescription(List<Map<String, dynamic>> categories) {
+    if (_category == 'all') return '';
+    return categories.firstWhere(
+      (c) => c['id'] == _category,
+      orElse: () => {'description': ''},
+    )['description'] as String? ?? '';
+  }
+
+  void _openGift(Map<String, dynamic> gift) {
+    if (gift['verified'] == false) {
+      showGiftVerificationSheet(context, gift);
+      return;
     }
+    _openSendGift(gift: gift);
   }
 
   void _openSendGift({Map<String, dynamic>? gift}) async {
@@ -196,6 +194,9 @@ class _GiftStoreScreenState extends State<GiftStoreScreen> {
             }
             final categories = _categories();
             final items = _items();
+            final categoryLabel = _categoryLabel(categories);
+            final categoryDescription = _categoryDescription(categories);
+            final searching = _query.trim().isNotEmpty;
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
               children: [
@@ -204,6 +205,10 @@ class _GiftStoreScreenState extends State<GiftStoreScreen> {
                   const SizedBox(height: 10),
                   _recipientBanner(),
                 ],
+                const SizedBox(height: 12),
+                _catalogInfoCard(),
+                const SizedBox(height: 12),
+                _searchField(),
                 const SizedBox(height: 16),
                 const Text(
                   'Categories',
@@ -233,10 +238,10 @@ class _GiftStoreScreenState extends State<GiftStoreScreen> {
                           padding: const EdgeInsets.only(right: 8),
                           child: ChoiceChip(
                             avatar: Icon(
-                              _categoryIcon('${cat['id']}'),
+                              giftCategoryIcon('${cat['id']}'),
                               size: 16,
                               color: _category == cat['id']
-                                  ? _categoryColor('${cat['id']}')
+                                  ? giftCategoryColor('${cat['id']}')
                                   : _muted,
                             ),
                             label: Text('${cat['label']}'),
@@ -254,18 +259,36 @@ class _GiftStoreScreenState extends State<GiftStoreScreen> {
                 ),
                 const SizedBox(height: 16),
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Expanded(
-                      child: Text(
-                        _category == 'all'
-                            ? 'All gifts'
-                            : (categories.firstWhere(
-                                (c) => c['id'] == _category,
-                                orElse: () => {'label': 'Gifts'},
-                              )['label'] as String? ?? 'Gifts'),
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            categoryLabel,
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+                          ),
+                          if (searching)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(
+                                'Search results for “${_query.trim()}”',
+                                style: const TextStyle(color: _muted, fontSize: 12.5, fontWeight: FontWeight.w600),
+                              ),
+                            )
+                          else if (categoryDescription.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(
+                                categoryDescription,
+                                style: const TextStyle(color: _muted, fontSize: 12.5, height: 1.3),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
+                    const SizedBox(width: 10),
                     Text(
                       '${items.length} ${items.length == 1 ? 'gift' : 'gifts'}',
                       style: const TextStyle(color: _muted, fontWeight: FontWeight.w600),
@@ -274,19 +297,7 @@ class _GiftStoreScreenState extends State<GiftStoreScreen> {
                 ),
                 const SizedBox(height: 10),
                 if (items.isEmpty)
-                  Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: _border),
-                    ),
-                    child: const Text(
-                      'No gifts in this category yet.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: _muted),
-                    ),
-                  )
+                  _emptyState(searching: searching)
                 else
                   GridView.builder(
                     shrinkWrap: true,
@@ -296,18 +307,129 @@ class _GiftStoreScreenState extends State<GiftStoreScreen> {
                       crossAxisCount: 2,
                       mainAxisSpacing: 12,
                       crossAxisSpacing: 12,
-                      childAspectRatio: 0.86,
+                      childAspectRatio: 0.8,
                     ),
                     itemBuilder: (context, index) => _GiftCard(
                       gift: items[index],
-                      accent: _categoryColor('${items[index]['category']}'),
-                      onTap: () => _openSendGift(gift: items[index]),
+                      onTap: () => _openGift(items[index]),
                     ),
                   ),
               ],
             );
           },
         ),
+      ),
+    );
+  }
+
+  Widget _searchField() {
+    return TextField(
+      key: const Key('gift-store-search'),
+      controller: _searchController,
+      textInputAction: TextInputAction.search,
+      onChanged: (value) => setState(() => _query = value),
+      decoration: InputDecoration(
+        hintText: 'Search TikTok gifts (e.g. Lion, Rose, 500)',
+        prefixIcon: const Icon(Icons.search_rounded),
+        suffixIcon: _query.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Clear search',
+                icon: const Icon(Icons.close_rounded),
+                onPressed: () {
+                  _searchController.clear();
+                  setState(() => _query = '');
+                },
+              ),
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _border)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _border)),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _primary, width: 1.5)),
+      ),
+    );
+  }
+
+  Widget _emptyState({required bool searching}) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _border),
+      ),
+      child: Column(
+        children: [
+          const Icon(Icons.search_off_rounded, size: 36, color: _muted),
+          const SizedBox(height: 8),
+          Text(
+            searching ? 'No gifts match “${_query.trim()}”.' : 'No gifts in this category yet.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: _muted),
+          ),
+          if (searching) ...[
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () {
+                _searchController.clear();
+                setState(() => _query = '');
+              },
+              child: const Text('Clear search'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _catalogInfoCard() {
+    final version = _catalog?['version'] as String?;
+    final checkedAt = _catalog?['checkedAt'] as String?;
+    final note = _catalog?['priceSourceNote'] as String?;
+    final flagged = (_catalog?['unverifiedCount'] as num?)?.toInt() ?? 0;
+    final total = (_catalog?['total'] as num?)?.toInt() ?? _allItems().length;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.verified_outlined, size: 18, color: Color(0xFF1F8A82)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'TikTok LIVE gift catalogue${version != null ? ' · v$version' : ''}${checkedAt != null ? ' · checked $checkedAt' : ''}',
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  note?.trim().isNotEmpty == true
+                      ? note!
+                      : 'Prices are cross-checked against public TikTok LIVE catalogues; TikTok does not publish an official price list.',
+                  style: const TextStyle(color: _muted, fontSize: 11.5, height: 1.35),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _InfoPill(label: '$total gifts', color: _primary, background: const Color(0xFFF0EEFF)),
+                    if (flagged > 0)
+                      _InfoPill(label: '$flagged price${flagged == 1 ? '' : 's'} flagged', color: const Color(0xFFB54708), background: const Color(0xFFFFF4E5)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -349,7 +471,7 @@ class _GiftStoreScreenState extends State<GiftStoreScreen> {
                 const SizedBox(height: 4),
                 Text(
                   _balance != null
-                      ? '$_balance coins'
+                      ? '${formatCoins(_balance!)} coins'
                       : (_balanceError != null ? 'Unavailable' : 'Loading...'),
                   style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900),
                 ),
@@ -404,20 +526,38 @@ class _GiftStoreScreenState extends State<GiftStoreScreen> {
   }
 }
 
+class _InfoPill extends StatelessWidget {
+  const _InfoPill({required this.label, required this.color, required this.background});
+
+  final String label;
+  final Color color;
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(999)),
+      child: Text(label, style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.w800)),
+    );
+  }
+}
+
 class _GiftCard extends StatelessWidget {
-  const _GiftCard({required this.gift, required this.accent, required this.onTap});
+  const _GiftCard({required this.gift, required this.onTap});
 
   final Map<String, dynamic> gift;
-  final Color accent;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final name = gift['name'] as String? ?? 'Gift';
-    final emoji = gift['emoji'] as String? ?? '🎁';
-    final price = (gift['priceCoins'] as num?)?.toInt() ?? 0;
+    final verified = gift['verified'] != false;
     final animated = gift['animated'] == true;
     final description = gift['description'] as String? ?? '';
+    final category = '${gift['category'] ?? ''}';
+    final categoryLabel = gift['categoryLabel'] as String? ?? '';
+    final accent = giftCategoryColor(category);
 
     return Material(
       color: Colors.white,
@@ -426,7 +566,7 @@ class _GiftCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: _border),
@@ -435,21 +575,15 @@ class _GiftCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(emoji, style: const TextStyle(fontSize: 28)),
-                  ),
+                  GiftIcon(gift: gift, size: 54, accent: accent),
                   const Spacer(),
-                  if (animated)
+                  if (!verified)
+                    const UnverifiedBadge(compact: true)
+                  else if (animated)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                       decoration: BoxDecoration(
                         color: const Color(0xFFEAF8F7),
                         borderRadius: BorderRadius.circular(999),
@@ -458,38 +592,60 @@ class _GiftCard extends StatelessWidget {
                         'Animated',
                         style: TextStyle(
                           color: Color(0xFF1F8A82),
-                          fontSize: 10,
+                          fontSize: 9.5,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Text(
                 name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                categoryLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: accent, fontSize: 10.5, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 4),
               Text(
                 description,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: _muted, fontSize: 12, height: 1.3),
+                style: const TextStyle(color: _muted, fontSize: 11.5, height: 1.3),
               ),
               const Spacer(),
               Row(
                 children: [
-                  const Icon(Icons.toll_rounded, size: 16, color: Color(0xFFD99700)),
-                  const SizedBox(width: 4),
-                  Text(
-                    '$price coins',
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                  Icon(
+                    verified ? Icons.toll_rounded : Icons.report_problem_outlined,
+                    size: 15,
+                    color: verified ? const Color(0xFFD99700) : const Color(0xFFB54708),
                   ),
-                  const Spacer(),
-                  Icon(Icons.arrow_forward_rounded, size: 18, color: accent),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      giftPriceLabel(gift),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: verified ? 12.5 : 11,
+                        color: verified ? const Color(0xFF1F2430) : const Color(0xFFB54708),
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    verified ? Icons.arrow_forward_rounded : Icons.info_outline_rounded,
+                    size: 17,
+                    color: verified ? accent : const Color(0xFFB54708),
+                  ),
                 ],
               ),
             ],
