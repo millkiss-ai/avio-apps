@@ -75,7 +75,7 @@ export type GiftCatalogItem = {
   animated: boolean;
 };
 
-export const GIFT_CATALOG_VERSION = '2026.12.27';
+export const GIFT_CATALOG_VERSION = '2026.12.27.1';
 export const GIFT_CATALOG_CHECKED_AT = '2026-12-27';
 export const GIFT_CATALOG_SOURCE_NOTE =
   'TikTok does not publish an official gift price list. Coin prices are cross-checked against the public catalogues below and can vary by region or change over time; the coin count shown in the TikTok app gift panel is always the final word.';
@@ -127,7 +127,7 @@ export const GIFT_CATEGORIES: GiftCategory[] = [
   {
     id: 'popular',
     label: 'Popular',
-    description: 'The most-sent TikTok LIVE gifts, from 1-coin Roses to the TikTok Universe.',
+    description: 'The most-sent TikTok LIVE gifts, from 1-coin Roses to the 42,999-coin Pegasus.',
     icon: 'local_fire_department',
   },
   {
@@ -194,19 +194,7 @@ const RAW_GIFTS: RawGift[] = [
     sources: ['livecade', 'getlikes', 'tokconnect'],
     icon: 'assets/gifts/rose.webp',
     emoji: '🌹',
-    description: "The classic single rose — TikTok LIVE's most-sent 1-coin gift.",
-  },
-  {
-    code: 'tiktok',
-    name: 'TikTok',
-    category: 'popular',
-    priceCoins: 1,
-    verified: true,
-    verificationStatus: 'verified',
-    sources: ['livecade', 'getlikes', 'tokconnect'],
-    icon: 'assets/gifts/tiktok.webp',
-    emoji: '🎵',
-    description: 'The TikTok note icon, a 1-coin staple of the gift panel.',
+    description: "The classic single rose - TikTok LIVE's most-sent 1-coin gift.",
   },
   {
     code: 'heart_me',
@@ -364,19 +352,7 @@ const RAW_GIFTS: RawGift[] = [
     sources: ['livecade', 'getlikes', 'tokconnect'],
     icon: 'assets/gifts/lion.webp',
     emoji: '🦁',
-    description: "A full-screen lion roar — one of TikTok LIVE's biggest standard gifts.",
-  },
-  {
-    code: 'tiktok_universe',
-    name: 'TikTok Universe',
-    category: 'popular',
-    priceCoins: 44999,
-    verified: true,
-    verificationStatus: 'verified',
-    sources: ['livecade', 'getlikes', 'tokconnect'],
-    icon: 'assets/gifts/tiktok_universe.webp',
-    emoji: '💫',
-    description: "A full-screen universe animation — TikTok LIVE's top-priced regular gift. Not the same as TikTok Universe+ (34,999 coins).",
+    description: "A full-screen lion roar - one of TikTok LIVE's biggest standard gifts.",
   },
 
   // --- Fan Club ------------------------------------------------------------
@@ -667,30 +643,6 @@ const RAW_GIFTS: RawGift[] = [
     description: 'A dragon breathes flame across the screen.',
   },
   {
-    code: 'tiktok_universe_plus',
-    name: 'TikTok Universe+',
-    category: 'fantasy',
-    priceCoins: 34999,
-    verified: true,
-    verificationStatus: 'verified',
-    sources: ['livecade', 'getlikes', 'tokconnect'],
-    icon: 'assets/gifts/tiktok_universe_plus.webp',
-    emoji: '💫',
-    description: 'The 34,999-coin Universe+ animation — a different gift from TikTok Universe (44,999 coins).',
-  },
-  {
-    code: 'tiktok_stars',
-    name: 'TikTok Stars',
-    category: 'fantasy',
-    priceCoins: 39999,
-    verified: true,
-    verificationStatus: 'verified',
-    sources: ['livecade', 'getlikes', 'tokconnect'],
-    icon: 'assets/gifts/tiktok_stars.webp',
-    emoji: '🌟',
-    description: 'A 39,999-coin star-filled TikTok spectacle.',
-  },
-  {
     code: 'thunder_falcon',
     name: 'Thunder Falcon',
     category: 'fantasy',
@@ -725,18 +677,6 @@ const RAW_GIFTS: RawGift[] = [
     icon: 'assets/gifts/pegasus.webp',
     emoji: '🦄',
     description: 'A winged pegasus flies across the stream.',
-  },
-  {
-    code: 'tiktok_wonderland',
-    name: 'TikTok Wonderland',
-    category: 'fantasy',
-    priceCoins: 44999,
-    verified: true,
-    verificationStatus: 'verified',
-    sources: ['livecade', 'tokconnect'],
-    icon: 'assets/gifts/tiktok_wonderland.webp',
-    emoji: '🎠',
-    description: 'A 44,999-coin wonderland spectacle.',
   },
 
   // --- Luxury --------------------------------------------------------------

@@ -11,10 +11,8 @@ describe('TikTok LIVE gift catalogue', () => {
     const expected: Record<string, number | null> = {
       Lion: 29999,
       'Baby Lion': null,
-      'TikTok Universe': 44999,
       'Heart Me': 1,
       Rose: 1,
-      TikTok: 1,
       Perfume: 20,
       Galaxy: 1000,
       Rocket: 5,
@@ -27,6 +25,12 @@ describe('TikTok LIVE gift catalogue', () => {
       expect(gift).toBeDefined();
       expect(gift?.priceCoins).toBe(price);
     }
+  });
+
+  it('does not include TikTok-branded gift names', () => {
+    const branded = GIFT_CATALOG.filter((gift) => /tiktok/i.test(gift.name));
+    expect(branded).toEqual([]);
+    expect(GIFT_CATALOG.some((gift) => ['tiktok', 'tiktok_universe', 'tiktok_universe_plus', 'tiktok_stars', 'tiktok_wonderland'].includes(gift.code))).toBe(false);
   });
 
   it('orders verified gifts cheapest -> most expensive and keeps unverified gifts at the end', () => {
@@ -133,11 +137,11 @@ describe('GiftsService', () => {
     expect(lion.verifiedCount).toBe(2);
     expect(lion.unverifiedCount).toBe(1);
 
-    const universe = await service.catalog(undefined, 'tiktok universe');
-    expect(universe.items.map((g: any) => g.name)).toEqual([
-      'TikTok Universe+',
-      'TikTok Universe',
-    ]);
+    const falcon = await service.catalog(undefined, 'falcon');
+    expect(falcon.items.map((g: any) => g.name)).toEqual(['Falcon', 'Thunder Falcon']);
+
+    const removed = await service.catalog(undefined, 'tiktok universe');
+    expect(removed.items).toEqual([]);
 
     const heart = await service.catalog('love', 'hand');
     expect(heart.items.map((g: any) => g.name)).toEqual(['Hand Heart']);
