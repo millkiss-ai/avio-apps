@@ -63,6 +63,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
   }
 
   async handleDisconnect(client: Socket) {
+    await this.leaveAllLiveRooms(client);
     const userId = client.data?.userId as string | undefined;
     if (!userId) return;
     const sockets = this.socketsByUser.get(userId);
@@ -108,6 +109,67 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
 
   emitToUsers(userIds: string[], event: string, payload: unknown) {
     for (const userId of new Set(userIds)) this.emitToUser(userId, event, payload);
+  }
+
+  // --- LIVE rooms (Module 10) ----------------------------------------------
+
+  /** Number of connected sockets currently inside `live:<roomId>`. */
+  liveRoomCount(roomId: string): number {
+    return this.server?.sockets.adapter.rooms.get(`live:${roomId}`)?.size ?? 0;
+  }
+
+  emitToLiveRoom(roomId: string, event: string, payload: unknown) {
+    if (!this.server) return;
+    this.server.to(`live:${roomId}`).emit(event, payload);
+  }
+
+  private async broadcastLiveViewers(roomId: string) {
+    this.emitToLiveRoom(roomId, 'live:viewers', {
+      roomId,
+      viewerCount: this.liveRoomCount(roomId),
+    });
+  }
+
+  private async leaveLiveRoom(client: Socket, roomId: string) {
+    await client.leave(`live:${roomId}`);
+    const rooms = (client.data.liveRooms as string[] | undefined) ?? [];
+    client.data.liveRooms = rooms.filter((id) => id !== roomId);
+    await this.broadcastLiveViewers(roomId);
+  }
+
+  private async leaveAllLiveRooms(client: Socket) {
+    const rooms = [...((client.data?.liveRooms as string[] | undefined) ?? [])];
+    for (const roomId of rooms) {
+      try {
+        await this.leaveLiveRoom(client, roomId);
+      } catch (error) {
+        this.logger.warn(`Could not leave live room ${roomId}: ${error}`);
+      }
+    }
+  }
+
+  @SubscribeMessage('live:join')
+  async joinLive(client: Socket, payload: { roomId?: string } | string) {
+    const userId = client.data?.userId as string | undefined;
+    const roomId = (typeof payload === 'string' ? payload : payload?.roomId)?.trim();
+    if (!userId || !roomId) return { ok: false, error: 'Live room is required' };
+    const room = await this.prisma.liveRoom
+      .findUnique({ where: { id: roomId }, select: { id: true, status: true } })
+      .catch(() => null);
+    if (!room) return { ok: false, error: 'Live room not found' };
+    if (room.status !== 'LIVE') return { ok: false, error: 'This live has ended' };
+    await client.join(`live:${roomId}`);
+    const rooms = (client.data.liveRooms as string[] | undefined) ?? [];
+    if (!rooms.includes(roomId)) client.data.liveRooms = [...rooms, roomId];
+    await this.broadcastLiveViewers(roomId);
+    return { ok: true, roomId, viewerCount: this.liveRoomCount(roomId) };
+  }
+
+  @SubscribeMessage('live:leave')
+  async leaveLive(client: Socket, payload: { roomId?: string } | string) {
+    const roomId = (typeof payload === 'string' ? payload : payload?.roomId)?.trim();
+    if (roomId) await this.leaveLiveRoom(client, roomId);
+    return { ok: true };
   }
 
   private extractToken(client: Socket): string {

@@ -66,6 +66,7 @@ model User {
   callsReceived    Call[]       @relation("callCallee")
   giftsSent        GiftSend[]   @relation("giftSender")
   giftsReceived    GiftSend[]   @relation("giftRecipient")
+  liveRoomsHosted  LiveRoom[]   @relation("liveHost")
 
   @@index([country])
   @@index([lastActiveAt])
@@ -435,11 +436,38 @@ model GiftSend {
   emoji       String
   priceCoins  Int
   animated    Boolean  @default(false)
+  liveRoomId  String?
   createdAt   DateTime @default(now())
   sender      User     @relation("giftSender", fields: [senderId], references: [id], onDelete: Cascade)
   recipient   User     @relation("giftRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  liveRoom    LiveRoom? @relation(fields: [liveRoomId], references: [id], onDelete: SetNull)
 
   @@index([recipientId, createdAt])
   @@index([senderId, createdAt])
   @@index([category])
+  @@index([liveRoomId, createdAt])
+}
+
+enum LiveRoomStatus {
+  LIVE
+  ENDED
+}
+
+/// A TikTok-style LIVE room hosted by a user. Viewers join the Socket.IO room
+/// `live:<id>` to receive live:gift / live:ended events in real time.
+model LiveRoom {
+  id        String         @id @default(cuid())
+  hostId    String
+  title     String
+  category  String         @default("Chat")
+  status    LiveRoomStatus @default(LIVE)
+  startedAt DateTime       @default(now())
+  endedAt   DateTime?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  host      User           @relation("liveHost", fields: [hostId], references: [id], onDelete: Cascade)
+  giftSends GiftSend[]
+
+  @@index([status, startedAt])
+  @@index([hostId, status])
 }

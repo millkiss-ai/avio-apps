@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { GiftsService } from '../src/gifts/gifts.service';
@@ -89,6 +89,7 @@ describe('GiftsService', () => {
       wallet: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
       giftSend: { findMany: jest.fn(), count: jest.fn(), create: jest.fn() },
       user: { findUnique: jest.fn() },
+      liveRoom: { findUnique: jest.fn() },
       ledgerEntry: { findMany: jest.fn(), count: jest.fn(), create: jest.fn() },
       $transaction: jest.fn(async (fn: any) => fn(prisma)),
     };
@@ -253,5 +254,77 @@ describe('GiftsService', () => {
     );
     expect(prisma.giftSend.create).not.toHaveBeenCalled();
     expect(prisma.ledgerEntry.create).not.toHaveBeenCalled();
+  });
+
+  describe('live room gifting', () => {
+    function primeSend(prisma: any, room: any) {
+      prisma.liveRoom.findUnique.mockResolvedValueOnce(room);
+      prisma.user.findUnique
+        .mockResolvedValueOnce({ id: 'u2', status: 'ACTIVE', username: 'kai', fullName: 'Kai', profile: { displayName: 'Kai', avatarUrl: null } })
+        .mockResolvedValueOnce({ id: 'u1', username: 'nova', fullName: 'Nova', profile: { displayName: 'Nova', avatarUrl: null } });
+      prisma.wallet.findUnique
+        .mockResolvedValueOnce({ id: 'w1', userId: 'u1', balance: 1000n })
+        .mockResolvedValueOnce({ id: 'w2', userId: 'u2', balance: 0n });
+      prisma.giftSend.create.mockImplementation(async ({ data }: any) => ({
+        id: 'g-live',
+        ...data,
+        createdAt: new Date('2026-12-27T00:00:00.000Z'),
+      }));
+      prisma.ledgerEntry.create.mockResolvedValue({});
+    }
+
+    it('stores the live room on the gift and broadcasts live:gift to everyone in the room', async () => {
+      const { prisma } = make();
+      const realtime = { emitToLiveRoom: jest.fn() } as any;
+      const service = new GiftsService(prisma, realtime);
+      primeSend(prisma, { id: 'room1', status: 'LIVE', hostId: 'u2' });
+
+      const result = await service.sendGift('u1', { recipientId: 'u2', giftCode: 'money_gun', liveRoomId: 'room1' });
+
+      expect(result.ok).toBe(true);
+      expect(result.balance).toBe(500);
+      expect(result.send.liveRoomId).toBe('room1');
+      expect(prisma.giftSend.create).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ liveRoomId: 'room1', giftCode: 'money_gun', priceCoins: 500 }),
+      }));
+      expect(realtime.emitToLiveRoom).toHaveBeenCalledTimes(1);
+      expect(realtime.emitToLiveRoom).toHaveBeenCalledWith('room1', 'live:gift', expect.objectContaining({
+        roomId: 'room1',
+        sendId: 'g-live',
+        gift: expect.objectContaining({ code: 'money_gun', name: 'Money Gun', priceCoins: 500, icon: 'assets/gifts/money_gun.webp' }),
+        sender: expect.objectContaining({ id: 'u1', username: 'nova' }),
+      }));
+    });
+
+    it('refuses live gifts when the room is ended, missing, or the recipient is not the host', async () => {
+      for (const scenario of [
+        { room: { id: 'room1', status: 'ENDED', hostId: 'u2' }, error: BadRequestException },
+        { room: { id: 'room1', status: 'LIVE', hostId: 'someone-else' }, error: BadRequestException },
+        { room: null, error: NotFoundException },
+      ]) {
+        const { prisma } = make();
+        const realtime = { emitToLiveRoom: jest.fn() } as any;
+        const service = new GiftsService(prisma, realtime);
+        prisma.liveRoom.findUnique.mockResolvedValueOnce(scenario.room);
+        prisma.user.findUnique.mockResolvedValueOnce({
+          id: 'u2', status: 'ACTIVE', username: 'kai', fullName: 'Kai', profile: { displayName: 'Kai', avatarUrl: null },
+        });
+
+        await expect(
+          service.sendGift('u1', { recipientId: 'u2', giftCode: 'rose', liveRoomId: 'room1' }),
+        ).rejects.toBeInstanceOf(scenario.error);
+        expect(prisma.$transaction).not.toHaveBeenCalled();
+        expect(realtime.emitToLiveRoom).not.toHaveBeenCalled();
+      }
+    });
+
+    it('rejects malformed liveRoomId values without touching wallets', async () => {
+      const { prisma } = make();
+      const service = new GiftsService(prisma);
+      await expect(
+        service.sendGift('u1', { recipientId: 'u2', giftCode: 'rose', liveRoomId: 42 }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
   });
 });

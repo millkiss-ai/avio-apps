@@ -436,3 +436,34 @@ Navigation: Profile â†’ **Gift store / Gift history / Received gifts**; another 
 - Gift catalogue is server-owned (`backend/src/gifts/gifts.constants.ts`) and sorted/validated server-side; client requests only send a `giftCode` and the server resolves the coin price.
 - Coin movement is transactional: wallet debit/credit + `GiftSend` + paired `LedgerEntry` rows (`GIFT_SENT` / `GIFT_RECEIVED`) are committed together.
 
+
+## Module 10 — LIVE Rooms & Live Gifts (Backend + Mobile)
+
+TikTok-style LIVE rooms with real-time gift animations for everyone watching.
+
+### Backend APIs (JWT, `/api`)
+
+| Method | Endpoint | Notes |
+| --- | --- | --- |
+| `GET` | `/api/live/rooms?status=live|ended|all` | Browse LIVE rooms (default `live`) newest first with host, live viewer count, category and total gift coins received. Also returns `categories` and `liveCount`. |
+| `POST` | `/api/live/rooms` | Go live: `{ title, category? }`. Title is 3–80 characters; category is one of `Chat`, `Music`, `Gaming`, `Dance`, `Lifestyle`, `Other` (default `Chat`). A host can only have one active room at a time. |
+| `GET` | `/api/live/rooms/:id` | Room details (live or ended) with gift coin total. |
+| `POST` | `/api/live/rooms/:id/end` | Host ends the room; broadcasts `live:ended` to viewers. Idempotent for rooms that already ended. |
+| `POST` | `/api/gifts/send` | Accepts optional `liveRoomId`. The room must be LIVE and the recipient must be its host; after the coin transaction commits, `live:gift` is broadcast to everyone in `live:<roomId>`. |
+
+### Socket.IO events
+
+Connect to the existing gateway with the access token (same as chat). `live:join` validates the room is LIVE and joins `live:<roomId>`; `live:leave` (or disconnecting) leaves it.
+
+| Direction | Event | Payload |
+| --- | --- | --- |
+| Client ? server | `live:join` | `{ roomId }` ? ack `{ ok, roomId, viewerCount }` or `{ ok: false, error }` |
+| Client ? server | `live:leave` | `{ roomId }` |
+| Server ? room | `live:viewers` | `{ roomId, viewerCount }` whenever a viewer joins or leaves |
+| Server ? room | `live:gift` | `{ roomId, sendId, gift, sender, recipient, createdAt }` — emitted only after the coin debit/credit transaction commits |
+| Server ? room | `live:ended` | `{ roomId, endedAt }` when the host ends the stream |
+
+### Schema
+
+- Prisma model `LiveRoom` (host, title, category, `LiveRoomStatus` LIVE/ENDED, startedAt, endedAt) plus nullable `GiftSend.liveRoomId` (indexed, `onDelete: SetNull`) so gift history can be tied to a live room and room coin totals are computed from real sends; migration `20261227045216_live_rooms`.
+- Viewer counts are real in-memory Socket.IO room sizes exposed by `RealtimeGateway.liveRoomCount`.

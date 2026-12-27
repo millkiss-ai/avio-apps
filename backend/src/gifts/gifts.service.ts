@@ -3,9 +3,11 @@
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { RealtimeGateway } from '../realtime/realtime.gateway';
 import {
   GIFT_BY_CODE,
   GIFT_CATALOG,
@@ -62,13 +64,17 @@ function shapeSend(send: any) {
     },
     sender: shapeUser(send.sender),
     recipient: shapeUser(send.recipient),
+    liveRoomId: send.liveRoomId ?? null,
     createdAt: send.createdAt,
   };
 }
 
 @Injectable()
 export class GiftsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly realtime?: RealtimeGateway,
+  ) {}
 
   async catalog(category?: unknown, search?: unknown) {
     const selected = resolveCategory(category);
@@ -172,11 +178,21 @@ export class GiftsService {
     };
   }
 
-  async sendGift(senderId: string, body: { recipientId?: unknown; giftCode?: unknown }) {
+  async sendGift(
+    senderId: string,
+    body: { recipientId?: unknown; giftCode?: unknown; liveRoomId?: unknown },
+  ) {
     const recipientId = typeof body?.recipientId === 'string' ? body.recipientId.trim() : '';
     if (!recipientId) throw new BadRequestException('Recipient is required');
     if (recipientId === senderId) throw new BadRequestException('You cannot send a gift to yourself');
     const gift = resolveGift(body?.giftCode);
+
+    let liveRoomId: string | null = null;
+    if (body?.liveRoomId !== undefined && body?.liveRoomId !== null && body?.liveRoomId !== '') {
+      if (typeof body.liveRoomId !== 'string') throw new BadRequestException('Invalid live room');
+      liveRoomId = body.liveRoomId.trim();
+      if (!liveRoomId) throw new BadRequestException('Invalid live room');
+    }
 
     const recipient = await this.prisma.user.findUnique({
       where: { id: recipientId },
@@ -184,6 +200,18 @@ export class GiftsService {
     });
     if (!recipient || recipient.status !== 'ACTIVE') {
       throw new NotFoundException('Recipient not found');
+    }
+
+    if (liveRoomId) {
+      const room = await this.prisma.liveRoom.findUnique({
+        where: { id: liveRoomId },
+        select: { id: true, status: true, hostId: true },
+      });
+      if (!room) throw new NotFoundException('Live room not found');
+      if (room.status !== 'LIVE') throw new BadRequestException('This live room has ended');
+      if (room.hostId !== recipient.id) {
+        throw new BadRequestException('Live gifts must be sent to the room host');
+      }
     }
 
     const result = await this.prisma.$transaction(async (tx) => {
@@ -217,6 +245,7 @@ export class GiftsService {
           emoji: gift.emoji,
           priceCoins: gift.priceCoins,
           animated: gift.animated,
+          liveRoomId,
         },
         include: { sender: { select: USER_SELECT }, recipient: { select: USER_SELECT } },
       });
@@ -249,6 +278,16 @@ export class GiftsService {
 
     const senderProfile = await this.prisma.user.findUnique({ where: { id: senderId }, select: USER_SELECT });
     const shaped = shapeSend({ ...result.send, sender: senderProfile, recipient });
+    if (liveRoomId) {
+      this.realtime?.emitToLiveRoom(liveRoomId, 'live:gift', {
+        roomId: liveRoomId,
+        sendId: shaped.id,
+        gift: shaped.gift,
+        sender: shaped.sender,
+        recipient: shaped.recipient,
+        createdAt: shaped.createdAt,
+      });
+    }
     return {
       ok: true,
       message: `${gift.name} sent to ${shaped.recipient?.displayName || recipient.username}.`,
