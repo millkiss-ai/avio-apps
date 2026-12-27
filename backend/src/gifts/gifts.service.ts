@@ -6,8 +6,24 @@
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { GIFT_CATALOG, GIFT_CATEGORIES } from './gifts.constants';
-import { parseSkip, parseTake, resolveCategory, resolveGift } from './gifts.utils';
+import {
+  GIFT_BY_CODE,
+  GIFT_CATALOG,
+  GIFT_CATALOG_CHECKED_AT,
+  GIFT_CATALOG_REFERENCES,
+  GIFT_CATALOG_SOURCE_NOTE,
+  GIFT_CATALOG_VERSION,
+  GIFT_CATEGORIES,
+  GiftCatalogItem,
+} from './gifts.constants';
+import {
+  matchesGiftSearch,
+  normalizeGiftSearch,
+  parseSkip,
+  parseTake,
+  resolveCategory,
+  resolveGift,
+} from './gifts.utils';
 
 const USER_SELECT = {
   id: true,
@@ -29,15 +45,20 @@ function shapeUser(user: GiftUser | null | undefined) {
 }
 
 function shapeSend(send: any) {
+  const catalogGift = GIFT_BY_CODE.get(send.giftCode);
   return {
     id: send.id,
     gift: {
       code: send.giftCode,
       name: send.giftName,
       category: send.category,
+      categoryLabel: catalogGift?.categoryLabel ?? send.category,
       emoji: send.emoji,
+      icon: catalogGift?.icon ?? null,
       priceCoins: send.priceCoins,
       animated: !!send.animated,
+      verified: catalogGift?.verified ?? true,
+      verificationNote: catalogGift?.verificationNote ?? null,
     },
     sender: shapeUser(send.sender),
     recipient: shapeUser(send.recipient),
@@ -49,15 +70,27 @@ function shapeSend(send: any) {
 export class GiftsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async catalog(category?: unknown) {
+  async catalog(category?: unknown, search?: unknown) {
     const selected = resolveCategory(category);
-    const items = selected
-      ? GIFT_CATALOG.filter((gift) => gift.category === selected)
-      : GIFT_CATALOG;
+    const query = normalizeGiftSearch(search);
+    const items: GiftCatalogItem[] = GIFT_CATALOG.filter(
+      (gift) =>
+        (!selected || gift.category === selected) && matchesGiftSearch(gift, query),
+    );
     return {
+      version: GIFT_CATALOG_VERSION,
+      checkedAt: GIFT_CATALOG_CHECKED_AT,
+      priceSourceNote: GIFT_CATALOG_SOURCE_NOTE,
+      references: GIFT_CATALOG_REFERENCES,
       categories: GIFT_CATEGORIES,
       items,
       category: selected ?? 'all',
+      query,
+      sort: 'price_asc',
+      total: GIFT_CATALOG.length,
+      count: items.length,
+      verifiedCount: items.filter((gift) => gift.verified).length,
+      unverifiedCount: items.filter((gift) => !gift.verified).length,
     };
   }
 

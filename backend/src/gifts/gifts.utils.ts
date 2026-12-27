@@ -1,5 +1,11 @@
 ﻿import { BadRequestException } from '@nestjs/common';
-import { GIFT_BY_CODE, GIFT_CATEGORIES, GIFT_LIMITS, GiftCatalogItem } from './gifts.constants';
+import {
+  GIFT_BY_CODE,
+  GIFT_CATEGORIES,
+  GIFT_LIMITS,
+  GiftCatalogItem,
+  GiftCategoryId,
+} from './gifts.constants';
 
 export function parseTake(value: unknown, fallback = GIFT_LIMITS.defaultTake): number {
   if (value === undefined || value === null || value === '') return fallback;
@@ -15,20 +21,53 @@ export function parseSkip(value: unknown): number {
   return Math.max(0, Math.floor(n));
 }
 
-export function resolveGift(code: unknown): GiftCatalogItem {
+export type VerifiedGift = GiftCatalogItem & { priceCoins: number };
+
+export function resolveGift(code: unknown): VerifiedGift {
   if (typeof code !== 'string' || !code.trim()) {
     throw new BadRequestException('Gift is required');
   }
   const gift = GIFT_BY_CODE.get(code.trim().toLowerCase());
   if (!gift) throw new BadRequestException('Selected gift was not found');
-  return gift;
+  if (!gift.verified) {
+    throw new BadRequestException(
+      `${gift.name} cannot be sent yet because its TikTok coin price is not verified. ${gift.verificationNote ?? ''}`.trim(),
+    );
+  }
+  if (gift.priceCoins === null) {
+    throw new BadRequestException(`${gift.name} cannot be sent because its TikTok coin price is unknown.`);
+  }
+  return { ...gift, priceCoins: gift.priceCoins };
 }
 
-export function resolveCategory(value: unknown): string | null {
+export function resolveCategory(value: unknown): GiftCategoryId | null {
   if (value === undefined || value === null || value === '' || value === 'all') return null;
   if (typeof value !== 'string') throw new BadRequestException('Invalid gift category');
   const id = value.trim().toLowerCase();
   const match = GIFT_CATEGORIES.find((category) => category.id === id);
   if (!match) throw new BadRequestException('Invalid gift category');
   return match.id;
+}
+
+/** Normalizes the catalogue search box input (`q` query param). */
+export function normalizeGiftSearch(value: unknown): string {
+  if (value === undefined || value === null) return '';
+  if (typeof value !== 'string') throw new BadRequestException('Invalid gift search');
+  return value.trim().replace(/\s+/g, ' ').toLowerCase().slice(0, 80);
+}
+
+/** Every whitespace-separated token must match the gift's searchable text. */
+export function matchesGiftSearch(gift: GiftCatalogItem, query: string): boolean {
+  if (!query) return true;
+  const haystack = [
+    gift.name,
+    gift.code.replace(/_/g, ' '),
+    gift.category,
+    gift.categoryLabel,
+    gift.description,
+    String(gift.priceCoins ?? ''),
+  ]
+    .join(' ')
+    .toLowerCase();
+  return query.split(' ').every((token) => haystack.includes(token));
 }

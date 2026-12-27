@@ -8,8 +8,8 @@ export class GiftsController {
   constructor(private readonly gifts: GiftsService) {}
 
   @Get('catalog')
-  catalog(@Query('category') category?: string) {
-    return this.gifts.catalog(category);
+  catalog(@Query('category') category?: string, @Query('q') search?: string) {
+    return this.gifts.catalog(category, search);
   }
 
   @Get('balance')

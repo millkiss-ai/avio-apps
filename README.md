@@ -401,27 +401,38 @@ Pages 35–38 are implemented as real, API-backed flows (no fake success states)
 
 | Page | Flutter screen | What it does |
 | --- | --- | --- |
-| 35. Gift Store | `mobile/lib/screens/gift_store_screen.dart` | Browse the gift catalog by category (Flowers, Hearts, Romantic gifts, Luxury gifts, Animated gifts, Special occasion gifts) with emoji, price, and animated badge; shows your coin balance and entry points to send/received/history. |
-| 36. Send Gift | `mobile/lib/screens/send_gift_screen.dart` | Select a recipient (people you follow or user search), choose a gift, see the gift price and your balance, confirm the transaction, then send. Real balance/insufficient-funds/validation errors are shown inline. |
-| 37. Received Gifts | `mobile/lib/screens/received_gifts_screen.dart` | Gift collection showing received gifts with sender, gift, date, and a "Send a gift back" action. |
-| 38. Gift History | `mobile/lib/screens/gift_history_screen.dart` | Sent/Received gift tabs plus a Transactions tab (sent gifts, received gifts, coin purchases) backed by wallet ledger records. |
+| 35. Gift Store | `mobile/lib/screens/gift_store_screen.dart` | Browse the TikTok LIVE gift catalogue by category (Popular, Love & hearts, Animals, Fantasy & space, Luxury, Fan Club) with real TikTok gift icons, exact coin prices cheapest → most expensive, verification badges, search, and your coin balance. |
+| 36. Send Gift | `mobile/lib/screens/send_gift_screen.dart` | Select a recipient (people you follow or user search), search/filter gifts, choose a gift, see the gift price and your balance, confirm the transaction, then send. Real balance/insufficient-funds/validation errors are shown inline; gifts with unverified prices cannot be selected. |
+| 37. Received Gifts | `mobile/lib/screens/received_gifts_screen.dart` | Gift collection showing received gifts with sender, real gift icon, coin value, date, and a "Send a gift back" action. |
+| 38. Gift History | `mobile/lib/screens/gift_history_screen.dart` | Sent/Received gift tabs plus a Transactions tab (sent gifts, received gifts, coin purchases) backed by wallet ledger records, with real gift icons. |
 
 Navigation: Profile → **Gift store / Gift history / Received gifts**; another member's profile → **Send gift** (preselects the recipient).
+
+### TikTok LIVE gift catalogue
+
+`backend/src/gifts/gifts.constants.ts` is the single source of truth for the catalogue (the API is authoritative, so prices cannot be tampered with by the client). It is no longer a placeholder list: gift names, coin prices, real icon assets and categories mirror TikTok LIVE.
+
+- **Included gifts (54):** Rose, TikTok, Heart Me, GG, Ice Cream Cone, Finger Heart, Perfume, Doughnut, Confetti, Sunglasses, Corgi, Money Gun, Galaxy, **Drama Queen**, **Lion**, **TikTok Universe**, Go Popular, Super Popular, Rosa, Paper Crane, Hand Heart, Love Balloon, **Swan**, Whale Diving, Leon the Kitten, Leopard, Gorilla, Sam the Whale, Leon and Lion, **Baby Lion**, **Rocket**, Meteor Shower, Future City, Interstellar, Falcon, Rosa Nebula, Castle Fantasy, Phoenix, Dragon Flame, TikTok Universe+, TikTok Stars, Thunder Falcon, Fire Phoenix, Pegasus, TikTok Wonderland, Little Crown, Train, Disco ball, Motorcycle, Private Jet, Flying Jets, Sports Car, Diamond flight and Yacht.
+- **Ordering:** verified gifts are returned cheapest → most expensive (ties by name); unverified gifts are always placed at the end so unconfirmed prices never mix into the verified price order.
+- **Verification:** every gift records `verified`, `verificationStatus` (`verified` / `conflicting` / `retired` / `unlisted`), `verificationNote`, and the public `sources` checked. Verified prices are cross-checked on at least two current public catalogues (Livecade live gift list, TokConnect, GetLikes, ScrollPlay, TikPlay, BeetGames, RevenueLab). TikTok has no official public price API, prices vary by region, and the coin count in the TikTok app is always final — so future changes should be re-checked against current trackers.
+- **Flagged instead of guessed:** **Baby Lion** has no confirmed price or icon (`priceCoins: null`, `unlisted`); **Rocket** has conflicting prices (5 coins in current live catalogues vs 15,000/20,000 in other trackers, `conflicting`); **Drama Queen** is missing from current live catalogues and marked retired at its last widely reported 5,000 coins. Flagged gifts are shown in the catalogue with an "Unverified" badge and explanation in the app, and the backend refuses to send them (`400`) until their price is verified.
+- **Icons & animations:** real TikTok gift icons are bundled in `mobile/assets/gifts/<code>.webp` (52 files; Baby Lion and Drama Queen have no verified official icon and fall back to their emoji with an Unverified badge). `animated: true` marks gifts priced 100+ coins, which get a full-screen animated effect in live rooms (Module 10). `priceCoins` is never guessed.
+- **Updating for new TikTok gifts:** add/edit the entry in `RAW_GIFTS` in `backend/src/gifts/gifts.constants.ts`, cross-check the price on two current public catalogues (or set `verified: false` plus a note), drop the icon into `mobile/assets/gifts/<code>.webp` and set `icon`, then run `npm test` in `backend/` (tests enforce ordering, required gifts, verification metadata and that bundled icon files exist).
 
 ### Gift APIs (JWT, `/api`)
 
 | Method | Endpoint | Notes |
 | --- | --- | --- |
-| `GET` | `/api/gifts/catalog?category=` | Gift categories + catalog items (optional category filter: `flowers`, `hearts`, `romantic`, `luxury`, `animated`, `special`). |
+| `GET` | `/api/gifts/catalog?category=&q=` | Catalogue metadata + categories + sorted items. Optional category filter (`popular`, `love`, `animals`, `fantasy`, `luxury`, `fanclub`) and case-insensitive search (`q`, matches names, category labels and descriptions; every word must match). Returns `version`, `checkedAt`, `priceSourceNote`, `references`, `verifiedCount`, `unverifiedCount`, `total`, `count`, `query`, `sort: "price_asc"`. |
 | `GET` | `/api/gifts/balance` | Current coin balance (creates a wallet record on first access). |
-| `POST` | `/api/gifts/send` | Send a gift: `{ recipientId, giftCode }`. Atomically debits sender / credits recipient, writes `GIFT_SENT` + `GIFT_RECEIVED` ledger entries, and returns the new sender balance. Rejects self-send, missing recipient/gift, and insufficient coins. |
-| `GET` | `/api/gifts/received?take=&skip=` | Gifts received by the signed-in user (sender, gift, date). |
+| `POST` | `/api/gifts/send` | Send a gift: `{ recipientId, giftCode }` (plus optional `liveRoomId` for Module 10 live rooms). Atomically debits sender / credits recipient by the gift's exact TikTok coin price, writes `GIFT_SENT` + `GIFT_RECEIVED` ledger entries, and returns the new sender balance. Rejects self-send, missing recipient/gift, unverified-price gifts, and insufficient coins. |
+| `GET` | `/api/gifts/received?take=&skip=` | Gifts received by the signed-in user (sender, gift with icon/price/animation metadata, date). |
 | `GET` | `/api/gifts/history?type=all|sent|received&take=&skip=` | Sent/received gift history with counts and balance. |
 | `GET` | `/api/wallet/transactions?type=ALL|GIFT_SENT|GIFT_RECEIVED|COIN_PURCHASE&take=&skip=` | Wallet transaction records (ledger) including gift counterparty/gift details. |
 
 ### Schema
 
-- New Prisma model `GiftSend` (sender, recipient, gift code/name/category/emoji/price, animated, createdAt) with indexes for recipient/sender history; migration `20261226023031_virtual_gifts`.
-- Gift catalog is a static, server-defined catalog (`backend/src/gifts/gifts.constants.ts`) so prices are authoritative and cannot be tampered with by the client.
+- Prisma model `GiftSend` (sender, recipient, gift code/name/category/emoji/price, animated, createdAt) with indexes for recipient/sender history; migration `20261226023031_virtual_gifts`. Icon and verification metadata are looked up from the authoritative catalogue by `giftCode` when sends are returned, so historical sends display real icons without duplicating the catalogue in the database.
+- Gift catalogue is server-owned (`backend/src/gifts/gifts.constants.ts`) and sorted/validated server-side; client requests only send a `giftCode` and the server resolves the coin price.
 - Coin movement is transactional: wallet debit/credit + `GiftSend` + paired `LedgerEntry` rows (`GIFT_SENT` / `GIFT_RECEIVED`) are committed together.
 
