@@ -6,6 +6,7 @@ import 'chat_screen.dart';
 import 'call_history_screen.dart';
 import 'discover_screen.dart';
 import 'feed_screen.dart';
+import 'live_rooms_screen.dart';
 import 'profile_screen.dart';
 import 'video_call_history_screen.dart';
 
@@ -36,6 +37,16 @@ class _MainShellState extends State<MainShell> {
           : AppBar(
               title: Text(_titles[_index]),
               actions: [
+                if (_index == 0)
+                  IconButton(
+                    tooltip: 'LIVE rooms',
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(builder: (_) => const LiveRoomsScreen()),
+                      );
+                    },
+                    icon: const Icon(Icons.sensors_rounded, color: Color(0xFFE0245E)),
+                  ),
                 if (_index == 2) ...[
                   IconButton(
                     tooltip: 'Call history',

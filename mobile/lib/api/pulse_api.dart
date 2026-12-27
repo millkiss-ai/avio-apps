@@ -890,6 +890,27 @@ class PulseApi extends ChangeNotifier {
     final response = await dio.get('/wallet/transactions', queryParameters: {'type': type, 'take': take, 'skip': skip});
     return Map<String, dynamic>.from(response.data as Map);
   }
+
+  // LIVE rooms (Module 10)
+  Future<Map<String, dynamic>> getLiveRooms({String status = 'live'}) async {
+    final response = await dio.get('/live/rooms', queryParameters: {'status': status});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> createLiveRoom({required String title, required String category}) async {
+    final response = await dio.post('/live/rooms', data: {'title': title, 'category': category});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> getLiveRoom(String roomId) async {
+    final response = await dio.get('/live/rooms/$roomId');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> endLiveRoom(String roomId) async {
+    final response = await dio.post('/live/rooms/$roomId/end');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
 }
 
 /// Pulls a readable message out of an API error for snackbars and inline banners.

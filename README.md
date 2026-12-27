@@ -437,7 +437,7 @@ Navigation: Profile → **Gift store / Gift history / Received gifts**; another 
 - Coin movement is transactional: wallet debit/credit + `GiftSend` + paired `LedgerEntry` rows (`GIFT_SENT` / `GIFT_RECEIVED`) are committed together.
 
 
-## Module 10 � LIVE Rooms & Live Gifts (Backend + Mobile)
+## Module 10 — LIVE Rooms & Live Gifts (Backend + Mobile)
 
 TikTok-style LIVE rooms with real-time gift animations for everyone watching.
 
@@ -446,7 +446,7 @@ TikTok-style LIVE rooms with real-time gift animations for everyone watching.
 | Method | Endpoint | Notes |
 | --- | --- | --- |
 | `GET` | `/api/live/rooms?status=live|ended|all` | Browse LIVE rooms (default `live`) newest first with host, live viewer count, category and total gift coins received. Also returns `categories` and `liveCount`. |
-| `POST` | `/api/live/rooms` | Go live: `{ title, category? }`. Title is 3�80 characters; category is one of `Chat`, `Music`, `Gaming`, `Dance`, `Lifestyle`, `Other` (default `Chat`). A host can only have one active room at a time. |
+| `POST` | `/api/live/rooms` | Go live: `{ title, category? }`. Title is 3–80 characters; category is one of `Chat`, `Music`, `Gaming`, `Dance`, `Lifestyle`, `Other` (default `Chat`). A host can only have one active room at a time. |
 | `GET` | `/api/live/rooms/:id` | Room details (live or ended) with gift coin total. |
 | `POST` | `/api/live/rooms/:id/end` | Host ends the room; broadcasts `live:ended` to viewers. Idempotent for rooms that already ended. |
 | `POST` | `/api/gifts/send` | Accepts optional `liveRoomId`. The room must be LIVE and the recipient must be its host; after the coin transaction commits, `live:gift` is broadcast to everyone in `live:<roomId>`. |
@@ -457,13 +457,25 @@ Connect to the existing gateway with the access token (same as chat). `live:join
 
 | Direction | Event | Payload |
 | --- | --- | --- |
-| Client ? server | `live:join` | `{ roomId }` ? ack `{ ok, roomId, viewerCount }` or `{ ok: false, error }` |
-| Client ? server | `live:leave` | `{ roomId }` |
-| Server ? room | `live:viewers` | `{ roomId, viewerCount }` whenever a viewer joins or leaves |
-| Server ? room | `live:gift` | `{ roomId, sendId, gift, sender, recipient, createdAt }` � emitted only after the coin debit/credit transaction commits |
-| Server ? room | `live:ended` | `{ roomId, endedAt }` when the host ends the stream |
+| Client → server | `live:join` | `{ roomId }` → ack `{ ok, roomId, viewerCount }` or `{ ok: false, error }` |
+| Client → server | `live:leave` | `{ roomId }` |
+| Server → room | `live:viewers` | `{ roomId, viewerCount }` whenever a viewer joins or leaves |
+| Server → room | `live:gift` | `{ roomId, sendId, gift, sender, recipient, createdAt }` — emitted only after the coin debit/credit transaction commits |
+| Server → room | `live:ended` | `{ roomId, endedAt }` when the host ends the stream |
 
 ### Schema
 
 - Prisma model `LiveRoom` (host, title, category, `LiveRoomStatus` LIVE/ENDED, startedAt, endedAt) plus nullable `GiftSend.liveRoomId` (indexed, `onDelete: SetNull`) so gift history can be tied to a live room and room coin totals are computed from real sends; migration `20261227045216_live_rooms`.
 - Viewer counts are real in-memory Socket.IO room sizes exposed by `RealtimeGateway.liveRoomCount`.
+
+### Mobile screens
+
+| Screen | Flutter file | What it does |
+| --- | --- | --- |
+| LIVE rooms | `mobile/lib/screens/live_rooms_screen.dart` | Browse live rooms (pull to refresh + 12s polling, category filter chips), see real viewer counts, elapsed time and coins received. **Go LIVE** creates a real room via `POST /api/live/rooms` (title + category); if you already have an active room the button returns to it. Reachable from the Feed top-bar LIVE icon and Profile → **LIVE rooms & go live**. |
+| LIVE room | `mobile/lib/screens/live_room_screen.dart` | Joins `live:<roomId>` over Socket.IO (auto re-joins after reconnect via `ChatRealtime`). Shows host, title, category, elapsed timer, real viewer count and a live gift ticker. Hosts get **End LIVE** (`POST /api/live/rooms/:id/end`); viewers get **Send a gift**. When a room ends, everyone sees the ended summary card. |
+| Live gift sheet | `mobile/lib/screens/live_gift_sheet.dart` | TikTok gift catalogue bottom sheet: search, categories, real icons, exact coin prices cheapest first and your real coin balance. Verified gifts confirm and send with `liveRoomId`; unverified-price gifts are dimmed and explain why sending is disabled. Errors (insufficient coins, room ended, network) are shown inline with no fake success. |
+| Gift animation overlay | `mobile/lib/widgets/live_widgets.dart` | `LiveGiftEffect` plays for every viewer and the sender on `live:gift` (queued so rapid gifts don't overwrite each other): pop-in gift icon, sender + gift name + coin value and glow. Gifts priced 100+ coins get the full-screen animated treatment with particle burst, rings and rotating icon. Sender-side duplicate events are de-duplicated by `sendId`. |
+| Realtime client | `mobile/lib/api/chat_socket.dart` | `ChatRealtime` exposes `liveGifts`, `liveViewers`, `liveEnded`, `joinLiveRoom` (acknowledged with timeout), `leaveLiveRoom`, and re-subscribes to joined live rooms on reconnect. `PulseApi` adds `getLiveRooms`, `createLiveRoom`, `getLiveRoom`, `endLiveRoom`; `sendGift` accepts `liveRoomId`. |
+
+Live rooms are audio/video-less stage rooms: viewers see the room state and real-time animated gift effects (no fake camera feed or fake viewer numbers — viewer counts come from real connected sockets). Live notifications are surfaced by the 12s polling in the room browser rather than a push service.

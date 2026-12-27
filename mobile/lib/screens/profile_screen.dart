@@ -12,6 +12,7 @@ import 'relationship_status_screen.dart';
 import 'gift_store_screen.dart';
 import 'gift_history_screen.dart';
 import 'received_gifts_screen.dart';
+import 'live_rooms_screen.dart';
 
 const _pageBackground = Color(0xFFF6F7FB);
 const _cardBorder = Color(0xFFE6E8EF);
@@ -490,6 +491,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           icon: const Icon(Icons.redeem_outlined),
           label: const Text('Received gifts'),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: () => _open(const LiveRoomsScreen()),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            foregroundColor: const Color(0xFFE0245E),
+            side: const BorderSide(color: Color(0xFFFFB3C8)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          icon: const Icon(Icons.sensors_rounded),
+          label: const Text('LIVE rooms & go live'),
         ),
       ],
     );

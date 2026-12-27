@@ -32,6 +32,12 @@ class ChatRealtime extends ChangeNotifier {
   final _callAccepted = StreamController<Map<String, dynamic>>.broadcast();
   final _callEnded = StreamController<Map<String, dynamic>>.broadcast();
   final _callIce = StreamController<Map<String, dynamic>>.broadcast();
+  final _liveGifts = StreamController<Map<String, dynamic>>.broadcast();
+  final _liveViewers = StreamController<Map<String, dynamic>>.broadcast();
+  final _liveEnded = StreamController<Map<String, dynamic>>.broadcast();
+
+  /// Live rooms this client wants to stay joined to (rejoined on reconnect).
+  final Set<String> _joinedLiveRooms = {};
 
   final Map<String, bool> _presenceByUser = {};
   final Map<String, String?> _lastSeenByUser = {};
@@ -66,6 +72,18 @@ class ChatRealtime extends ChangeNotifier {
 
   /// Trickled ICE candidate from the other participant: `{callId, candidate}`.
   Stream<Map<String, dynamic>> get callIce => _callIce.stream;
+
+  /// A gift was sent in a live room (only after coins moved):
+  /// `{roomId, sendId, gift, sender, recipient, createdAt}`.
+  Stream<Map<String, dynamic>> get liveGifts => _liveGifts.stream;
+
+  /// Live room viewer count changed: `{roomId, viewerCount}`.
+  Stream<Map<String, dynamic>> get liveViewers => _liveViewers.stream;
+
+  /// A live room ended: `{roomId, endedAt}`.
+  Stream<Map<String, dynamic>> get liveEnded => _liveEnded.stream;
+
+  bool isLiveJoined(String roomId) => _joinedLiveRooms.contains(roomId);
 
   bool get connected => _connected;
 
@@ -115,6 +133,9 @@ class ChatRealtime extends ChangeNotifier {
       _connected = true;
       final joined = _joinedConversationId;
       if (joined != null) socket.emit('chat:join', {'conversationId': joined});
+      for (final roomId in _joinedLiveRooms) {
+        socket.emit('live:join', {'roomId': roomId});
+      }
       _notify();
     });
     socket.onDisconnect((_) {
@@ -167,6 +188,19 @@ class ChatRealtime extends ChangeNotifier {
     });
     socket.on('call:ice', (data) {
       if (data is Map) _emit(_callIce, data);
+    });
+    socket.on('live:gift', (data) {
+      if (data is Map) _emit(_liveGifts, data);
+    });
+    socket.on('live:viewers', (data) {
+      if (data is Map) _emit(_liveViewers, data);
+    });
+    socket.on('live:ended', (data) {
+      if (data is! Map) return;
+      final payload = Map<String, dynamic>.from(data);
+      final roomId = payload['roomId'] as String?;
+      if (roomId != null) _joinedLiveRooms.remove(roomId);
+      _emit(_liveEnded, payload);
     });
     socket.on('chat:conversation:removed', (data) {
       if (data is! Map) return;
@@ -276,6 +310,66 @@ class ChatRealtime extends ChangeNotifier {
     if (_connected) _socket?.emit('chat:leave', {'conversationId': conversationId});
   }
 
+  /// Joins a live room's Socket.IO room so live:gift / live:viewers /
+  /// live:ended arrive. Resolves with the server ack (`{ok, viewerCount}` or
+  /// `{ok: false, error}`).
+  Future<Map<String, dynamic>> joinLiveRoom(String roomId) async {
+    if (_disposed || roomId.isEmpty) {
+      return {'ok': false, 'error': 'Live room is required'};
+    }
+    final ready = await _awaitConnected();
+    if (!ready) return {'ok': false, 'error': 'Could not connect to the live server. Check your connection.'};
+    _joinedLiveRooms.add(roomId);
+    final socket = _socket;
+    if (socket == null) return {'ok': false, 'error': 'Live connection is not ready.'};
+    final completer = Completer<Map<String, dynamic>>();
+    Timer? timer;
+    void finish(Map<String, dynamic> value) {
+      if (completer.isCompleted) return;
+      timer?.cancel();
+      completer.complete(value);
+    }
+
+    socket.emitWithAck('live:join', {'roomId': roomId}, ack: (data) {
+      if (data is Map) {
+        finish(Map<String, dynamic>.from(data));
+      } else {
+        finish({'ok': true, 'roomId': roomId});
+      }
+    });
+    timer = Timer(const Duration(seconds: 6), () {
+      finish({'ok': false, 'error': 'Joining the live room timed out. Pull to refresh and try again.'});
+    });
+    final result = await completer.future;
+    if (result['ok'] != true) _joinedLiveRooms.remove(roomId);
+    return result;
+  }
+
+  void leaveLiveRoom(String roomId) {
+    _joinedLiveRooms.remove(roomId);
+    if (_connected) _socket?.emit('live:leave', {'roomId': roomId});
+  }
+
+  Future<bool> _awaitConnected([Duration timeout = const Duration(seconds: 6)]) async {
+    if (_disposed) return false;
+    if (_connected) return true;
+    await ensureConnected();
+    if (_connected) return true;
+    final completer = Completer<bool>();
+    void listener() {
+      if (_connected && !completer.isCompleted) completer.complete(true);
+    }
+
+    addListener(listener);
+    final timer = Timer(timeout, () {
+      if (!completer.isCompleted) completer.complete(false);
+    });
+    final ok = await completer.future;
+    timer.cancel();
+    removeListener(listener);
+    return ok;
+  }
+
   void sendTyping(String conversationId, bool typing) {
     if (!_connected) return;
     _socket?.emit('chat:typing', {'conversationId': conversationId, 'typing': typing});
@@ -287,6 +381,7 @@ class ChatRealtime extends ChangeNotifier {
     _lastSeenByUser.clear();
     _unread.clear();
     _joinedConversationId = null;
+    _joinedLiveRooms.clear();
     _notify();
   }
 
@@ -324,6 +419,9 @@ class ChatRealtime extends ChangeNotifier {
     _callAccepted.close();
     _callEnded.close();
     _callIce.close();
+    _liveGifts.close();
+    _liveViewers.close();
+    _liveEnded.close();
     super.dispose();
   }
 }
