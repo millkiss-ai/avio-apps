@@ -867,11 +867,13 @@ class PulseApi extends ChangeNotifier {
     required String recipientId,
     required String giftCode,
     String? liveRoomId,
+    String? conversationId,
   }) async {
     final response = await dio.post('/gifts/send', data: {
       'recipientId': recipientId,
       'giftCode': giftCode,
       if (liveRoomId != null && liveRoomId.isNotEmpty) 'liveRoomId': liveRoomId,
+      if (conversationId != null && conversationId.isNotEmpty) 'conversationId': conversationId,
     });
     return Map<String, dynamic>.from(response.data as Map);
   }

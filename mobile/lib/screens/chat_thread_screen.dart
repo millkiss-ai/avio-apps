@@ -501,6 +501,26 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
     );
   }
 
+  Future<void> _sendGift() async {
+    if (_sending) return;
+    setState(() => _sending = true);
+    try {
+      final recipientId = _otherUser['id'] as String?;
+      if (recipientId == null) return;
+      await context.read<PulseApi>().sendGift(
+        recipientId: recipientId,
+        giftCode: 'rose',
+        conversationId: _conversationId,
+      );
+      await _load();
+      if (mounted) _scrollToBottom();
+    } catch (error) {
+      if (mounted) chatSnack(context, pulseErrorMessage(error, fallback: 'Could not send the gift.'));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
   Future<void> _sendMedia({
     required String type,
     required String dataUrl,
@@ -1186,6 +1206,7 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
             onCancelReply: () => setState(() => _replyTo = null),
             onSendText: _sendText,
             onSendSticker: _sendSticker,
+            onSendGift: _sendGift,
             onPickImage: _pickImage,
             onPickVideo: _pickVideo,
             onPickFile: _pickFile,

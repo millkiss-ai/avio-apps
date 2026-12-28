@@ -30,6 +30,7 @@ class ChatComposer extends StatefulWidget {
     required this.onCancelReply,
     required this.onSendText,
     required this.onSendSticker,
+    required this.onSendGift,
     required this.onPickImage,
     required this.onPickVideo,
     required this.onPickFile,
@@ -56,6 +57,7 @@ class ChatComposer extends StatefulWidget {
   final VoidCallback onCancelReply;
   final VoidCallback onSendText;
   final void Function(String stickerId) onSendSticker;
+  final VoidCallback onSendGift;
   final VoidCallback onPickImage;
   final VoidCallback onPickVideo;
   final VoidCallback onPickFile;
@@ -437,7 +439,11 @@ class _ChatComposerState extends State<ChatComposer> {
               color: _panel == ChatComposerPanel.stickers ? const Color(0xFF6C63FF) : null,
             ),
           ),
-          if (_hasText)
+           IconButton(
+             tooltip: 'Gifts',
+             onPressed: busy ? null : widget.onSendGift,
+             icon: const Icon(Icons.card_giftcard_rounded, color: Color(0xFFE91E63)),
+           ),
             Padding(
               padding: const EdgeInsets.only(left: 2, bottom: 2),
               child: SizedBox(
