@@ -152,6 +152,15 @@ List<Map<String, dynamic>> _methods({
       _method('web_gateway', configured: web),
     ];
 
+const _sampleCountries = <Map<String, dynamic>>[
+  {'code': 'NG', 'name': 'Nigeria', 'continent': 'Africa'},
+  {'code': 'JP', 'name': 'Japan', 'continent': 'Asia'},
+  {'code': 'GB', 'name': 'United Kingdom', 'continent': 'Europe'},
+  {'code': 'US', 'name': 'United States', 'continent': 'North America'},
+  {'code': 'BR', 'name': 'Brazil', 'continent': 'South America'},
+  {'code': 'AU', 'name': 'Australia', 'continent': 'Oceania'},
+];
+
 Map<String, dynamic> _reward({
   required String id,
   required String title,
@@ -461,10 +470,7 @@ class _FakeWalletApi extends PulseApi {
       'paymentMethodsNote':
           'Google Play Billing is used inside the Android app, Apple In-App Purchase inside the iOS app, and Stripe Checkout for web purchases.',
       'methods': methods,
-      'launchCountries': [
-        {'code': 'US', 'name': 'United States'},
-        {'code': 'GB', 'name': 'United Kingdom'},
-      ],
+      'launchCountries': _sampleCountries,
       'features': {'callChargesEnabled': callChargesEnabled},
     };
   }
@@ -475,11 +481,7 @@ class _FakeWalletApi extends PulseApi {
     if (paymentMethodsError != null) throw paymentMethodsError!;
     return {
       'methods': methods,
-      'launchCountries': [
-        {'code': 'US', 'name': 'United States'},
-        {'code': 'GB', 'name': 'United Kingdom'},
-        {'code': 'NG', 'name': 'Nigeria'},
-      ],
+      'launchCountries': _sampleCountries,
       'note':
           'Google Play Billing is used inside the Android app, Apple In-App Purchase inside the iOS app, and Stripe Checkout for web purchases. App-store prices follow the local store tier; the USD package list price is shown for reference.',
       'features': {'callChargesEnabled': callChargesEnabled},
@@ -1426,7 +1428,7 @@ void main() {
   });
 
   group('PaymentMethodsScreen (Page 42)', () {
-    testWidgets('shows Google Play, App Store and web checkout with real configured status and launch countries',
+    testWidgets('shows Google Play, App Store and web checkout with real configured status and worldwide coverage',
         (tester) async {
       _useLargeSurface(tester);
       final api = _FakeWalletApi(
@@ -1449,9 +1451,36 @@ void main() {
       expect(find.textContaining('Set APPLE_BUNDLE_ID'), findsOneWidget);
       expect(find.text('Card & wallet checkout is not configured on this server.'), findsOneWidget);
       expect(find.textContaining('Set STRIPE_SECRET_KEY'), findsOneWidget);
+
+      // Worldwide coverage: all continents are listed and countries expand on tap.
+      expect(find.text('Available worldwide'), findsOneWidget);
+      expect(
+        find.textContaining('available in all 6 countries across 6 continents'),
+        findsOneWidget,
+      );
+      for (final continent in ['Africa', 'Asia', 'Europe', 'North America', 'South America', 'Oceania']) {
+        expect(find.text(continent), findsOneWidget, reason: continent);
+      }
+      expect(find.text('United States (US)'), findsNothing);
+      await tester.tap(find.text('North America'));
+      await tester.pumpAndSettle();
       expect(find.text('United States (US)'), findsOneWidget);
+      await tester.tap(find.text('Europe'));
+      await tester.pumpAndSettle();
       expect(find.text('United Kingdom (GB)'), findsOneWidget);
+      await tester.tap(find.text('Asia'));
+      await tester.pumpAndSettle();
+      expect(find.text('Japan (JP)'), findsOneWidget);
+      await tester.tap(find.text('South America'));
+      await tester.pumpAndSettle();
+      expect(find.text('Brazil (BR)'), findsOneWidget);
+      await tester.tap(find.text('Oceania'));
+      await tester.pumpAndSettle();
+      expect(find.text('Australia (AU)'), findsOneWidget);
+      await tester.tap(find.text('Africa'));
+      await tester.pumpAndSettle();
       expect(find.text('Nigeria (NG)'), findsOneWidget);
+
       expect(find.textContaining('Stripe Checkout for web purchases'), findsOneWidget);
       expect(find.text('Call charging'), findsOneWidget);
       expect(find.text('Disabled'), findsOneWidget);

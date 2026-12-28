@@ -150,8 +150,8 @@ export const PAYMENT_METHODS: readonly PaymentMethodDefinition[] = [
   },
 ] as const;
 
-/** Countries supported by Pulse profiles at launch (source: profile.constants). */
-export const LAUNCH_COUNTRIES = COUNTRIES.map(({ code, name }) => ({ code, name }));
+/** Worldwide payment coverage: every country, grouped by continent. */
+export const LAUNCH_COUNTRIES = COUNTRIES.map(({ code, name, continent }) => ({ code, name, continent }));
 
 export const PAYMENT_METHODS_NOTE =
   'Google Play Billing is used inside the Android app, Apple In-App Purchase inside the iOS app, and Stripe Checkout for web purchases. App-store prices follow the local store tier; the USD package list price is shown for reference.';

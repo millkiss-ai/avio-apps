@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../api/pulse_api.dart';
+import '../utils/countries.dart';
 import '../utils/wallet_helpers.dart';
 import '../widgets/wallet_widgets.dart';
 import 'buy_coins_screen.dart';
@@ -13,8 +14,9 @@ const _muted = Color(0xFF777C86);
 const _primary = Color(0xFF6C63FF);
 
 /// Page 42 - Payment Methods: Google Play Billing, Apple In-App Purchase and
-/// the web Stripe Checkout gateway for the launch countries, with honest
-/// server configuration status (never showing an unconfigured provider as ready).
+/// the web Stripe Checkout gateway worldwide (all countries and continents),
+/// with honest server configuration status (never showing an unconfigured
+/// provider as ready).
 class PaymentMethodsScreen extends StatefulWidget {
   const PaymentMethodsScreen({super.key});
 
@@ -28,7 +30,7 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
   String? _error;
   String? _actionError;
   List<Map<String, dynamic>> _methods = const [];
-  List<Map<String, dynamic>> _launchCountries = const [];
+  List<Map<String, dynamic>> _countries = const [];
   String _note = '';
   bool _callChargesEnabled = false;
 
@@ -51,7 +53,7 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
       final features = walletAsMap(data['features']);
       setState(() {
         _methods = walletAsMapList(data['methods']);
-        _launchCountries = walletAsMapList(data['launchCountries']);
+        _countries = walletAsMapList(data['launchCountries']);
         _note = (data['note'] as String?)?.trim() ?? '';
         _callChargesEnabled = features?['callChargesEnabled'] == true;
         _error = null;
@@ -76,6 +78,55 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
   Future<void> _open(Widget screen) async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
     if (mounted) await _load();
+  }
+
+  Widget _worldwideCoverage() {
+    final groups = groupCountriesByContinent(_countries);
+    final continents = groups.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Available worldwide', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 4),
+        Text(
+          _countries.isEmpty
+              ? 'Pulse wallet payments are available worldwide, across every continent.'
+              : 'Google Play Billing, Apple In-App Purchase and web checkout are available in all '
+                  '${_countries.length} countries across $continents continents. '
+                  'Tap a continent to see every country.',
+          style: const TextStyle(color: _muted, fontSize: 12.5, height: 1.35),
+        ),
+        const SizedBox(height: 10),
+        Material(
+          color: Colors.white,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: const BorderSide(color: _border),
+          ),
+          child: _countries.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.all(14),
+                  child: Text(
+                    'No countries returned by the server.',
+                    style: TextStyle(color: _muted),
+                  ),
+                )
+              : Column(
+                  children: [
+                    for (var i = 0; i < groups.length; i++) ...[
+                      if (i > 0) const Divider(height: 1, color: _border),
+                      _ContinentCoverage(
+                        key: ValueKey('wallet-continent-${groups[i]['name']}'),
+                        name: groups[i]['name'] as String,
+                        countries: (groups[i]['countries'] as List).cast<Map<String, dynamic>>(),
+                      ),
+                    ],
+                  ],
+                ),
+        ),
+      ],
+    );
   }
 
   @override
@@ -175,40 +226,7 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
             ),
             const SizedBox(height: 16),
           ],
-          const Text('Launch countries', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 4),
-          const Text(
-            'Google Play Billing, Apple In-App Purchase and web checkout are offered in the countries supported at launch.',
-            style: TextStyle(color: _muted, fontSize: 12.5, height: 1.35),
-          ),
-          const SizedBox(height: 10),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: _border),
-            ),
-            child: _launchCountries.isEmpty
-                ? const Text('No launch countries returned by the server.', style: TextStyle(color: _muted))
-                : Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final country in _launchCountries)
-                        Chip(
-                          visualDensity: VisualDensity.compact,
-                          backgroundColor: const Color(0xFFF5F4FF),
-                          side: const BorderSide(color: Color(0xFFDCD8FF)),
-                          label: Text(
-                            '${country['name'] ?? country['code']} (${country['code'] ?? ''})',
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
-                          ),
-                        ),
-                    ],
-                  ),
-          ),
+          _worldwideCoverage(),
           const SizedBox(height: 18),
           const Text('Wallet features', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
           const SizedBox(height: 10),
@@ -259,6 +277,59 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
             ),
             icon: const Icon(Icons.receipt_long_outlined),
             label: const Text('View transactions'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ContinentCoverage extends StatelessWidget {
+  const _ContinentCoverage({
+    super.key,
+    required this.name,
+    required this.countries,
+  });
+
+  final String name;
+  final List<Map<String, dynamic>> countries;
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        key: PageStorageKey<String>('wallet-continent-expansion-$name'),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+        childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+        leading: const Icon(Icons.public_rounded, size: 20, color: _primary),
+        iconColor: _primary,
+        collapsedIconColor: _muted,
+        title: Text(name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+        subtitle: Text(
+          '${countries.length} countr${countries.length == 1 ? 'y' : 'ies'}',
+          style: const TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w600),
+        ),
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final country in countries)
+                  Chip(
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    backgroundColor: const Color(0xFFF5F4FF),
+                    side: const BorderSide(color: Color(0xFFDCD8FF)),
+                    label: Text(
+                      '${country['name'] ?? country['code']} (${country['code'] ?? ''})',
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ],
       ),

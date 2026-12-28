@@ -13,6 +13,7 @@ import {
   validateGalleryMedia,
   validateImageUrl,
 } from '../src/profile/profile.utils';
+import { CONTINENTS, COUNTRIES } from '../src/profile/profile.constants';
 
 const TINY_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -68,6 +69,34 @@ describe('Relationship option normalisation', () => {
     expect(countryName('NG')).toBe('Nigeria');
     expect(countryName('XX')).toBe('XX');
     expect(countryName(null)).toBeNull();
+  });
+
+  it('lists every country worldwide grouped across all six continents', () => {
+    expect(COUNTRIES).toHaveLength(195);
+    expect(new Set(COUNTRIES.map((c) => c.code)).size).toBe(195);
+    expect(new Set(COUNTRIES.map((c) => c.name)).size).toBe(195);
+    const byContinent = COUNTRIES.reduce<Record<string, number>>((acc, country) => {
+      acc[country.continent] = (acc[country.continent] ?? 0) + 1;
+      return acc;
+    }, {});
+    expect(Object.keys(byContinent).sort()).toEqual([...CONTINENTS].sort());
+    expect(byContinent).toEqual({
+      Africa: 54,
+      Asia: 48,
+      Europe: 44,
+      'North America': 23,
+      'South America': 12,
+      Oceania: 14,
+    });
+    // Countries beyond the original launch list now work in profiles too.
+    expect(normalizeCountry('Japan')).toBe('JP');
+    expect(normalizeCountry('br')).toBe('BR');
+    expect(normalizeCountry('fiji')).toBe('FJ');
+    expect(countryName('JP')).toBe('Japan');
+    expect(COUNTRIES.find((c) => c.code === 'VA')?.continent).toBe('Europe');
+    expect(COUNTRIES.find((c) => c.code === 'PS')?.continent).toBe('Asia');
+    expect(COUNTRIES.find((c) => c.code === 'BR')?.continent).toBe('South America');
+    expect(COUNTRIES.find((c) => c.code === 'FJ')?.continent).toBe('Oceania');
   });
 
   it('normalises gallery privacy values', () => {

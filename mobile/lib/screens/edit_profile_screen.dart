@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../api/pulse_api.dart';
+import '../utils/countries.dart';
+import '../widgets/country_picker_sheet.dart';
 import '../widgets/profile_widgets.dart';
 import 'profile_gallery_screen.dart';
 import 'relationship_status_screen.dart';
@@ -137,28 +139,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     return List<String>.from(_fallbackGenders);
   }
 
-  List<Map<String, String>> get _countries {
+  List<Country> get _countryOptions {
     final raw = _options?['countries'];
     if (raw is List) {
       final values = raw
           .whereType<Map>()
-          .map((c) => {'code': '${c['code']}', 'name': '${c['name']}'})
-          .where((c) => c['code']!.isNotEmpty && c['name']!.isNotEmpty)
+          .map((c) => countryFromMap(Map<String, dynamic>.from(c)))
+          .whereType<Country>()
+          .where((c) => c.code.isNotEmpty && c.name.isNotEmpty)
           .toList();
       if (values.isNotEmpty) return values;
     }
-    return const [
-      {'code': 'US', 'name': 'United States'},
-      {'code': 'GB', 'name': 'United Kingdom'},
-      {'code': 'CA', 'name': 'Canada'},
-      {'code': 'AU', 'name': 'Australia'},
-      {'code': 'NG', 'name': 'Nigeria'},
-      {'code': 'GH', 'name': 'Ghana'},
-      {'code': 'ZA', 'name': 'South Africa'},
-      {'code': 'KE', 'name': 'Kenya'},
-      {'code': 'FR', 'name': 'France'},
-      {'code': 'DE', 'name': 'Germany'},
-    ];
+    return allCountries;
   }
 
   List<String> get _statuses {
@@ -247,13 +239,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _bio.text = (profile['biography'] as String?) ?? '';
     _gender = _canonicalGender(profile['gender'] as String?);
 
-    final countryRaw = (profile['country'] as String?)?.trim().toUpperCase();
+    final countryRaw = (profile['country'] as String?)?.trim();
     final countryCodes = (options['countries'] as List<dynamic>? ?? const [])
         .whereType<Map>()
-        .map((c) => '${c['code']}')
+        .map((c) => '${c['code']}'.toUpperCase())
         .toSet();
-    _country = countryRaw != null && countryRaw.isNotEmpty && (countryCodes.isEmpty || countryCodes.contains(countryRaw))
-        ? countryRaw
+    // Signup stores the full country name while edits store the ISO code;
+    // accept both so an existing profile keeps its country selected.
+    final resolvedCode = countryByCode(countryRaw)?.code ?? countryByName(countryRaw)?.code;
+    _country = resolvedCode != null &&
+            (countryCodes.isEmpty || countryCodes.contains(resolvedCode))
+        ? resolvedCode
         : null;
     final cityRaw = (profile['city'] as String?)?.trim();
     _city = (cityRaw != null && cityRaw.isNotEmpty) ? cityRaw : null;
@@ -751,33 +747,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          DropdownButtonFormField<String>(
+          CountryPickerField(
             key: const ValueKey('edit-country'),
-            initialValue: _country,
-            isExpanded: true,
-            menuMaxHeight: 320,
-            decoration: const InputDecoration(
-              labelText: 'Country',
-              border: OutlineInputBorder(),
-            ),
-            hint: const Text('Select country'),
-            items: _countries
-                .map(
-                  (country) => DropdownMenuItem<String>(
-                    value: country['code'],
-                    child: Text(country['name']!),
-                  ),
-                )
-                .toList(),
-            onChanged: _saving
-                ? null
-                : (value) {
-                    setState(() {
-                      _country = value;
-                      final known = _citiesFor(value);
-                      if (_city != null && !known.contains(_city)) _city = null;
-                    });
-                  },
+            value: _country,
+            countries: _countryOptions,
+            enabled: !_saving,
+            onSelected: (country) {
+              setState(() {
+                _country = country.code;
+                final known = _citiesFor(country.code);
+                if (_city != null && !known.contains(_city)) _city = null;
+              });
+            },
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(

@@ -1088,8 +1088,16 @@ describe('PaymentGatewaysService', () => {
       'GOOGLE_PLAY_SERVICE_ACCOUNT_JSON',
     );
     expect(result.methods.find((m) => m.id === 'app_store')?.setupHint).toContain('APPLE_PRIVATE_KEY');
-    expect(result.launchCountries).toHaveLength(10);
+    expect(result.launchCountries).toHaveLength(195);
+    expect(new Set(result.launchCountries.map((c) => c.code)).size).toBe(195);
     expect(result.launchCountries.map((c) => c.code)).toContain('NG');
+    expect(result.launchCountries.find((c) => c.code === 'JP')).toMatchObject({
+      name: 'Japan',
+      continent: 'Asia',
+    });
+    expect(new Set(result.launchCountries.map((c) => c.continent))).toEqual(
+      new Set(['Africa', 'Asia', 'Europe', 'North America', 'South America', 'Oceania']),
+    );
     expect(() => service.assertStripeReady()).toThrow(ServiceUnavailableException);
     expect(() => service.assertGooglePlayReady()).toThrow(ServiceUnavailableException);
     expect(() => service.assertAppleReady()).toThrow(ServiceUnavailableException);

@@ -485,7 +485,7 @@ Live rooms are audio/video-less stage rooms: viewers see the room state and real
 
 ## Module 10 — Coins & Wallet (Backend + Mobile, Pages 39–42)
 
-Coin wallet, real ledger-backed rewards, server-priced coin packages, unified transactions and launch-country payment methods. Everything is backed by real API data: no fake payment success, no client-side coin credits, and unconfigured providers report their real status and setup hint.
+Coin wallet, real ledger-backed rewards, server-priced coin packages, unified transactions and worldwide payment methods covering all 195 countries across six continents (Africa, Asia, Europe, North America, South America, Oceania). Everything is backed by real API data: no fake payment success, no client-side coin credits, and unconfigured providers report their real status and setup hint.
 
 ### Pages & screens
 
@@ -494,7 +494,7 @@ Coin wallet, real ledger-backed rewards, server-priced coin packages, unified tr
 | 39 | Wallet Dashboard | `mobile/lib/screens/wallet_dashboard_screen.dart` | Real coin balance, claimable daily/weekly rewards (real ledger claim with idempotent response), recent wallet activity with status/reference, shortcuts to Buy Coins, Transactions and Payment Methods, pull-to-refresh. Reachable from Profile → **Coins & wallet**. |
 | 40 | Buy Coins | `mobile/lib/screens/buy_coins_screen.dart` | Server-priced Starter, Standard, Premium and VIP packages with USD price, base coins, bonus and total coins. Web opens a real Stripe Checkout session; Android starts Google Play Billing; iOS starts Apple In-App Purchase. Coins are shown only after the backend verifies payment. Pending web orders show **Open Stripe Checkout** + **Check payment status** and auto-resume on return; failed store verification keeps a **Retry verification** button. |
 | 41 | Transactions | `mobile/lib/screens/wallet_transactions_screen.dart` (also reused in `gift_history_screen.dart` Transactions tab and `mobile/lib/widgets/wallet_widgets.dart`) | Unified history: coin purchases, gifts sent/received, rewards, refunds, and call charges. Filters come from the server; **Call charges** is hidden unless `features.callChargesEnabled` is `true` (with an honest note that call charging is not enabled yet). Each row shows payment status; paid rows show amount and balance after, while unpaid purchase rows are shown as **Not credited**. Details sheet exposes package, provider, reference, reward period, failure reason, copy-reference and pending Stripe Checkout link. |
-| 42 | Payment Methods | `mobile/lib/screens/payment_methods_screen.dart` | Google Play Billing, Apple In-App Purchase and web Stripe Checkout cards with real server `configured` status, reasons and env setup hints, launch countries, billing-choice note and wallet feature flags. Never labels an unconfigured provider as ready. |
+| 42 | Payment Methods | `mobile/lib/screens/payment_methods_screen.dart` | Google Play Billing, Apple In-App Purchase and web Stripe Checkout cards with real server `configured` status, reasons and env setup hints, worldwide country coverage grouped into expandable continent sections (195 countries across six continents), billing-choice note and wallet feature flags. Never labels an unconfigured provider as ready. |
 
 Supporting mobile code:
 
@@ -503,6 +503,7 @@ Supporting mobile code:
 - `mobile/lib/utils/wallet_platform*.dart` — opens the Stripe Checkout URL in a web browser tab (only http/https accepted).
 - `mobile/lib/api/pulse_api.dart` — `getWalletDashboard`, `getWalletStore`, `getCoinPackages`, `getPaymentMethods`, `claimWalletReward`, `createCoinPurchase`, `completeGooglePlayPurchase`, `completeAppStorePurchase`, `getCoinPurchase` and existing `getWalletTransactions`.
 - `mobile/lib/widgets/wallet_widgets.dart` — balance card, reward card, package card, status chip, notice banner, unified transaction tile, payment-method card, empty/error states.
+- `mobile/lib/utils/countries.dart` and `mobile/lib/widgets/country_picker_sheet.dart` — worldwide country catalogue (195 countries across six continents), continent grouping helper, and the searchable continent-grouped country picker used by registration, profile setup, edit profile and wallet coverage.
 
 ### Backend APIs (JWT, `/api`)
 
@@ -510,9 +511,9 @@ Supporting mobile code:
 | --- | --- | --- |
 | `GET` | `/api/wallet` | Legacy balance endpoint (`{ balance }`), unchanged for compatibility. |
 | `GET` | `/api/wallet/dashboard` | Page 39: `{ balance, walletUpdatedAt, rewards: { items, availableCount, availableCoins }, recentTransactions, recentTotal, features: { callChargesEnabled } }`. Reward items carry `id`, `title`, `description`, `coins`, `cadence` (`daily`/`weekly`), `period`, `status`, `claimed`, `claimable`, `claimedAt`, `nextAvailableAt`. |
-| `GET` | `/api/wallet/packages` | Server-owned packages (with `priceLabel` formatted from cents), `currency: USD`, note and `launchCountries`. |
+| `GET` | `/api/wallet/packages` | Server-owned packages (with `priceLabel` formatted from cents), `currency: USD`, note and `launchCountries` (all 195 countries, each `{ code, name, continent }`). |
 | `GET` | `/api/wallet/store` | Page 40/42 combined payload: `balance`, `packages`, `currency`, notes, `methods` (same shape as payment methods), `launchCountries`, `features`. |
-| `GET` | `/api/wallet/payment-methods` | Page 42: `methods` (Google Play, App Store, web gateway) with `configured`, `status` (`ready`/`not_configured`), `reason`, `setupHint`; `launchCountries`; `note`; `features.callChargesEnabled`. |
+| `GET` | `/api/wallet/payment-methods` | Page 42: `methods` (Google Play, App Store, web gateway) with `configured`, `status` (`ready`/`not_configured`), `reason`, `setupHint`; `launchCountries` (all 195 countries with `continent`); `note`; `features.callChargesEnabled`. |
 | `POST` | `/api/wallet/rewards/:rewardId/claim` | Claims `daily` (10 coins once per UTC day) or `weekly` (50 coins once per ISO week). Real atomic ledger entry (`type: REWARD`) with idempotency key `reward:<id>:<period>`. Replaying returns `{ claimed: false, alreadyClaimed: true, coins: 0, balance }`; the balance never increases twice. Unknown ids return 400. |
 | `POST` | `/api/wallet/purchases` | `{ packageId, provider: "WEB_GATEWAY" }` starts a real Stripe Checkout session and returns `{ purchase, checkoutUrl, balance }`. Missing Stripe credentials return **503** before any order row is created. Passing `GOOGLE_PLAY`/`APP_STORE` is rejected here — those providers must use their verification endpoints below. |
 | `POST` | `/api/wallet/purchases/google-play` | `{ packageId, purchaseToken, productId? }`. Verifies product match, verifies and consumes the purchase with the Google Play Android Publisher API (OAuth service account), then credits coins transactionally. Duplicate tokens are idempotent (`alreadyProcessed: true`) and owner-checked. Missing credentials return **503** before verification/credit. |
@@ -535,7 +536,7 @@ Non-payment responses use standard Nest status codes with explicit error message
 
 Packages live in `backend/src/wallet/wallet.constants.ts`; clients only send a `packageId`, and the server decides coins, bonus, price and provider product id. Google Play and the App Store charge in local currency using their store price tiers (configure the same four consumable product ids in Play Console and App Store Connect); web checkout charges the USD amount through Stripe. Seed accounts start with `nova` = 250 coins, `kai` = 100 coins, and `test001`–`test498` = 0 coins; test passwords stay `Pulse!123`.
 
-### Payment methods & launch countries
+### Payment methods & worldwide coverage
 
 | Method id | Provider | Platform | Verification |
 | --- | --- | --- | --- |
@@ -543,7 +544,7 @@ Packages live in `backend/src/wallet/wallet.constants.ts`; clients only send a `
 | `app_store` | `APP_STORE` | iOS app | Transaction id / JWS receipt verified via App Store Server API, then StoreKit transaction is finished by the app. |
 | `web_gateway` | `WEB_GATEWAY` | Web | Stripe Checkout session + signed Stripe webhook. |
 
-Launch countries (from `backend/src/profile/profile.constants.ts`): **United States (US), United Kingdom (GB), Canada (CA), Australia (AU), Nigeria (NG), Ghana (GH), South Africa (ZA), Kenya (KE), France (FR), Germany (DE)**.
+Worldwide coverage: all **195 countries** from `backend/src/profile/profile.constants.ts` (193 UN member states plus Palestine and Vatican City), grouped by continent in UN geoscheme order — **Africa (54), Asia (48), Europe (44), North America (23), South America (12), Oceania (14)**. The same `COUNTRIES` list powers `GET /api/wallet/packages`, `GET /api/wallet/store`, `GET /api/wallet/payment-methods` (as `launchCountries: [{ code, name, continent }]`), `GET /api/profile/options` and registration/profile country validation, so every country worldwide can be selected at signup, in Edit Profile and in Payment Methods. The picker is searchable by country name, ISO code or continent. `CITIES_BY_COUNTRY` still seeds common cities for the original 10 countries; other countries accept a free-form city/location.
 
 ### Provider configuration (`backend/.env`)
 

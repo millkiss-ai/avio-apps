@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/pulse_api.dart';
+import '../widgets/country_picker_sheet.dart';
 import 'auth_screen.dart';
 import 'email_verification_screen.dart';
 import 'main_shell.dart';
@@ -285,21 +286,11 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               onChanged: (value) => setState(() => _gender = value ?? 'Female'),
             ),
             const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              initialValue: _country,
-              decoration: const InputDecoration(
-                labelText: 'Country',
-                border: OutlineInputBorder(),
-              ),
-              items: const [
-                DropdownMenuItem(value: 'United States', child: Text('United States')),
-                DropdownMenuItem(value: 'United Kingdom', child: Text('United Kingdom')),
-                DropdownMenuItem(value: 'Nigeria', child: Text('Nigeria')),
-                DropdownMenuItem(value: 'Ghana', child: Text('Ghana')),
-                DropdownMenuItem(value: 'Canada', child: Text('Canada')),
-                DropdownMenuItem(value: 'Australia', child: Text('Australia')),
-              ],
-              onChanged: (value) => setState(() => _country = value ?? 'United States'),
+            CountryPickerField(
+              key: const ValueKey('signup-country'),
+              value: _country,
+              enabled: !_loading,
+              onSelected: (country) => setState(() => _country = country.name),
             ),
             CheckboxListTile(
               value: _terms,
@@ -553,20 +544,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
               onChanged: (value) => setState(() => _language = value ?? 'English'),
             ),
             const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              initialValue: _country,
-              decoration: const InputDecoration(
-                labelText: 'Country',
-                border: OutlineInputBorder(),
-              ),
-              items: const [
-                DropdownMenuItem(value: 'United States', child: Text('United States')),
-                DropdownMenuItem(value: 'United Kingdom', child: Text('United Kingdom')),
-                DropdownMenuItem(value: 'Nigeria', child: Text('Nigeria')),
-                DropdownMenuItem(value: 'Ghana', child: Text('Ghana')),
-                DropdownMenuItem(value: 'Canada', child: Text('Canada')),
-              ],
-              onChanged: (value) => setState(() => _country = value ?? 'United States'),
+            CountryPickerField(
+              key: const ValueKey('profile-country'),
+              value: _country,
+              onSelected: (country) => setState(() => _country = country.name),
             ),
             const SizedBox(height: 12),
             TextField(
