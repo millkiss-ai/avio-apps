@@ -18,6 +18,8 @@ enum TransactionType {
   COIN_PURCHASE
   GIFT_SENT
   GIFT_RECEIVED
+  CALL_CHARGE
+  REWARD
   WITHDRAWAL
   REFUND
   SUBSCRIPTION
@@ -67,6 +69,7 @@ model User {
   giftsSent        GiftSend[]   @relation("giftSender")
   giftsReceived    GiftSend[]   @relation("giftRecipient")
   liveRoomsHosted  LiveRoom[]   @relation("liveHost")
+  coinPurchases    CoinPurchase[]
 
   @@index([country])
   @@index([lastActiveAt])
@@ -409,6 +412,51 @@ model Wallet {
   updatedAt DateTime      @updatedAt
   user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   entries   LedgerEntry[]
+}
+
+enum PaymentProvider {
+  GOOGLE_PLAY
+  APP_STORE
+  WEB_GATEWAY
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+  REFUNDED
+}
+
+/// One coin-package purchase (Module 10, Pages 40-42). Web purchases start
+/// PENDING at Stripe Checkout and become PAID only from a signed Stripe
+/// webhook; Google Play / App Store purchases are recorded as PAID only after
+/// server-side verification. The coin credit and ledger entry are written in
+/// the same transaction as the status change, keyed for idempotency.
+model CoinPurchase {
+  id            String          @id @default(cuid())
+  userId        String
+  packageId     String
+  packageName   String
+  coins         Int
+  bonusCoins    Int             @default(0)
+  totalCoins    Int
+  priceCents    Int
+  currency      String          @default("USD")
+  provider      PaymentProvider
+  status        PaymentStatus   @default(PENDING)
+  reference     String          @unique
+  providerRef   String?         @unique
+  checkoutUrl   String?
+  failureReason String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  paidAt        DateTime?
+  refundedAt    DateTime?
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([status])
 }
 
 model LedgerEntry {

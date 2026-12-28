@@ -11,7 +11,15 @@ async function bootstrap() {
   // our own parsers requires turning Nest's default 100 kb parser off.
   const app = await NestFactory.create(AppModule, { bodyParser: false });
   const http = app.getHttpAdapter().getInstance();
-  http.use(json({ limit: '20mb' }));
+  http.use(
+    json({
+      limit: '20mb',
+      // Keep the raw body for signature-verified webhooks (Stripe, Module 10).
+      verify: (req: any, _res, buf) => {
+        req.rawBody = Buffer.from(buf);
+      },
+    }),
+  );
   http.use(urlencoded({ extended: true, limit: '20mb' }));
   app.setGlobalPrefix('api');
   app.use(helmet());

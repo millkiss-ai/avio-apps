@@ -417,7 +417,7 @@ Navigation: Profile → **Gift store / Gift history / Received gifts**; another 
 - **Ordering:** verified gifts are returned cheapest → most expensive (ties by name); unverified gifts are always placed at the end so unconfirmed prices never mix into the verified price order.
 - **Verification:** every gift records `verified`, `verificationStatus` (`verified` / `conflicting` / `retired` / `unlisted`), `verificationNote`, and the public `sources` checked. Verified prices are cross-checked on at least two current public catalogues (Livecade live gift list, TokConnect, GetLikes, ScrollPlay, TikPlay, BeetGames, RevenueLab). TikTok has no official public price API, prices vary by region, and the coin count in the TikTok app is always final — so future changes should be re-checked against current trackers.
 - **Flagged instead of guessed:** **Baby Lion** has no confirmed price or icon (`priceCoins: null`, `unlisted`); **Rocket** has conflicting prices (5 coins in current live catalogues vs 15,000/20,000 in other trackers, `conflicting`); **Drama Queen** is missing from current live catalogues and marked retired at its last widely reported 5,000 coins. Flagged gifts are shown in the catalogue with an "Unverified" badge and explanation in the app, and the backend refuses to send them (`400`) until their price is verified.
-- **Icons & animations:** real TikTok gift icons are bundled in `mobile/assets/gifts/<code>.webp` (47 files; Baby Lion and Drama Queen have no verified official icon and fall back to their emoji with an Unverified badge). The Money Gun icon is Pulse-branded (Pulse wordmark on the gun and a pulse-line symbol on the banknote instead of TikTok branding). `animated: true` marks gifts priced 100+ coins, which get a full-screen animated effect in live rooms (Module 10). `priceCoins` is never guessed.
+- **Icons & animations:** real TikTok gift icons are bundled in `mobile/assets/gifts/<code>.webp` (47 files; Baby Lion and Drama Queen have no verified official icon and fall back to their emoji with an Unverified badge). The Money Gun icon is Pulse-branded (Pulse wordmark on the gun and a pulse-line symbol on the banknote instead of TikTok branding). `animated: true` marks gifts priced 100+ coins, which get a full-screen animated effect in live rooms (Module 10A). `priceCoins` is never guessed.
 - **Updating for new TikTok gifts:** add/edit the entry in `RAW_GIFTS` in `backend/src/gifts/gifts.constants.ts`, cross-check the price on two current public catalogues (or set `verified: false` plus a note), drop the icon into `mobile/assets/gifts/<code>.webp` and set `icon`, then run `npm test` in `backend/` (tests enforce ordering, required gifts, verification metadata and that bundled icon files exist).
 
 ### Gift APIs (JWT, `/api`)
@@ -426,10 +426,10 @@ Navigation: Profile → **Gift store / Gift history / Received gifts**; another 
 | --- | --- | --- |
 | `GET` | `/api/gifts/catalog?category=&q=` | Catalogue metadata + categories + sorted items. Optional category filter (`popular`, `love`, `animals`, `fantasy`, `luxury`, `fanclub`) and case-insensitive search (`q`, matches names, category labels and descriptions; every word must match). Returns `version`, `checkedAt`, `priceSourceNote`, `references`, `verifiedCount`, `unverifiedCount`, `total`, `count`, `query`, `sort: "price_asc"`. |
 | `GET` | `/api/gifts/balance` | Current coin balance (creates a wallet record on first access). |
-| `POST` | `/api/gifts/send` | Send a gift: `{ recipientId, giftCode }` (plus optional `liveRoomId` for Module 10 live rooms). Atomically debits sender / credits recipient by the gift's exact TikTok coin price, writes `GIFT_SENT` + `GIFT_RECEIVED` ledger entries, and returns the new sender balance. Rejects self-send, missing recipient/gift, unverified-price gifts, and insufficient coins. |
+| `POST` | `/api/gifts/send` | Send a gift: `{ recipientId, giftCode }` (plus optional `liveRoomId` for Module 10A live rooms). Atomically debits sender / credits recipient by the gift's exact TikTok coin price, writes `GIFT_SENT` + `GIFT_RECEIVED` ledger entries, and returns the new sender balance. Rejects self-send, missing recipient/gift, unverified-price gifts, and insufficient coins. |
 | `GET` | `/api/gifts/received?take=&skip=` | Gifts received by the signed-in user (sender, gift with icon/price/animation metadata, date). |
 | `GET` | `/api/gifts/history?type=all|sent|received&take=&skip=` | Sent/received gift history with counts and balance. |
-| `GET` | `/api/wallet/transactions?type=ALL|GIFT_SENT|GIFT_RECEIVED|COIN_PURCHASE&take=&skip=` | Wallet transaction records (ledger) including gift counterparty/gift details. |
+| `GET` | `/api/wallet/transactions?type=ALL|COIN_PURCHASE|GIFT_SENT|GIFT_RECEIVED|REWARD|REFUND|CALL_CHARGE&take=&skip=` | Unified wallet transactions (ledger entries plus unpaid coin-purchase rows). See Module 10 — Coins & Wallet below. |
 
 ### Schema
 
@@ -438,7 +438,9 @@ Navigation: Profile → **Gift store / Gift history / Received gifts**; another 
 - Coin movement is transactional: wallet debit/credit + `GiftSend` + paired `LedgerEntry` rows (`GIFT_SENT` / `GIFT_RECEIVED`) are committed together.
 
 
-## Module 10 — LIVE Rooms & Live Gifts (Backend + Mobile)
+## Module 10A — LIVE Rooms & Live Gifts (Backend + Mobile)
+
+> The LIVE module was originally delivered as Module 10. It is labelled 10A here because the newer Module 10 is **Coins & Wallet** (see the next section).
 
 TikTok-style LIVE rooms with real-time gift animations for everyone watching.
 
@@ -480,3 +482,109 @@ Connect to the existing gateway with the access token (same as chat). `live:join
 | Realtime client | `mobile/lib/api/chat_socket.dart` | `ChatRealtime` exposes `liveGifts`, `liveViewers`, `liveEnded`, `joinLiveRoom` (acknowledged with timeout), `leaveLiveRoom`, and re-subscribes to joined live rooms on reconnect. `PulseApi` adds `getLiveRooms`, `createLiveRoom`, `getLiveRoom`, `endLiveRoom`; `sendGift` accepts `liveRoomId`. |
 
 Live rooms are audio/video-less stage rooms: viewers see the room state and real-time animated gift effects (no fake camera feed or fake viewer numbers — viewer counts come from real connected sockets). Live notifications are surfaced by the 12s polling in the room browser rather than a push service.
+
+## Module 10 — Coins & Wallet (Backend + Mobile, Pages 39–42)
+
+Coin wallet, real ledger-backed rewards, server-priced coin packages, unified transactions and launch-country payment methods. Everything is backed by real API data: no fake payment success, no client-side coin credits, and unconfigured providers report their real status and setup hint.
+
+### Pages & screens
+
+| Page | Screen | Flutter files | What it does |
+| --- | --- | --- | --- |
+| 39 | Wallet Dashboard | `mobile/lib/screens/wallet_dashboard_screen.dart` | Real coin balance, claimable daily/weekly rewards (real ledger claim with idempotent response), recent wallet activity with status/reference, shortcuts to Buy Coins, Transactions and Payment Methods, pull-to-refresh. Reachable from Profile → **Coins & wallet**. |
+| 40 | Buy Coins | `mobile/lib/screens/buy_coins_screen.dart` | Server-priced Starter, Standard, Premium and VIP packages with USD price, base coins, bonus and total coins. Web opens a real Stripe Checkout session; Android starts Google Play Billing; iOS starts Apple In-App Purchase. Coins are shown only after the backend verifies payment. Pending web orders show **Open Stripe Checkout** + **Check payment status** and auto-resume on return; failed store verification keeps a **Retry verification** button. |
+| 41 | Transactions | `mobile/lib/screens/wallet_transactions_screen.dart` (also reused in `gift_history_screen.dart` Transactions tab and `mobile/lib/widgets/wallet_widgets.dart`) | Unified history: coin purchases, gifts sent/received, rewards, refunds, and call charges. Filters come from the server; **Call charges** is hidden unless `features.callChargesEnabled` is `true` (with an honest note that call charging is not enabled yet). Each row shows payment status; paid rows show amount and balance after, while unpaid purchase rows are shown as **Not credited**. Details sheet exposes package, provider, reference, reward period, failure reason, copy-reference and pending Stripe Checkout link. |
+| 42 | Payment Methods | `mobile/lib/screens/payment_methods_screen.dart` | Google Play Billing, Apple In-App Purchase and web Stripe Checkout cards with real server `configured` status, reasons and env setup hints, launch countries, billing-choice note and wallet feature flags. Never labels an unconfigured provider as ready. |
+
+Supporting mobile code:
+
+- `mobile/lib/utils/wallet_helpers.dart` — purchase-channel resolution (`web`, `googlePlay`, `appStore`, `unsupported`), labels/colors, package formatting, transaction title/details/amount (unpaid purchases never counted as credited), filter visibility and date formatting.
+- `mobile/lib/utils/coin_billing.dart`, `coin_billing_factory_native.dart`, `coin_billing_factory_stub.dart` — `in_app_purchase ^3.3.2` wrapper for Android/iOS; web/desktop uses an honest stub. Android buys consumables with `autoConsume: false` (the server consumes the token after verification); iOS calls `completePurchase` only after the server credits the coins.
+- `mobile/lib/utils/wallet_platform*.dart` — opens the Stripe Checkout URL in a web browser tab (only http/https accepted).
+- `mobile/lib/api/pulse_api.dart` — `getWalletDashboard`, `getWalletStore`, `getCoinPackages`, `getPaymentMethods`, `claimWalletReward`, `createCoinPurchase`, `completeGooglePlayPurchase`, `completeAppStorePurchase`, `getCoinPurchase` and existing `getWalletTransactions`.
+- `mobile/lib/widgets/wallet_widgets.dart` — balance card, reward card, package card, status chip, notice banner, unified transaction tile, payment-method card, empty/error states.
+
+### Backend APIs (JWT, `/api`)
+
+| Method | Endpoint | Notes |
+| --- | --- | --- |
+| `GET` | `/api/wallet` | Legacy balance endpoint (`{ balance }`), unchanged for compatibility. |
+| `GET` | `/api/wallet/dashboard` | Page 39: `{ balance, walletUpdatedAt, rewards: { items, availableCount, availableCoins }, recentTransactions, recentTotal, features: { callChargesEnabled } }`. Reward items carry `id`, `title`, `description`, `coins`, `cadence` (`daily`/`weekly`), `period`, `status`, `claimed`, `claimable`, `claimedAt`, `nextAvailableAt`. |
+| `GET` | `/api/wallet/packages` | Server-owned packages (with `priceLabel` formatted from cents), `currency: USD`, note and `launchCountries`. |
+| `GET` | `/api/wallet/store` | Page 40/42 combined payload: `balance`, `packages`, `currency`, notes, `methods` (same shape as payment methods), `launchCountries`, `features`. |
+| `GET` | `/api/wallet/payment-methods` | Page 42: `methods` (Google Play, App Store, web gateway) with `configured`, `status` (`ready`/`not_configured`), `reason`, `setupHint`; `launchCountries`; `note`; `features.callChargesEnabled`. |
+| `POST` | `/api/wallet/rewards/:rewardId/claim` | Claims `daily` (10 coins once per UTC day) or `weekly` (50 coins once per ISO week). Real atomic ledger entry (`type: REWARD`) with idempotency key `reward:<id>:<period>`. Replaying returns `{ claimed: false, alreadyClaimed: true, coins: 0, balance }`; the balance never increases twice. Unknown ids return 400. |
+| `POST` | `/api/wallet/purchases` | `{ packageId, provider: "WEB_GATEWAY" }` starts a real Stripe Checkout session and returns `{ purchase, checkoutUrl, balance }`. Missing Stripe credentials return **503** before any order row is created. Passing `GOOGLE_PLAY`/`APP_STORE` is rejected here — those providers must use their verification endpoints below. |
+| `POST` | `/api/wallet/purchases/google-play` | `{ packageId, purchaseToken, productId? }`. Verifies product match, verifies and consumes the purchase with the Google Play Android Publisher API (OAuth service account), then credits coins transactionally. Duplicate tokens are idempotent (`alreadyProcessed: true`) and owner-checked. Missing credentials return **503** before verification/credit. |
+| `POST` | `/api/wallet/purchases/app-store` | `{ packageId, transactionId?, receipt? }`. Resolves the transaction id (from payload or JWS receipt), verifies it with the App Store Server API (ES256 developer token), checks bundle/product/quantity/revocation, then credits coins transactionally. Duplicates are idempotent and owner-checked. Missing credentials return **503**. |
+| `GET` | `/api/wallet/purchases/:idOrReference` | Purchase status lookup for polling/returning from Stripe Checkout; includes `checkoutUrl` only while the web order is `PENDING`. Returns 404 for unknown or other users' orders. |
+| `GET` | `/api/wallet/transactions?type=&take=&skip=` | Unified, paged history: `{ balance, type, take, skip, total, hasMore, filters, features, items }`. `type` is `ALL`, `COIN_PURCHASE`, `GIFT_SENT`, `GIFT_RECEIVED`, `REWARD`, `REFUND` or `CALL_CHARGE`; invalid types return 400. `items` combine ledger entries (`source: "ledger"`) and unpaid orders (`source: "purchase"`, status `PENDING`/`FAILED`/`CANCELLED`, never credited) sorted newest first. Entries include `status`, `reference`, `provider`, `purchase`, `gift`, `reward` and `counterparty`. |
+| `POST` | `/api/wallet/webhooks/stripe` | Stripe webhook (raw body + `Stripe-Signature` verified with `STRIPE_WEBHOOK_SECRET`). Handles `checkout.session.completed` / `checkout.session.async_payment_succeeded` (only when `payment_status` is `paid`; amount/currency/session id are checked against the purchase), `checkout.session.async_payment_failed` (marks `FAILED`), `checkout.session.expired` (marks `CANCELLED`), and full `charge.refunded` events (marks `REFUNDED`, reverses credited coins via a `REFUND` ledger entry, idempotently; partial refunds are ignored with an explicit `handled: false` reason). Missing secret → 503; bad signature → 400. |
+| `POST` | `/api/wallet/provider-webhook` | Legacy generic HMAC webhook retained for older integrations (`PAYMENT_WEBHOOK_SECRET`). |
+
+Non-payment responses use standard Nest status codes with explicit error messages; sensitive credential values are never returned to the client, only the **names** of missing env variables in `setupHint`.
+
+### Coin packages (server-owned, USD list price)
+
+| Package id | Name | Base coins | Bonus | Total credited | Price | Store product id |
+| --- | --- | --- | --- | --- | --- | --- |
+| `starter` | Starter package | 100 | 0 | 100 | `$0.99` | `pulse_coins_starter` |
+| `standard` (most popular) | Standard package | 500 | 50 | 550 | `$4.99` | `pulse_coins_standard` |
+| `premium` | Premium package | 1,200 | 180 | 1,380 | `$9.99` | `pulse_coins_premium` |
+| `vip` | VIP package | 6,500 | 1,300 | 7,800 | `$49.99` | `pulse_coins_vip` |
+
+Packages live in `backend/src/wallet/wallet.constants.ts`; clients only send a `packageId`, and the server decides coins, bonus, price and provider product id. Google Play and the App Store charge in local currency using their store price tiers (configure the same four consumable product ids in Play Console and App Store Connect); web checkout charges the USD amount through Stripe. Seed accounts start with `nova` = 250 coins, `kai` = 100 coins, and `test001`–`test498` = 0 coins; test passwords stay `Pulse!123`.
+
+### Payment methods & launch countries
+
+| Method id | Provider | Platform | Verification |
+| --- | --- | --- | --- |
+| `google_play` | `GOOGLE_PLAY` | Android app | Purchase token verified and consumed via Google Play Android Publisher API. |
+| `app_store` | `APP_STORE` | iOS app | Transaction id / JWS receipt verified via App Store Server API, then StoreKit transaction is finished by the app. |
+| `web_gateway` | `WEB_GATEWAY` | Web | Stripe Checkout session + signed Stripe webhook. |
+
+Launch countries (from `backend/src/profile/profile.constants.ts`): **United States (US), United Kingdom (GB), Canada (CA), Australia (AU), Nigeria (NG), Ghana (GH), South Africa (ZA), Kenya (KE), France (FR), Germany (DE)**.
+
+### Provider configuration (`backend/.env`)
+
+Copy the names from `backend/.env.example`; leave a provider blank to keep it disabled (the API and UI report it as not configured with setup hints, and purchase attempts fail with 503 instead of faking success).
+
+| Provider | Variables | Notes |
+| --- | --- | --- |
+| Web checkout | `WEB_APP_URL`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Create a Stripe Checkout webhook to `POST /api/wallet/webhooks/stripe` with `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired` and `charge.refunded`. For local testing use Stripe CLI, e.g. `stripe listen --forward-to localhost:3000/api/wallet/webhooks/stripe` and put the printed `whsec_...` in `STRIPE_WEBHOOK_SECRET`. `WEB_APP_URL` is used for the success/cancel return URLs. |
+| Android | `GOOGLE_PLAY_PACKAGE_NAME`, `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Create a Google Cloud service account, grant it financial data + order management access in Play Console → Users and permissions, enable the Google Play Android Developer API, and paste the service-account JSON (raw or base64). Create the four consumable products listed above. |
+| iOS | `APPLE_BUNDLE_ID`, `APPLE_ISSUER_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_IAP_ENVIRONMENT` | Use an App Store Server API key (.p8) from App Store Connect → Users and Access → Integrations. `APPLE_IAP_ENVIRONMENT` defaults to `Production`; use `Sandbox` for TestFlight/sandbox. Create the same four consumable product ids. |
+| Legacy webhook (optional) | `PAYMENT_WEBHOOK_SECRET` | Only for the legacy `POST /api/wallet/provider-webhook`. |
+
+After editing `.env`, restart the API. `GET /api/wallet/payment-methods` and the Payment Methods screen then reflect the live configuration.
+
+### Schema & migration
+
+- Prisma enums: `TransactionType` gained `REWARD` and `CALL_CHARGE`; new `PaymentProvider` (`GOOGLE_PLAY`, `APP_STORE`, `WEB_GATEWAY`), `PaymentStatus` (`PENDING`, `PAID`, `FAILED`, `CANCELLED`, `REFUNDED`).
+- New model `CoinPurchase`: owner, package snapshot (id/name/coins/bonus/total/price/currency), provider, unique `providerRef` (Stripe session id or `google:<token>` / `apple:<transactionId>`), unique `reference`, status, `checkoutUrl`, `failureReason`, timestamps (`paidAt`, `refundedAt`).
+- Migration: `backend/prisma/migrations/20261227055325_coin_wallet`.
+- Ledger remains the source of truth for credited coins: purchases write a `COIN_PURCHASE` ledger entry only after verified payment, refunds write a negative `REFUND` entry, rewards write a `REWARD` entry with a unique idempotency key. Wallet + ledger writes run in the same database transaction.
+
+### Honest limitations
+
+- **Call charging is not enabled yet.** `CallsService` does not debit coins for calls; the API exposes `features.callChargesEnabled = false` and the `CALL_CHARGE` filter type for forward compatibility. The Transactions screen hides the Call charges filter until the server flag is true and shows a note explaining that no call charges are recorded yet.
+- **No payment credentials are committed.** Without real Stripe, Google Play or App Store credentials (and store-console products), purchases return honest 503/`not_configured` errors; rewards and browsing work live.
+- **Native store billing requires a real Android/iOS build** signed into the store; the web/desktop builds use an honest "in-app purchases are only available in the Android and iOS apps" stub. Store prices may differ from the USD reference list price because Apple/Google use local price tiers.
+- **Stripe confirmation is webhook-driven.** A web purchase is credited only after Stripe calls the signed webhook; if the webhook is not configured/reachable (e.g. local dev without `stripe listen`), the order stays `PENDING` until the `checkout.session.expired` event or manual investigation. The UI never credits coins locally.
+- Store purchases are verified server-side before crediting; a failed verification keeps the purchase available for **Retry verification** and never credits coins. If the app is killed between store payment and backend verification, the store's unconsumed/unfinished purchase remains for recovery via the store flows; there is no fake local credit.
+
+### Verification
+
+```powershell
+cd backend
+npm test -- --runInBand   # 11 suites, 148 tests (24 wallet tests)
+npm run build
+
+cd ..\mobile
+flutter test              # 86 tests (wallet helpers + wallet widget smoke tests)
+flutter analyze
+flutter build web --release
+```
+
+Local API checks against seeded accounts (`nova` 250 coins, `kai` 100 coins, `test001` 0 coins; password `Pulse!123`) confirm dashboards, packages, payment-method status, transactions filters, 400s, 503s for unconfigured providers, and idempotent reward claims; test reward rows on a throwaway test account should be reverted if you need the seeded balances to stay untouched.
+
