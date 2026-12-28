@@ -65,6 +65,12 @@ model User {
   profileViewsGiven    ProfileView[] @relation("profileViewer")
   messageReactions MessageReaction[]
   messageDeletions MessageDeletion[]
+  auditLogs       AuditLog[]      @relation("adminAuditLogs")
+  matchesA        Match[]         @relation("matchA")
+  matchesB        Match[]         @relation("matchB")
+  friendsA        Friendship[]    @relation("friendA")
+  friendsB        Friendship[]    @relation("friendB")
+  userPreference  UserPreference?
   sentBlocks       Block[]      @relation("blocker")
   receivedBlocks   Block[]      @relation("blocked")
   sentReports      Report[]     @relation("reportReporter")
@@ -727,4 +733,57 @@ model SupportTicket {
 
   @@index([userId, createdAt])
   @@index([status])
+}
+
+model Gift {
+  id          String   @id @default(cuid())
+  name        String
+  category    String
+  priceCoins  Int
+  imageUrl    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  adminId   String
+  action    String
+  target    String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+  admin     User     @relation("adminAuditLogs", fields: [adminId], references: [id], onDelete: Cascade)
+  @@index([adminId, createdAt])
+}
+
+model Match {
+  id        String   @id @default(cuid())
+  userAId   String
+  userBId   String
+  score     Float    @default(0)
+  createdAt DateTime @default(now())
+  userA     User     @relation("matchA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB     User     @relation("matchB", fields: [userBId], references: [id], onDelete: Cascade)
+  @@index([userAId])
+  @@index([userBId])
+}
+
+model Friendship {
+  id        String   @id @default(cuid())
+  userAId   String
+  userBId   String
+  status    String   @default("PENDING")
+  createdAt DateTime @default(now())
+  userA     User     @relation("friendA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB     User     @relation("friendB", fields: [userBId], references: [id], onDelete: Cascade)
+  @@unique([userAId, userBId])
+}
+
+model UserPreference {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  data      Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
