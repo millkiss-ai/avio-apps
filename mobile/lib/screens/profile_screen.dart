@@ -12,6 +12,7 @@ import 'relationship_status_screen.dart';
 import 'gift_store_screen.dart';
 import 'gift_history_screen.dart';
 import 'received_gifts_screen.dart';
+import 'wallet_dashboard_screen.dart';
 import 'live_rooms_screen.dart';
 
 const _pageBackground = Color(0xFFF6F7FB);
@@ -453,6 +454,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           icon: const Icon(Icons.favorite_border_rounded),
           label: const Text('Relationship status'),
+        ),
+        const SizedBox(height: 10),
+        FilledButton.tonalIcon(
+          onPressed: () => _open(const WalletDashboardScreen()),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          icon: const Icon(Icons.account_balance_wallet_outlined),
+          label: const Text('Coins & wallet'),
         ),
         const SizedBox(height: 10),
         Row(

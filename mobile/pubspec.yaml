@@ -23,6 +23,7 @@ dependencies:
   path_provider: ^2.1.7
   web: ^1.1.0
   flutter_webrtc: ^1.8.0
+  in_app_purchase: ^3.3.2
 
 dev_dependencies:
   flutter_test:

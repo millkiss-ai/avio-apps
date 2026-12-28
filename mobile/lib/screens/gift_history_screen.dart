@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../api/pulse_api.dart';
+import '../utils/wallet_helpers.dart';
 import '../widgets/gift_visuals.dart';
 import '../widgets/person_widgets.dart';
+import '../widgets/wallet_widgets.dart';
 import 'user_profile_screen.dart';
 
 const _bg = Color(0xFFF6F7FB);
@@ -294,6 +296,8 @@ class _TransactionsListState extends State<_TransactionsList> {
   List<Map<String, dynamic>> _items = const [];
   int? _balance;
   String _type = 'ALL';
+  List<String> _filters = const ['ALL', 'COIN_PURCHASE', 'GIFT_SENT', 'GIFT_RECEIVED', 'REWARD', 'REFUND'];
+  bool _callChargesEnabled = false;
 
   @override
   void initState() {
@@ -312,10 +316,14 @@ class _TransactionsListState extends State<_TransactionsList> {
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
+      final rawFilters = (data['filters'] as List? ?? const []).whereType<String>().toList();
+      final features = walletAsMap(data['features']);
       if (!mounted) return;
       setState(() {
         _items = items;
         _balance = (data['balance'] as num?)?.toInt();
+        if (rawFilters.isNotEmpty) _filters = rawFilters;
+        _callChargesEnabled = features?['callChargesEnabled'] == true;
         _loading = false;
       });
     } catch (e) {
@@ -360,19 +368,14 @@ class _TransactionsListState extends State<_TransactionsList> {
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
-                for (final entry in const [
-                  ('ALL', 'All'),
-                  ('GIFT_SENT', 'Sent'),
-                  ('GIFT_RECEIVED', 'Received'),
-                  ('COIN_PURCHASE', 'Purchases'),
-                ])
+                for (final filter in visibleWalletFilters(_filters, callChargesEnabled: _callChargesEnabled))
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
-                      label: Text(entry.$2),
-                      selected: _type == entry.$1,
+                      label: Text(walletFilterLabel(filter)),
+                      selected: _type == filter,
                       onSelected: (_) {
-                        setState(() => _type = entry.$1);
+                        setState(() => _type = filter);
                         _load();
                       },
                       selectedColor: const Color(0xFFE7E4FF),
@@ -414,7 +417,7 @@ class _TransactionsListState extends State<_TransactionsList> {
                               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                               itemCount: _items.length,
                               separatorBuilder: (_, __) => const SizedBox(height: 10),
-                              itemBuilder: (context, index) => _txTile(_items[index]),
+                              itemBuilder: (context, index) => WalletTransactionTile(item: _items[index]),
                             ),
                     ),
         ),
@@ -422,100 +425,4 @@ class _TransactionsListState extends State<_TransactionsList> {
     );
   }
 
-  Widget _txTile(Map<String, dynamic> item) {
-    final type = item['type'] as String? ?? '';
-    final amount = (item['amount'] as num?)?.toInt() ?? 0;
-    final isCredit = amount >= 0;
-    final gift = item['gift'] is Map ? Map<String, dynamic>.from(item['gift'] as Map) : null;
-    final counterparty = item['counterparty'] is Map ? Map<String, dynamic>.from(item['counterparty'] as Map) : null;
-    final name = counterparty == null
-        ? null
-        : ((counterparty['displayName'] as String?) ?? (counterparty['username'] as String?) ?? 'User');
-
-    String title;
-    IconData icon;
-    Color color;
-    switch (type) {
-      case 'GIFT_SENT':
-        title = name == null ? 'Gift sent' : 'Gift sent to $name';
-        icon = Icons.card_giftcard_rounded;
-        color = const Color(0xFFE85D75);
-        break;
-      case 'GIFT_RECEIVED':
-        title = name == null ? 'Gift received' : 'Gift received from $name';
-        icon = Icons.redeem_rounded;
-        color = const Color(0xFF2E9E9E);
-        break;
-      case 'COIN_PURCHASE':
-        title = 'Coin purchase';
-        icon = Icons.toll_rounded;
-        color = const Color(0xFFD99700);
-        break;
-      default:
-        title = type.replaceAll('_', ' ').toLowerCase();
-        if (title.isNotEmpty) title = title[0].toUpperCase() + title.substring(1);
-        icon = Icons.receipt_long_outlined;
-        color = _primary;
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: _border)),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12)),
-            child: Icon(icon, color: color, size: 22),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-                const SizedBox(height: 2),
-                if (gift != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Row(
-                      children: [
-                        GiftIcon(gift: gift, size: 20),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            '${gift['name'] ?? 'Gift'}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: _muted, fontSize: 12.5),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                Text(widget.formatDate(item['createdAt']), style: const TextStyle(color: _muted, fontSize: 12)),
-              ],
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '${isCredit ? '+' : ''}${formatCoins(amount)}',
-                style: TextStyle(
-                  color: isCredit ? const Color(0xFF1F8A5B) : const Color(0xFFD93025),
-                  fontWeight: FontWeight.w900,
-                  fontSize: 15,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text('Bal. ${(item['balanceAfter'] as num?)?.toInt() ?? 0}', style: const TextStyle(color: _muted, fontSize: 11)),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 }

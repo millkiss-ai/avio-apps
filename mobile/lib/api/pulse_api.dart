@@ -891,6 +891,84 @@ class PulseApi extends ChangeNotifier {
     return Map<String, dynamic>.from(response.data as Map);
   }
 
+  // --- Coins & Wallet (Module 10, Pages 39-42) ---
+
+  /// Page 39: coin balance, claimable daily/weekly rewards and recent transactions.
+  Future<Map<String, dynamic>> getWalletDashboard() async {
+    final response = await dio.get('/wallet/dashboard');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Page 40/42 combined payload: balance, coin packages and payment-method status.
+  Future<Map<String, dynamic>> getWalletStore() async {
+    final response = await dio.get('/wallet/store');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Server-priced coin packages (Starter, Standard, Premium, VIP).
+  Future<Map<String, dynamic>> getCoinPackages() async {
+    final response = await dio.get('/wallet/packages');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Page 42: Google Play Billing, Apple In-App Purchase and web checkout readiness.
+  Future<Map<String, dynamic>> getPaymentMethods() async {
+    final response = await dio.get('/wallet/payment-methods');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Claims a real ledger-backed daily or weekly coin reward.
+  Future<Map<String, dynamic>> claimWalletReward(String rewardId) async {
+    final response = await dio.post('/wallet/rewards/${Uri.encodeComponent(rewardId)}/claim');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Starts a purchase. WEB_GATEWAY returns a real Stripe Checkout URL.
+  Future<Map<String, dynamic>> createCoinPurchase({
+    required String packageId,
+    String provider = 'WEB_GATEWAY',
+  }) async {
+    final response = await dio.post('/wallet/purchases', data: {
+      'packageId': packageId,
+      'provider': provider,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Sends a Google Play purchase token to the server for verification + consumption.
+  Future<Map<String, dynamic>> completeGooglePlayPurchase({
+    required String packageId,
+    required String purchaseToken,
+    String? productId,
+  }) async {
+    final response = await dio.post('/wallet/purchases/google-play', data: {
+      'packageId': packageId,
+      'purchaseToken': purchaseToken,
+      if (productId != null && productId.trim().isNotEmpty) 'productId': productId.trim(),
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Sends the App Store transaction id / JWS receipt for server verification.
+  Future<Map<String, dynamic>> completeAppStorePurchase({
+    required String packageId,
+    String transactionId = '',
+    String receipt = '',
+  }) async {
+    final response = await dio.post('/wallet/purchases/app-store', data: {
+      'packageId': packageId,
+      'transactionId': transactionId,
+      'receipt': receipt,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Polls one purchase's payment status by id or reference.
+  Future<Map<String, dynamic>> getCoinPurchase(String idOrReference) async {
+    final response = await dio.get('/wallet/purchases/${Uri.encodeComponent(idOrReference)}');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
   // LIVE rooms (Module 10)
   Future<Map<String, dynamic>> getLiveRooms({String status = 'live'}) async {
     final response = await dio.get('/live/rooms', queryParameters: {'status': status});
