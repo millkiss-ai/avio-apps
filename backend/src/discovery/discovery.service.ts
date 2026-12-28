@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { computeRank, RANK_TIERS, rankTier } from './rank';
+import {
+  VIP_PLANS_BY_ID,
+  VipPlanIdValue,
+  isSubscriptionActive,
+} from '../vip/vip.constants';
 
 export const ONLINE_WINDOW_MS = 5 * 60 * 1000;
 
@@ -32,6 +37,12 @@ const USER_SELECT = {
   lastActiveAt: true,
   createdAt: true,
   profile: true,
+  vipSubscriptions: {
+    where: { status: 'ACTIVE' },
+    orderBy: { createdAt: 'desc' },
+    take: 1,
+    select: { status: true, planId: true, expiresAt: true, currentPeriodEnd: true },
+  },
 } as const;
 
 @Injectable()
@@ -196,7 +207,12 @@ export class DiscoveryService {
   }
 
   private enrich(user: any, viewer: any) {
-    const { lastActiveAt, ...safeUser } = user;
+    const { lastActiveAt, vipSubscriptions, ...safeUser } = user;
+    const activeVip = Array.isArray(vipSubscriptions) ? vipSubscriptions[0] : null;
+    const vipPlan =
+      activeVip && isSubscriptionActive(activeVip)
+        ? VIP_PLANS_BY_ID.get(activeVip.planId as VipPlanIdValue) ?? null
+        : null;
     const profile = user.profile ?? {};
     const rank = profile.rank > 0 ? profile.rank : computeRank(profile);
     const isOnline =
@@ -234,6 +250,9 @@ export class DiscoveryService {
       isOnline,
       sharedInterests,
       matchScore,
+      vipBadge: vipPlan?.badgeLabel ?? null,
+      vipPlanId: vipPlan?.id ?? null,
+      vipBoost: vipPlan?.visibilityBoostMultiplier ?? 1,
     };
   }
 
@@ -261,7 +280,8 @@ export class DiscoveryService {
       default:
         items.sort(
           (a, b) =>
-            b.matchScore - a.matchScore ||
+            b.matchScore * (b.vipBoost ?? 1) - a.matchScore * (a.vipBoost ?? 1) ||
+            (b.vipBoost ?? 1) - (a.vipBoost ?? 1) ||
             b.profile.rank - a.profile.rank ||
             Number(b.isOnline) - Number(a.isOnline),
         );

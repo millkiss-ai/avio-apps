@@ -12,6 +12,7 @@ import { ChatModule } from './chat/chat.module';
 import { CallsModule } from './calls/calls.module';
 import { GiftsModule } from './gifts/gifts.module';
 import { LiveModule } from './live/live.module';
+import { VipModule } from './vip/vip.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { LiveModule } from './live/live.module';
     CallsModule,
     GiftsModule,
     LiveModule,
+    VipModule,
   ],
 })
 export class AppModule {}

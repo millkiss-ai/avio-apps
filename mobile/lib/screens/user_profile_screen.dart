@@ -5,6 +5,7 @@ import '../api/call_manager.dart';
 import '../api/pulse_api.dart';
 import '../widgets/person_widgets.dart';
 import '../widgets/profile_widgets.dart';
+import '../widgets/vip_widgets.dart';
 import 'chat_thread_screen.dart';
 import 'edit_profile_screen.dart';
 import 'follow_list_screen.dart';
@@ -475,6 +476,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             if (tier != null) RankBadge(tier: tier, rank: rank),
+            if (profile['vip'] is Map && (profile['vip'] as Map)['isVip'] == true)
+              VipBadgePill(
+                planId: (profile['vip'] as Map)['planId'] as String?,
+                label: (profile['vip'] as Map)['badgeLabel'] as String?,
+              ),
             _StatusPill(
               online: isOnline,
               label: isOnline ? 'Online now' : 'Offline',

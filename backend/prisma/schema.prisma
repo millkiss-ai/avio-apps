@@ -70,6 +70,8 @@ model User {
   giftsReceived    GiftSend[]   @relation("giftRecipient")
   liveRoomsHosted  LiveRoom[]   @relation("liveHost")
   coinPurchases    CoinPurchase[]
+  vipSubscriptions VipSubscription[]
+  vipPayments      VipPayment[]
 
   @@index([country])
   @@index([lastActiveAt])
@@ -99,6 +101,8 @@ model Profile {
   isPrivate   Boolean  @default(false)
   isVerified  Boolean  @default(false)
   rank        Int      @default(0)
+  profileTheme String?
+  profileFrame String?
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([rank])
@@ -518,4 +522,82 @@ model LiveRoom {
 
   @@index([status, startedAt])
   @@index([hostId, status])
+}
+
+enum VipPlanId {
+  BASIC
+  SILVER
+  GOLD
+  PREMIUM
+}
+
+enum SubscriptionStatus {
+  PENDING
+  ACTIVE
+  CANCELLED
+  EXPIRED
+  FAILED
+}
+
+/// VIP Membership subscription (Module 11, Pages 43-45).
+/// Subscriptions start PENDING when initiated through Stripe Checkout and
+/// become ACTIVE only after a signed webhook or verified store receipt.
+model VipSubscription {
+  id                String             @id @default(cuid())
+  userId            String
+  planId            VipPlanId
+  planName          String
+  priceCents        Int
+  currency          String             @default("USD")
+  billingCycleDays  Int                @default(30)
+  status            SubscriptionStatus @default(PENDING)
+  provider          PaymentProvider
+  reference         String             @unique
+  providerRef       String?            @unique
+  checkoutUrl       String?
+  autoRenew         Boolean            @default(true)
+  cancelAtPeriodEnd Boolean            @default(false)
+  startedAt         DateTime?
+  currentPeriodEnd  DateTime?
+  renewalDate       DateTime?
+  cancelledAt       DateTime?
+  expiresAt         DateTime?
+  failureReason     String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payments          VipPayment[]
+
+  @@index([userId, createdAt])
+  @@index([userId, status])
+  @@index([status])
+}
+
+/// Payment history entry for VIP subscriptions, upgrades, renewals and refunds.
+model VipPayment {
+  id             String          @id @default(cuid())
+  userId         String
+  subscriptionId String
+  planId         VipPlanId
+  planName       String
+  /// SUBSCRIPTION | UPGRADE | RENEWAL | REFUND
+  kind           String          @default("SUBSCRIPTION")
+  amountCents    Int
+  currency       String          @default("USD")
+  provider       PaymentProvider
+  status         PaymentStatus   @default(PENDING)
+  reference      String          @unique
+  providerRef    String?         @unique
+  failureReason  String?
+  periodStart    DateTime?
+  periodEnd      DateTime?
+  paidAt         DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscription   VipSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([subscriptionId, createdAt])
+  @@index([status])
 }

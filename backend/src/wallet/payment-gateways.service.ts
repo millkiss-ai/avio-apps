@@ -314,6 +314,87 @@ export class PaymentGatewaysService {
     return { id: data.id, url: data.url };
   }
 
+  /**
+   * Starts a Stripe Checkout session for a VIP membership subscription or
+   * upgrade (Module 11, Pages 43-45). Fails honestly with 503 if Stripe is not
+   * configured.
+   */
+  async createStripeVipCheckoutSession(
+    order: {
+      subscriptionId: string;
+      paymentId: string;
+      reference: string;
+      planId: string;
+      planName: string;
+      kind: 'SUBSCRIPTION' | 'UPGRADE';
+      amountCents: number;
+      currency: string;
+      billingCycleDays: number;
+      replacesSubscriptionId?: string;
+    },
+    urls: { successUrl: string; cancelUrl: string },
+  ): Promise<StripeCheckoutSession> {
+    this.assertStripeReady();
+    const secretKey = envValue('STRIPE_SECRET_KEY');
+    const title =
+      order.kind === 'UPGRADE'
+        ? `Pulse ${order.planName} VIP Upgrade (${order.billingCycleDays} days)`
+        : `Pulse ${order.planName} VIP Membership (${order.billingCycleDays} days)`;
+    const params = new URLSearchParams();
+    params.set('mode', 'payment');
+    params.set('success_url', urls.successUrl);
+    params.set('cancel_url', urls.cancelUrl);
+    params.set('client_reference_id', order.reference);
+    params.set('line_items[0][quantity]', '1');
+    params.set('line_items[0][price_data][currency]', order.currency.toLowerCase());
+    params.set('line_items[0][price_data][unit_amount]', String(order.amountCents));
+    params.set('line_items[0][price_data][product_data][name]', title);
+    params.set(
+      'line_items[0][price_data][product_data][description]',
+      `${order.planName} VIP plan — ${order.billingCycleDays}-day membership period`,
+    );
+    params.set('metadata[kind]', order.kind === 'UPGRADE' ? 'vip_upgrade' : 'vip_subscription');
+    params.set('metadata[subscriptionId]', order.subscriptionId);
+    params.set('metadata[paymentId]', order.paymentId);
+    params.set('metadata[reference]', order.reference);
+    params.set('metadata[planId]', order.planId);
+    if (order.replacesSubscriptionId) {
+      params.set('metadata[replacesSubscriptionId]', order.replacesSubscriptionId);
+    }
+    params.set('payment_intent_data[metadata][kind]', order.kind === 'UPGRADE' ? 'vip_upgrade' : 'vip_subscription');
+    params.set('payment_intent_data[metadata][subscriptionId]', order.subscriptionId);
+    params.set('payment_intent_data[metadata][paymentId]', order.paymentId);
+    params.set('payment_intent_data[metadata][reference]', order.reference);
+
+    let response: Response;
+    try {
+      response = await fetch('https://api.stripe.com/v1/checkout/sessions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: params.toString(),
+      });
+    } catch (error: any) {
+      throw new BadGatewayException(
+        `Could not reach Stripe Checkout: ${error?.message ?? 'network error'}`,
+      );
+    }
+    const data: any = await response.json().catch(() => null);
+    if (!response.ok) {
+      const detail =
+        typeof data?.error?.message === 'string' && data.error.message.trim()
+          ? data.error.message.trim()
+          : `Stripe returned HTTP ${response.status}`;
+      throw new BadGatewayException(`Stripe Checkout could not be started: ${detail}`);
+    }
+    if (!data || typeof data.id !== 'string' || typeof data.url !== 'string' || !data.url) {
+      throw new BadGatewayException('Stripe Checkout returned an unexpected response.');
+    }
+    return { id: data.id, url: data.url };
+  }
+
   /** Verifies the `Stripe-Signature` header against the raw request body. */
   verifyStripeWebhook(rawBody: Buffer, signatureHeader: string): StripeEvent {
     const webhookSecret = envValue('STRIPE_WEBHOOK_SECRET');

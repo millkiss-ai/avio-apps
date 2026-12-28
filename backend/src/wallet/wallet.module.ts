@@ -6,6 +6,6 @@ import { WalletService } from './wallet.service';
 @Module({
   controllers: [WalletController],
   providers: [WalletService, PaymentGatewaysService],
-  exports: [WalletService],
+  exports: [WalletService, PaymentGatewaysService],
 })
 export class WalletModule {}

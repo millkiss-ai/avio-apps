@@ -589,3 +589,40 @@ flutter build web --release
 
 Local API checks against seeded accounts (`nova` 250 coins, `kai` 100 coins, `test001` 0 coins; password `Pulse!123`) confirm dashboards, packages, payment-method status, transactions filters, 400s, 503s for unconfigured providers, and idempotent reward claims; test reward rows on a throwaway test account should be reverted if you need the seeded balances to stay untouched.
 
+## Module 11 — VIP Membership (Backend + Mobile, Pages 43–45)
+
+Four subscription tiers (**Basic**, **Silver**, **Gold**, **Premium**), six VIP benefits with tier-gated entitlements, and full subscription management (current plan, expiry, renewal date, upgrades, cancellation/auto-renewal resume, and payment history). Unconfigured payment providers fail honestly with `503` before any subscription or payment row is created.
+
+### Pages & screens
+
+| Page | Screen | Flutter file | What it does |
+| --- | --- | --- | --- |
+| 43 | VIP Membership | `mobile/lib/screens/vip_membership_screen.dart` | Displays Basic (`$4.99`), Silver (`$9.99`), Gold (`$19.99`, most popular) and Premium (`$34.99`) 30-day plans, active status, honest checkout readiness notice, and Stripe Checkout launch on web. Reachable from Profile → **VIP membership**. |
+| 44 | VIP Benefits | `mobile/lib/screens/vip_benefits_screen.dart` | Lists all 6 benefits (**VIP badge**, **Profile visibility boost**, **Advanced discovery filters**, **Additional profile customisation**, **Exclusive gifts**, **Additional daily matching opportunities**) with per-tier comparison chips, live unlock status, exclusive gift previews, and interactive profile theme/frame customisation. |
+| 45 | Subscription Management | `mobile/lib/screens/vip_management_screen.dart` | Shows current plan, status, subscription expiry, renewal date, prorated upgrade options, cancel membership (period-end by default with resume auto-renewal option), and paged payment history with copyable references. |
+
+### Backend APIs (JWT, `/api/vip`)
+
+| Method | Endpoint | Notes |
+| --- | --- | --- |
+| `GET` | `/api/vip/plans` | Page 43: server-owned plans, current/pending subscription, upgrade flags and payment-method status. |
+| `GET` | `/api/vip/benefits` | Page 44: 6 benefits with plan availability matrix, unlock state, themes/frames and exclusive gifts. |
+| `GET` | `/api/vip/entitlements` | Active VIP entitlements snapshot for the signed-in user. |
+| `GET` | `/api/vip/subscription` | Page 45: current plan, expiry, renewal date, upgrade options, cancel/resume flags and recent payments. |
+| `GET` | `/api/vip/payments?status=&take=&skip=` | Paged payment history (`ALL`, `PENDING`, `PAID`, `FAILED`, `CANCELLED`, `REFUNDED`). |
+| `POST` | `/api/vip/subscribe` | Starts a web Stripe Checkout session (`503` if Stripe is unconfigured). |
+| `POST` | `/api/vip/upgrade` | Starts a prorated upgrade checkout to a strictly higher tier (`503` if unconfigured). |
+| `POST` | `/api/vip/purchases/google-play` | Store verification endpoint (`503` if unconfigured). |
+| `POST` | `/api/vip/purchases/app-store` | Store verification endpoint (`503` if unconfigured). |
+| `POST` | `/api/vip/cancel` | Cancels membership (`cancelAtPeriodEnd: true` by default; `immediate: true` ends immediately). |
+| `POST` | `/api/vip/resume` | Resumes auto-renewal before the current period expires. |
+| `PATCH` | `/api/vip/customisation` | Updates `profileTheme` / `profileFrame`, enforcing tier gating (`403` if locked). |
+| `POST` | `/api/vip/webhooks/stripe` | Signed Stripe webhook (`checkout.session.completed`, `async_payment_failed`, `expired`, `charge.refunded`). |
+
+### Schema & migration
+
+- Prisma enums: `VipPlanId` (`BASIC`, `SILVER`, `GOLD`, `PREMIUM`), `SubscriptionStatus` (`PENDING`, `ACTIVE`, `CANCELLED`, `EXPIRED`, `FAILED`).
+- Models: `VipSubscription`, `VipPayment`, plus optional `Profile.profileTheme` and `Profile.profileFrame`.
+- Migration: `backend/prisma/migrations/20261228160000_vip_membership`.
+
+

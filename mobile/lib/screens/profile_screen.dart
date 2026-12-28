@@ -13,7 +13,9 @@ import 'gift_store_screen.dart';
 import 'gift_history_screen.dart';
 import 'received_gifts_screen.dart';
 import 'wallet_dashboard_screen.dart';
+import 'vip_membership_screen.dart';
 import 'live_rooms_screen.dart';
+import '../widgets/vip_widgets.dart';
 
 const _pageBackground = Color(0xFFF6F7FB);
 const _cardBorder = Color(0xFFE6E8EF);
@@ -368,6 +370,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             if (tier != null) RankBadge(tier: tier, rank: rank),
+            if (profile['vip'] is Map && (profile['vip'] as Map)['isVip'] == true)
+              VipBadgePill(
+                planId: (profile['vip'] as Map)['planId'] as String?,
+                label: (profile['vip'] as Map)['badgeLabel'] as String?,
+              ),
             _OnlinePill(isOnline: profile['isOnline'] == true),
             if (location.isNotEmpty) _InfoPill(icon: Icons.place_outlined, label: location),
           ],
@@ -464,6 +471,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           icon: const Icon(Icons.account_balance_wallet_outlined),
           label: const Text('Coins & wallet'),
+        ),
+        const SizedBox(height: 10),
+        FilledButton.icon(
+          onPressed: () => _open(const VipMembershipScreen()),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            backgroundColor: const Color(0xFFB37400),
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          icon: const Icon(Icons.workspace_premium_rounded),
+          label: const Text('VIP membership'),
         ),
         const SizedBox(height: 10),
         Row(

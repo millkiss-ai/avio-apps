@@ -7,6 +7,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { computeRank, rankTier } from '../discovery/rank';
 import { ONLINE_WINDOW_MS } from '../discovery/discovery.service';
+import { computeEntitlements, isSubscriptionActive, VipPlanIdValue } from '../vip/vip.constants';
 import {
   CITIES_BY_COUNTRY,
   COUNTRIES,
@@ -156,7 +157,7 @@ export class ProfileService {
     profileUserId: string,
     ctx: { isSelf: boolean; viewerFollows: boolean },
   ) {
-    const [user, followers, following, profileViews, gallery] = await Promise.all([
+    const [user, followers, following, profileViews, gallery, activeVip] = await Promise.all([
       this.prisma.user.findUnique({
         where: { id: profileUserId },
         include: { profile: true },
@@ -168,6 +169,12 @@ export class ProfileService {
         where: { userId: profileUserId },
         orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
       }),
+      this.prisma.vipSubscription
+        ? this.prisma.vipSubscription.findFirst({
+            where: { userId: profileUserId, status: 'ACTIVE' },
+            orderBy: { createdAt: 'desc' },
+          })
+        : Promise.resolve(null),
     ]);
     if (!user) throw new NotFoundException('Profile not found');
 
@@ -210,6 +217,21 @@ export class ProfileService {
       isVerified: profile.isVerified === true,
       rank,
       rankTier: rankTier(rank),
+      vip: (() => {
+        const planId = isSubscriptionActive(activeVip, now)
+          ? (activeVip!.planId as VipPlanIdValue)
+          : null;
+        const entitlements = computeEntitlements(planId, profile);
+        return {
+          isVip: entitlements.isVip,
+          planId: entitlements.planId,
+          planName: entitlements.planName,
+          tier: entitlements.tier,
+          badgeLabel: entitlements.badgeLabel,
+          profileTheme: entitlements.profileTheme,
+          profileFrame: entitlements.profileFrame,
+        };
+      })(),
       followers,
       following,
       profileViews,
