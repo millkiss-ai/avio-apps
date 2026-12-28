@@ -178,25 +178,29 @@ class _WalletDashboardScreenState extends State<WalletDashboardScreen> {
               isError: true,
               onDismiss: () => setState(() => _actionError = null),
             ),
-          Row(
+          Column(
             children: [
-              Expanded(
+              SizedBox(
+                width: double.infinity,
                 child: OutlinedButton.icon(
                   onPressed: () => _open(const WalletTransactionsScreen()),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(0, 46),
+                    alignment: Alignment.centerLeft,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                   icon: const Icon(Icons.receipt_long_outlined, size: 19),
                   label: const Text('Transactions'),
                 ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
                 child: OutlinedButton.icon(
                   onPressed: () => _open(const PaymentMethodsScreen()),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(0, 46),
+                    alignment: Alignment.centerLeft,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                   icon: const Icon(Icons.credit_card_rounded, size: 19),

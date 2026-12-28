@@ -682,11 +682,16 @@ class _BuyCoinsScreenState extends State<BuyCoinsScreen> with WidgetsBindingObse
       );
     }
     if (method['configured'] != true) {
+      final name = (method['name'] as String?)?.trim();
+      final summary =
+          '${name == null || name.isEmpty ? walletChannelLabel(_channel) : name} is not configured on this server.';
       final reason = (method['reason'] as String?)?.trim() ?? '';
       final hint = (method['setupHint'] as String?)?.trim() ?? '';
       final parts = <String>[
-        '${method['name'] ?? walletChannelLabel(_channel)} is not configured on this server.',
-        if (reason.isNotEmpty) reason,
+        summary,
+        // The server's reason is often the same sentence as the summary;
+        // only add it when it carries extra detail (e.g. invalid credentials).
+        if (reason.isNotEmpty && reason != summary) reason,
         if (hint.isNotEmpty) hint,
       ];
       return WalletNotice(message: parts.join(' '), isError: true);

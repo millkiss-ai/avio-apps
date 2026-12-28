@@ -972,7 +972,13 @@ void main() {
       await tester.pumpWidget(_wrap(api, const BuyCoinsScreen(channelOverride: WalletPurchaseChannel.web)));
       await _pumpLoad(tester);
 
-      expect(find.textContaining('Card & wallet checkout is not configured on this server.'), findsOneWidget);
+      expect(
+        find.text(
+          'Card & wallet checkout is not configured on this server. '
+          'Set STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET in backend/.env and restart the API.',
+        ),
+        findsOneWidget,
+      );
       expect(find.textContaining('Set STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET'), findsOneWidget);
       expect(find.text('Not configured'), findsNWidgets(4));
       expect(find.text('Buy with card'), findsNothing);
