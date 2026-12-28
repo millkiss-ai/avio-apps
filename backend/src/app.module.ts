@@ -15,6 +15,7 @@ import { LiveModule } from './live/live.module';
 import { VipModule } from './vip/vip.module';
 import { RankingsModule } from './rankings/rankings.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { PrivacyModule } from './privacy/privacy.module';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     VipModule,
     RankingsModule,
     NotificationsModule,
+    PrivacyModule,
   ],
 })
 export class AppModule {}

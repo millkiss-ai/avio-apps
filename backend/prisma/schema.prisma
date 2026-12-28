@@ -35,6 +35,10 @@ model User {
   passwordHash  String
   emailVerified Boolean        @default(false)
   emailVerifiedAt DateTime?
+  phoneVerified Boolean        @default(false)
+  phoneVerifiedAt DateTime?
+  twoFactorEnabled Boolean     @default(false)
+  twoFactorSecret  String?
   status        AccountStatus  @default(ACTIVE)
   dateOfBirth   DateTime?
   country       String?
@@ -75,6 +79,7 @@ model User {
   rankingSnapshots RankingSnapshot[]
   notifications    Notification[]
   notificationSettings NotificationSettings?
+  privacySettings  PrivacySettings?
 
   @@index([country])
   @@index([lastActiveAt])
@@ -670,4 +675,37 @@ model NotificationSettings {
   updatedAt       DateTime @updatedAt
 
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum PrivacyVisibility {
+  PUBLIC
+  FOLLOWERS
+  PRIVATE
+}
+
+enum MessagePermission {
+  EVERYONE
+  FOLLOWERS
+  NOBODY
+}
+
+enum CallPermission {
+  EVERYONE
+  FOLLOWERS
+  NOBODY
+}
+
+/// Per-user privacy preferences (Module 14, Page 51).
+model PrivacySettings {
+  id                      String            @id @default(cuid())
+  userId                  String            @unique
+  profileVisibility       PrivacyVisibility @default(PUBLIC)
+  hideOnlineStatus        Boolean           @default(false)
+  whoCanMessage           MessagePermission @default(EVERYONE)
+  whoCanCall              CallPermission    @default(EVERYONE)
+  showProfileInfo         Boolean           @default(true)
+  showLocation            Boolean           @default(true)
+  updatedAt               DateTime          @updatedAt
+
+  user                    User              @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

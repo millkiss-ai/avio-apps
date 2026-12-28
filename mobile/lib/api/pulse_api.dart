@@ -1173,6 +1173,90 @@ class PulseApi extends ChangeNotifier {
     });
     return Map<String, dynamic>.from(response.data as Map);
   }
+
+  // --- Privacy & Security (Module 14, Pages 51-54) ---
+
+  Future<Map<String, dynamic>> getPrivacySettings() async {
+    final response = await dio.get('/privacy/settings');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> updatePrivacySettings(Map<String, dynamic> changes) async {
+    final response = await dio.patch('/privacy/settings', data: changes);
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> getBlockedUsers({int take = 20, int skip = 0}) async {
+    final response = await dio.get('/privacy/blocked', queryParameters: {'take': take, 'skip': skip});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> blockUser(String userId) async {
+    final response = await dio.post('/privacy/block/$userId');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> unblockUser(String userId) async {
+    final response = await dio.delete('/privacy/block/$userId');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> reportUser({
+    required String reportedUserId,
+    required String reason,
+    String? details,
+    String? postId,
+    String? conversationId,
+    String? messageId,
+  }) async {
+    final response = await dio.post('/privacy/report', data: {
+      'reportedUserId': reportedUserId,
+      'reason': reason,
+      if (details != null && details.trim().isNotEmpty) 'details': details.trim(),
+      if (postId != null) 'postId': postId,
+      if (conversationId != null) 'conversationId': conversationId,
+      if (messageId != null) 'messageId': messageId,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final response = await dio.post('/privacy/change-password', data: {
+      'currentPassword': currentPassword,
+      'newPassword': newPassword,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> getActiveSessions() async {
+    final response = await dio.get('/privacy/sessions');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> revokeSession(String sessionId) async {
+    final response = await dio.delete('/privacy/sessions/$sessionId');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> revokeOtherSessions({String? currentSessionId}) async {
+    final response = await dio.post('/privacy/sessions/revoke-others', data: {
+      if (currentSessionId != null) 'currentSessionId': currentSessionId,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> toggleTwoFactor(bool enabled) async {
+    final response = await dio.patch('/privacy/two-factor', data: {'enabled': enabled});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> verifyPhone(String phone, String code) async {
+    final response = await dio.post('/privacy/verify-phone', data: {'phone': phone, 'code': code});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
 }
 
 /// Pulls a readable message out of an API error for snackbars and inline banners.
