@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pulse Admin Dashboard</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #0f172a; color: #e2e8f0; }
+  .login-wrap { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+  .login-card { background: #1e293b; padding: 40px; border-radius: 16px; width: 360px; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+  .login-card h1 { margin-bottom: 24px; color: #8b83ff; }
+  .login-card input { width: 100%; padding: 12px; margin-bottom: 12px; border: 1px solid #334155; border-radius: 8px; background: #0f172a; color: #e2e8f0; }
+  .login-card button { width: 100%; padding: 12px; background: #6c63ff; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; }
+  .login-card button:hover { background: #5a52d5; }
+  .login-err { color: #f87171; margin-bottom: 12px; font-size: 14px; }
+  .app { display: none; }
+  .sidebar { position: fixed; left: 0; top: 0; width: 220px; height: 100vh; background: #1e293b; padding: 20px; }
+  .sidebar h2 { color: #8b83ff; margin-bottom: 24px; }
+  .sidebar a { display: block; padding: 10px 12px; color: #cbd5e1; text-decoration: none; border-radius: 8px; margin-bottom: 4px; cursor: pointer; }
+  .sidebar a:hover, .sidebar a.active { background: #334155; color: white; }
+  .main { margin-left: 220px; padding: 24px; }
+  .main h1 { margin-bottom: 20px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .card { background: #1e293b; padding: 20px; border-radius: 12px; }
+  .card .label { color: #94a3b8; font-size: 13px; }
+  .card .value { font-size: 28px; font-weight: 700; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 12px; overflow: hidden; }
+  th, td { padding: 12px; text-align: left; border-bottom: 1px solid #334155; }
+  th { background: #0f172a; color: #94a3b8; font-size: 12px; text-transform: uppercase; }
+  .btn { padding: 6px 12px; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; margin-right: 4px; }
+  .btn-primary { background: #6c63ff; color: white; }
+  .btn-danger { background: #ef4444; color: white; }
+  .btn-warn { background: #f59e0b; color: white; }
+  .btn-success { background: #22c55e; color: white; }
+  .search-bar { margin-bottom: 16px; }
+  .search-bar input { padding: 10px; width: 300px; border: 1px solid #334155; border-radius: 8px; background: #0f172a; color: #e2e8f0; }
+  .section { display: none; }
+  .section.active { display: block; }
+  .logout { margin-top: 24px; }
+  .logout button { width: 100%; padding: 10px; background: #ef4444; color: white; border: none; border-radius: 8px; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<div class="login-wrap" id="loginWrap">
+  <div class="login-card">
+    <h1>Pulse Admin</h1>
+    <div class="login-err" id="loginErr"></div>
+    <input id="email" type="text" placeholder="Username or email" />
+    <input id="password" type="password" placeholder="Password" />
+    <button onclick="doLogin()">Sign in</button>
+  </div>
+</div>
+
+<div class="app" id="app">
+  <div class="sidebar">
+    <h2>Pulse Admin</h2>
+    <a data-section="dashboard" class="active">Dashboard</a>
+    <a data-section="users">User Management</a>
+    <a data-section="content">Content Moderation</a>
+    <a data-section="chat">Chat Management</a>
+    <a data-section="financial">Financial Management</a>
+    <div class="logout"><button onclick="doLogout()">Log out</button></div>
+  </div>
+  <div class="main">
+    <!-- Dashboard -->
+    <div class="section active" id="sec-dashboard">
+      <h1>Dashboard</h1>
+      <div class="cards" id="dashCards"></div>
+    </div>
+    <!-- Users -->
+    <div class="section" id="sec-users">
+      <h1>User Management</h1>
+      <div class="search-bar"><input id="userSearch" placeholder="Search users..." oninput="searchUsers()" /></div>
+      <table><thead><tr><th>Username</th><th>Email</th><th>Status</th><th>Verified</th><th>Actions</th></tr></thead><tbody id="usersBody"></tbody></table>
+    </div>
+    <!-- Content -->
+    <div class="section" id="sec-content">
+      <h1>Content Moderation</h1>
+      <h3 style="margin:16px 0 8px">Posts</h3>
+      <table><thead><tr><th>Author</th><th>Text</th><th>Likes</th><th>Comments</th><th>Actions</th></tr></thead><tbody id="postsBody"></tbody></table>
+      <h3 style="margin:24px 0 8px">Reports</h3>
+      <table><thead><tr><th>Reporter</th><th>Reported</th><th>Reason</th><th>Status</th><th>Actions</th></tr></thead><tbody id="reportsBody"></tbody></table>
+    </div>
+    <!-- Chat -->
+    <div class="section" id="sec-chat">
+      <h1>Chat Management</h1>
+      <table><thead><tr><th>Reporter</th><th>Reported User</th><th>Reason</th><th>Status</th></tr></thead><tbody id="chatBody"></tbody></table>
+    </div>
+    <!-- Financial -->
+    <div class="section" id="sec-financial">
+      <h1>Financial Management</h1>
+      <div class="cards" id="finCards"></div>
+      <h3 style="margin:16px 0 8px">Coin Purchases</h3>
+      <table><thead><tr><th>User</th><th>Package</th><th>Coins</th><th>Price</th><th>Status</th><th>Date</th></tr></thead><tbody id="coinBody"></tbody></table>
+      <h3 style="margin:24px 0 8px">VIP Payments</h3>
+      <table><thead><tr><th>User</th><th>Plan</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead><tbody id="vipBody"></tbody></table>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:3000/api';
+let token = localStorage.getItem('adminToken');
+
+function headers() { return { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }; }
+
+async function api(path, opts = {}) {
+  const res = await fetch(API + path, { ...opts, headers: { ...headers(), ...(opts.headers||{}) } });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+async function doLogin() {
+  const identifier = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  try {
+    const res = await fetch(API + '/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier, password }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Login failed');
+    token = data.accessToken;
+    localStorage.setItem('adminToken', token);
+    // verify admin
+    await api('/admin/dashboard');
+    showApp();
+  } catch (e) {
+    document.getElementById('loginErr').textContent = e.message || 'Login failed';
+  }
+}
+
+function doLogout() {
+  localStorage.removeItem('adminToken');
+  token = null;
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('loginWrap').style.display = 'flex';
+}
+
+function showApp() {
+  document.getElementById('loginWrap').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  loadDashboard();
+}
+
+// Navigation
+document.querySelectorAll('.sidebar a').forEach(a => {
+  a.addEventListener('click', () => {
+    document.querySelectorAll('.sidebar a').forEach(x => x.classList.remove('active'));
+    a.classList.add('active');
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.getElementById('sec-' + a.dataset.section).classList.add('active');
+    const sec = a.dataset.section;
+    if (sec === 'dashboard') loadDashboard();
+    if (sec === 'users') loadUsers();
+    if (sec === 'content') loadContent();
+    if (sec === 'chat') loadChat();
+    if (sec === 'financial') loadFinancial();
+  });
+});
+
+async function loadDashboard() {
+  try {
+    const d = await api('/admin/dashboard');
+    document.getElementById('dashCards').innerHTML = `
+      <div class="card"><div class="label">Total Users</div><div class="value">${d.totalUsers}</div></div>
+      <div class="card"><div class="label">Active Users</div><div class="value">${d.activeUsers}</div></div>
+      <div class="card"><div class="label">New Today</div><div class="value">${d.newRegistrationsToday}</div></div>
+      <div class="card"><div class="label">Online Users</div><div class="value">${d.onlineUsers}</div></div>
+      <div class="card"><div class="label">Total Messages</div><div class="value">${d.totalMessages}</div></div>
+      <div class="card"><div class="label">Voice Calls</div><div class="value">${d.voiceCalls}</div></div>
+      <div class="card"><div class="label">Video Calls</div><div class="value">${d.videoCalls}</div></div>
+      <div class="card"><div class="label">Total Revenue</div><div class="value">$${(d.totalRevenueCents/100).toFixed(2)}</div></div>
+    `;
+  } catch (e) { console.error(e); }
+}
+
+let userSkip = 0;
+async function loadUsers() {
+  const search = document.getElementById('userSearch').value;
+  try {
+    const d = await api('/admin/users?take=50&skip=' + userSkip + (search ? '&search=' + encodeURIComponent(search) : ''));
+    document.getElementById('usersBody').innerHTML = d.items.map(u => `
+      <tr>
+        <td>${u.username}</td>
+        <td>${u.email || '-'}</td>
+        <td>${u.status}</td>
+        <td>${u.emailVerified ? 'Yes' : 'No'}</td>
+        <td>
+          ${u.status !== 'ACTIVE' ? `<button class="btn btn-success" onclick="userAction('${u.id}','verify')">Verify</button>` : ''}
+          <button class="btn btn-warn" onclick="userAction('${u.id}','suspend')">Suspend</button>
+          <button class="btn btn-danger" onclick="userAction('${u.id}','ban')">Ban</button>
+          <button class="btn btn-danger" onclick="userAction('${u.id}','delete')">Delete</button>
+        </td>
+      </tr>
+    `).join('');
+  } catch (e) { console.error(e); }
+}
+function searchUsers() { userSkip = 0; loadUsers(); }
+
+async function userAction(id, action) {
+  if (action === 'delete' && !confirm('Delete this user?')) return;
+  try {
+    if (action === 'verify') await api('/admin/users/' + id + '/verify', { method: 'POST' });
+    if (action === 'suspend') await api('/admin/users/' + id + '/suspend', { method: 'POST' });
+    if (action === 'ban') await api('/admin/users/' + id + '/ban', { method: 'POST' });
+    if (action === 'delete') await api('/admin/users/' + id, { method: 'DELETE' });
+    loadUsers();
+  } catch (e) { alert(e.message); }
+}
+
+async function loadContent() {
+  try {
+    const posts = await api('/admin/posts?take=50');
+    document.getElementById('postsBody').innerHTML = posts.items.map(p => `
+      <tr>
+        <td>${p.author?.username || '-'}</td>
+        <td>${(p.text||'').substring(0,60)}</td>
+        <td>${p._count?.likes || 0}</td>
+        <td>${p._count?.comments || 0}</td>
+        <td><button class="btn btn-danger" onclick="removePost('${p.id}')">Remove</button></td>
+      </tr>
+    `).join('');
+    const reports = await api('/admin/reports?take=50');
+    document.getElementById('reportsBody').innerHTML = reports.items.map(r => `
+      <tr>
+        <td>${r.reporter?.username || '-'}</td>
+        <td>${r.reportedUser?.username || '-'}</td>
+        <td>${r.reason}</td>
+        <td>${r.status}</td>
+        <td>
+          <button class="btn btn-success" onclick="updateReport('${r.id}','REVIEWED')">Review</button>
+          <button class="btn btn-danger" onclick="updateReport('${r.id}','RESOLVED')">Resolve</button>
+        </td>
+      </tr>
+    `).join('');
+  } catch (e) { console.error(e); }
+}
+
+async function removePost(id) {
+  if (!confirm('Remove this post?')) return;
+  try { await api('/admin/posts/' + id, { method: 'DELETE' }); loadContent(); } catch (e) { alert(e.message); }
+}
+async function updateReport(id, status) {
+  try { await api('/admin/reports/' + id, { method: 'PATCH', body: JSON.stringify({ status }) }); loadContent(); } catch (e) { alert(e.message); }
+}
+
+async function loadChat() {
+  try {
+    const d = await api('/admin/chat/reported?take=50');
+    document.getElementById('chatBody').innerHTML = d.items.map(r => `
+      <tr>
+        <td>${r.reporter?.username || '-'}</td>
+        <td>${r.reportedUser?.username || '-'}</td>
+        <td>${r.reason}</td>
+        <td>${r.status}</td>
+      </tr>
+    `).join('');
+  } catch (e) { console.error(e); }
+}
+
+async function loadFinancial() {
+  try {
+    const s = await api('/admin/financial/summary');
+    document.getElementById('finCards').innerHTML = `
+      <div class="card"><div class="label">Total Revenue</div><div class="value">$${(s.totalRevenueCents/100).toFixed(2)}</div></div>
+      <div class="card"><div class="label">Coin Revenue</div><div class="value">$${(s.coinRevenueCents/100).toFixed(2)}</div></div>
+      <div class="card"><div class="label">Subscription Revenue</div><div class="value">$${(s.subscriptionRevenueCents/100).toFixed(2)}</div></div>
+      <div class="card"><div class="label">Coin Purchases</div><div class="value">${s.coinPurchases}</div></div>
+      <div class="card"><div class="label">VIP Payments</div><div class="value">${s.vipPayments}</div></div>
+      <div class="card"><div class="label">Refunds</div><div class="value">${s.refunds}</div></div>
+    `;
+    const coins = await api('/admin/financial/coin-purchases?take=50');
+    document.getElementById('coinBody').innerHTML = coins.items.map(c => `
+      <tr>
+        <td>${c.userId}</td>
+        <td>${c.packageName}</td>
+        <td>${c.totalCoins}</td>
+        <td>$${(c.priceCents/100).toFixed(2)}</td>
+        <td>${c.status}</td>
+        <td>${new Date(c.createdAt).toLocaleDateString()}</td>
+      </tr>
+    `).join('');
+    const vips = await api('/admin/financial/vip-payments?take=50');
+    document.getElementById('vipBody').innerHTML = vips.items.map(v => `
+      <tr>
+        <td>${v.userId}</td>
+        <td>${v.planName}</td>
+        <td>$${(v.amountCents/100).toFixed(2)}</td>
+        <td>${v.status}</td>
+        <td>${new Date(v.createdAt).toLocaleDateString()}</td>
+      </tr>
+    `).join('');
+  } catch (e) { console.error(e); }
+}
+
+// Auto-login if token exists
+if (token) {
+  api('/admin/dashboard').then(() => showApp()).catch(() => { localStorage.removeItem('adminToken'); token = null; });
+}
+</script>
+</body>
+</html>

@@ -89,6 +89,7 @@ async function main() {
     update: {
       emailVerified: true,
       emailVerifiedAt: new Date(),
+      isAdmin: true,
       gender: 'Woman',
       country: 'NG',
       dateOfBirth: new Date(Date.UTC(1999, 3, 12)),
@@ -105,6 +106,7 @@ async function main() {
       email: 'nova@pulse.local',
       emailVerified: true,
       emailVerifiedAt: new Date(),
+      isAdmin: true,
       username: 'nova',
       passwordHash,
       gender: 'Woman',
