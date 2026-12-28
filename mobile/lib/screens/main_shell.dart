@@ -7,6 +7,7 @@ import 'call_history_screen.dart';
 import 'discover_screen.dart';
 import 'feed_screen.dart';
 import 'live_rooms_screen.dart';
+import 'notification_centre_screen.dart';
 import 'profile_screen.dart';
 import 'video_call_history_screen.dart';
 
@@ -70,11 +71,11 @@ class _MainShellState extends State<MainShell> {
                 IconButton(
                   tooltip: 'Notifications',
                   onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('No new notifications')),
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const NotificationCentreScreen()),
                     );
                   },
-                  icon: const Icon(Icons.notifications_none_rounded),
+                  icon: _NotificationIcon(count: context.watch<ChatRealtime>().notificationUnreadCount),
                 ),
               ],
             ),
@@ -123,6 +124,23 @@ class _ChatTabIcon extends StatelessWidget {
       textColor: Colors.white,
       label: Text(count > 99 ? '99+' : '$count'),
       child: Icon(icon),
+    );
+  }
+}
+
+class _NotificationIcon extends StatelessWidget {
+  const _NotificationIcon({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    if (count <= 0) return const Icon(Icons.notifications_none_rounded);
+    return Badge(
+      backgroundColor: const Color(0xFF6C63FF),
+      textColor: Colors.white,
+      label: Text(count > 99 ? '99+' : '$count'),
+      child: const Icon(Icons.notifications_rounded),
     );
   }
 }

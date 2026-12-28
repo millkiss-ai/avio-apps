@@ -1115,6 +1115,64 @@ class PulseApi extends ChangeNotifier {
     final response = await dio.post('/live/rooms/$roomId/end');
     return Map<String, dynamic>.from(response.data as Map);
   }
+
+  // --- Notifications (Module 13, Pages 49-50) ---
+
+  /// Notification centre feed: `{items, total, unreadCount, hasMore}`.
+  Future<Map<String, dynamic>> getNotifications({
+    int take = 20,
+    int skip = 0,
+    bool unreadOnly = false,
+  }) async {
+    final response = await dio.get('/notifications', queryParameters: {
+      'take': take,
+      if (skip > 0) 'skip': skip,
+      if (unreadOnly) 'unreadOnly': 'true',
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Marks one notification as read; returns the updated row.
+  Future<Map<String, dynamic>> markNotificationRead(String notificationId) async {
+    final response = await dio.patch('/notifications/$notificationId/read');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Marks all of the signed-in user's unread notifications as read.
+  Future<Map<String, dynamic>> markAllNotificationsRead() async {
+    final response = await dio.patch('/notifications/read-all');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Deletes one notification.
+  Future<Map<String, dynamic>> deleteNotification(String notificationId) async {
+    final response = await dio.delete('/notifications/$notificationId');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Current notification settings: `{messages, calls, matches, social, promotional}`.
+  Future<Map<String, dynamic>> getNotificationSettings() async {
+    final response = await dio.get('/notifications/settings');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Updates notification settings. Pass only the keys to change.
+  Future<Map<String, dynamic>> updateNotificationSettings({
+    bool? messages,
+    bool? calls,
+    bool? matches,
+    bool? social,
+    bool? promotional,
+  }) async {
+    final response = await dio.patch('/notifications/settings', data: {
+      if (messages != null) 'messages': messages,
+      if (calls != null) 'calls': calls,
+      if (matches != null) 'matches': matches,
+      if (social != null) 'social': social,
+      if (promotional != null) 'promotional': promotional,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
 }
 
 /// Pulls a readable message out of an API error for snackbars and inline banners.

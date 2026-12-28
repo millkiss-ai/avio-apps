@@ -73,6 +73,8 @@ model User {
   vipSubscriptions VipSubscription[]
   vipPayments      VipPayment[]
   rankingSnapshots RankingSnapshot[]
+  notifications    Notification[]
+  notificationSettings NotificationSettings?
 
   @@index([country])
   @@index([lastActiveAt])
@@ -621,4 +623,51 @@ model RankingSnapshot {
 
   @@unique([userId, periodKey])
   @@index([userId, createdAt])
+}
+
+enum NotificationType {
+  FOLLOW
+  MESSAGE
+  MATCH
+  LIKE
+  COMMENT
+  GIFT
+  CALL
+  SUBSCRIPTION
+  SYSTEM
+}
+
+/// A notification delivered to a single user's notification centre.
+/// `data` carries type-specific context (e.g. followerId, conversationId,
+/// giftSendId) as free-form JSON so callers can enrich the UI payload.
+model Notification {
+  id        String         @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String?
+  data      Json?
+  read      Boolean        @default(false)
+  createdAt DateTime       @default(now())
+  readAt    DateTime?
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, read])
+}
+
+/// Per-user notification preference flags. Defaults opt the user into every
+/// category; flipping a flag to false suppresses that category's push/socket
+/// events and marks incoming items as read-only (no badge, no alert).
+model NotificationSettings {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  messages        Boolean  @default(true)
+  calls           Boolean  @default(true)
+  matches         Boolean  @default(true)
+  social          Boolean  @default(true)
+  promotional     Boolean  @default(true)
+  updatedAt       DateTime @updatedAt
+
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
