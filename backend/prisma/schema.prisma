@@ -505,6 +505,7 @@ model GiftSend {
   priceCoins  Int
   animated    Boolean  @default(false)
   liveRoomId  String?
+  conversationId String?
   createdAt   DateTime @default(now())
   sender      User     @relation("giftSender", fields: [senderId], references: [id], onDelete: Cascade)
   recipient   User     @relation("giftRecipient", fields: [recipientId], references: [id], onDelete: Cascade)

@@ -1,4 +1,4 @@
-export const MESSAGE_TYPES = ['TEXT', 'IMAGE', 'VIDEO', 'AUDIO', 'FILE', 'STICKER'] as const;
+export const MESSAGE_TYPES = ['TEXT', 'IMAGE', 'VIDEO', 'AUDIO', 'FILE', 'STICKER', 'GIFT'] as const;
 
 export const MESSAGE_TYPE_LABELS: Record<string, string> = {
   TEXT: 'Text',
@@ -7,6 +7,7 @@ export const MESSAGE_TYPE_LABELS: Record<string, string> = {
   AUDIO: 'Voice message',
   FILE: 'File',
   STICKER: 'Sticker',
+  GIFT: 'Gift',
 };
 
 export const CHAT_LIMITS = {

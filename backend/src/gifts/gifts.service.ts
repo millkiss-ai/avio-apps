@@ -8,6 +8,7 @@
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
+import { NotificationsService } from '../notifications/notifications.service';
 import {
   GIFT_BY_CODE,
   GIFT_CATALOG,
@@ -74,6 +75,7 @@ export class GiftsService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly realtime?: RealtimeGateway,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   async catalog(category?: unknown, search?: unknown) {
@@ -180,7 +182,7 @@ export class GiftsService {
 
   async sendGift(
     senderId: string,
-    body: { recipientId?: unknown; giftCode?: unknown; liveRoomId?: unknown },
+    body: { recipientId?: unknown; giftCode?: unknown; liveRoomId?: unknown; conversationId?: unknown },
   ) {
     const recipientId = typeof body?.recipientId === 'string' ? body.recipientId.trim() : '';
     if (!recipientId) throw new BadRequestException('Recipient is required');
@@ -200,6 +202,12 @@ export class GiftsService {
     });
     if (!recipient || recipient.status !== 'ACTIVE') {
       throw new NotFoundException('Recipient not found');
+    }
+
+let conversationId: string | null = null;
+    if (body?.conversationId !== undefined && body?.conversationId !== null && body?.conversationId !== '') {
+      if (typeof body.conversationId !== 'string') throw new BadRequestException('Invalid conversation');
+      conversationId = body.conversationId.trim();
     }
 
     if (liveRoomId) {
@@ -244,9 +252,10 @@ export class GiftsService {
           category: gift.category,
           emoji: gift.emoji,
           priceCoins: gift.priceCoins,
-          animated: gift.animated,
-          liveRoomId,
-        },
+animated: gift.animated,
+           liveRoomId,
+           conversationId,
+         },
         include: { sender: { select: USER_SELECT }, recipient: { select: USER_SELECT } },
       });
 
@@ -287,6 +296,31 @@ export class GiftsService {
         recipient: shaped.recipient,
         createdAt: shaped.createdAt,
       });
+    }
+    if (conversationId) {
+      const message = await this.prisma.message.create({
+        data: {
+          conversationId,
+          senderId,
+          type: 'GIFT',
+          text: `${gift.name} (${gift.priceCoins} coins)`,
+          stickerId: gift.code,
+        },
+        include: { reactions: true, translations: true },
+      });
+      this.realtime?.emitToUsers([senderId, recipient.id], 'chat:message', {
+        conversationId,
+        message: { ...message, gift: shaped.gift, sender: shaped.sender },
+      });
+      if (this.notifications) {
+        await this.notifications.createNotification({
+          userId: recipient.id,
+          type: 'GIFT',
+          title: 'Gift received',
+          body: `${shaped.sender?.displayName || shaped.sender?.username} sent you ${gift.name}`,
+          data: { conversationId, giftCode: gift.code, sendId: shaped.id },
+        });
+      }
     }
     return {
       ok: true,
