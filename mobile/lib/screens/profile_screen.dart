@@ -14,6 +14,7 @@ import 'gift_history_screen.dart';
 import 'received_gifts_screen.dart';
 import 'wallet_dashboard_screen.dart';
 import 'vip_membership_screen.dart';
+import 'ranking_dashboard_screen.dart';
 import 'live_rooms_screen.dart';
 import '../widgets/vip_widgets.dart';
 
@@ -483,6 +484,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           icon: const Icon(Icons.workspace_premium_rounded),
           label: const Text('VIP membership'),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: () => _open(const RankingDashboardScreen()),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          icon: const Icon(Icons.leaderboard_outlined),
+          label: const Text('Rankings & leaderboards'),
         ),
         const SizedBox(height: 10),
         Row(

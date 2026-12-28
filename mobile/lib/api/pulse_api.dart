@@ -1057,6 +1057,44 @@ class PulseApi extends ChangeNotifier {
     return Map<String, dynamic>.from(response.data as Map);
   }
 
+  // --- Rankings & Leaderboards (Module 12, Pages 46-48) ---
+
+  /// Page 46: Top users, popular users, top gift receivers, most active and VIP members.
+  Future<Map<String, dynamic>> getRankingDashboard({int limit = 5}) async {
+    final response = await dio.get('/rankings/dashboard', queryParameters: {'limit': limit});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Page 47: Current rank, XP breakdown, history, achievement badges and next rank requirements.
+  Future<Map<String, dynamic>> getMyRanking() async {
+    final response = await dio.get('/rankings/me');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Page 47: Another user's ranking details.
+  Future<Map<String, dynamic>> getUserRanking(String username) async {
+    final response = await dio.get('/rankings/users/${Uri.encodeComponent(username)}');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Page 48: Daily, weekly, monthly, global and country leaderboards.
+  Future<Map<String, dynamic>> getLeaderboard({
+    String period = 'global',
+    String category = 'top',
+    String? country,
+    int take = 30,
+    int skip = 0,
+  }) async {
+    final response = await dio.get('/rankings/leaderboards', queryParameters: {
+      'period': period,
+      'category': category,
+      if (country != null && country.trim().isNotEmpty) 'country': country.trim(),
+      'take': take,
+      if (skip > 0) 'skip': skip,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
   // LIVE rooms (Module 10)
   Future<Map<String, dynamic>> getLiveRooms({String status = 'live'}) async {
     final response = await dio.get('/live/rooms', queryParameters: {'status': status});

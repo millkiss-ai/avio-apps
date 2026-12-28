@@ -72,6 +72,7 @@ model User {
   coinPurchases    CoinPurchase[]
   vipSubscriptions VipSubscription[]
   vipPayments      VipPayment[]
+  rankingSnapshots RankingSnapshot[]
 
   @@index([country])
   @@index([lastActiveAt])
@@ -600,4 +601,24 @@ model VipPayment {
   @@index([userId, createdAt])
   @@index([subscriptionId, createdAt])
   @@index([status])
+}
+
+/// Persisted ranking snapshot for a user's ranking history (Module 12, Page 47).
+model RankingSnapshot {
+  id                String   @id @default(cuid())
+  userId            String
+  periodKey         String
+  /// DAILY | WEEKLY | MONTHLY
+  periodType        String   @default("DAILY")
+  rankPosition      Int
+  profileRank       Int
+  tier              String
+  xp                Int
+  followersCount    Int      @default(0)
+  giftCoinsReceived Int      @default(0)
+  createdAt         DateTime @default(now())
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, periodKey])
+  @@index([userId, createdAt])
 }
