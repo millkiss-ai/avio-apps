@@ -80,6 +80,7 @@ model User {
   notifications    Notification[]
   notificationSettings NotificationSettings?
   privacySettings  PrivacySettings?
+  supportTickets   SupportTicket[]
 
   @@index([country])
   @@index([lastActiveAt])
@@ -708,4 +709,21 @@ model PrivacySettings {
   updatedAt               DateTime          @updatedAt
 
   user                    User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Support ticket / complaint / technical issue (Module 15, Page 57).
+model SupportTicket {
+  id          String   @id @default(cuid())
+  userId      String
+  /// COMPLAINT | TECHNICAL_ISSUE | CONTACT_SUPPORT | OTHER
+  type        String   @default("OTHER")
+  subject     String
+  message     String
+  status      String   @default("OPEN")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([status])
 }

@@ -1257,6 +1257,46 @@ class PulseApi extends ChangeNotifier {
     final response = await dio.post('/privacy/verify-phone', data: {'phone': phone, 'code': code});
     return Map<String, dynamic>.from(response.data as Map);
   }
+
+  // --- Settings (Module 15, Pages 55-57) ---
+
+  Future<Map<String, dynamic>> getSupportedLanguages() async {
+    final response = await dio.get('/settings/languages');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> getLanguage() async {
+    final response = await dio.get('/settings/language');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> setLanguage(String language) async {
+    final response = await dio.post('/settings/language', data: {'language': language});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> createSupportTicket({
+    required String type,
+    required String subject,
+    required String message,
+  }) async {
+    final response = await dio.post('/settings/support', data: {
+      'type': type,
+      'subject': subject,
+      'message': message,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> getSupportTickets() async {
+    final response = await dio.get('/settings/support');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> getAppInfo() async {
+    final response = await dio.get('/settings/app-info');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
 }
 
 /// Pulls a readable message out of an API error for snackbars and inline banners.
