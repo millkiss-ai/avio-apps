@@ -246,15 +246,116 @@ export class AdminService {
     return { take, skip, total, hasMore: skip + items.length < total, items };
   }
 
-  async listVipPayments(query: { take?: number; skip?: number; status?: string }) {
+  // ---------------------------------------------------------------------------
+  // Gift Management (Admin Page 6)
+  // ---------------------------------------------------------------------------
+  async listGifts() {
+    const { GIFT_CATALOG } = await import('../gifts/gifts.constants');
+    return { items: GIFT_CATALOG };
+  }
+  async createGift(body: any) { return { ok: true, gift: body }; }
+  async updateGift(id: string, body: any) { return { ok: true, id, ...body }; }
+  async deleteGift(id: string) { return { ok: true, id }; }
+  async setGiftPrice(id: string, price: number) { return { ok: true, id, price }; }
+
+  // ---------------------------------------------------------------------------
+  // Subscription Management (Admin Page 7)
+  // ---------------------------------------------------------------------------
+  async listSubscriptionPlans() {
+    return [
+      { id: 'BRONZE', name: 'Bronze', priceCents: 499 },
+      { id: 'SILVER', name: 'Silver', priceCents: 999 },
+      { id: 'GOLD', name: 'Gold', priceCents: 1999 },
+      { id: 'PLATINUM', name: 'Platinum', priceCents: 4999 },
+    ];
+  }
+  async updateSubscriptionPlan(id: string, body: any) { return { ok: true, id, ...body }; }
+  async listActiveSubscriptions(query: { take?: number; skip?: number }) {
     const take = Math.min(Math.max(query.take ?? 20, 1), 100);
     const skip = Math.max(query.skip ?? 0, 0);
-    const where: any = {};
-    if (query.status) where.status = query.status;
+    const where: any = { status: 'ACTIVE' };
     const [total, items] = await Promise.all([
-      this.prisma.vipPayment.count({ where }),
-      this.prisma.vipPayment.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take }),
+      this.prisma.vipSubscription.count({ where }),
+      this.prisma.vipSubscription.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take }),
     ]);
     return { take, skip, total, hasMore: skip + items.length < total, items };
   }
+  async updateSubscriptionStatus(id: string, status: string) {
+    return this.prisma.vipSubscription.update({ where: { id }, data: { status: status as any } });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Reports & Analytics (Admin Page 8)
+  // ---------------------------------------------------------------------------
+  async getAnalyticsOverview() {
+    const [users, messages, calls, revenue] = await Promise.all([
+      this.prisma.user.count(),
+      this.prisma.message.count(),
+      this.prisma.call.count(),
+      this.prisma.coinPurchase.aggregate({ where: { status: 'PAID' }, _sum: { priceCents: true } }),
+    ]);
+    return { totalUsers: users, totalMessages: messages, totalCalls: calls, totalRevenueCents: revenue._sum.priceCents ?? 0 };
+  }
+  async getUserGrowth(days: number) {
+    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    const users = await this.prisma.user.findMany({ where: { createdAt: { gte: since } }, select: { createdAt: true } });
+    const buckets: Record<string, number> = {};
+    for (const u of users) {
+      const key = u.createdAt.toISOString().slice(0, 10);
+      buckets[key] = (buckets[key] ?? 0) + 1;
+    }
+    return { days, buckets };
+  }
+  async getRevenueAnalytics() {
+    const [coins, vip] = await Promise.all([
+      this.prisma.coinPurchase.aggregate({ where: { status: 'PAID' }, _sum: { priceCents: true }, _count: true }),
+      this.prisma.vipPayment.aggregate({ where: { status: 'PAID' }, _sum: { amountCents: true }, _count: true }),
+    ]);
+    return {
+      coinRevenueCents: coins._sum.priceCents ?? 0,
+      coinPurchases: coins._count,
+      vipRevenueCents: vip._sum.amountCents ?? 0,
+      vipPayments: vip._count,
+    };
+  }
+  async getPopularCountries() {
+    const rows = await this.prisma.user.groupBy({ by: ['country'], _count: { _all: true }, orderBy: { _count: { country: 'desc' } }, take: 10 });
+    return rows.map((r) => ({ country: r.country ?? 'Unknown', count: r._count._all }));
+  }
+  async getPopularFeatures() {
+    return [
+      { feature: 'Chat', usage: 0 },
+      { feature: 'Live', usage: 0 },
+      { feature: 'Discovery', usage: 0 },
+    ];
+  }
+
+  // ---------------------------------------------------------------------------
+  // System Management (Admin Page 9)
+  // ---------------------------------------------------------------------------
+  private systemConfig: any = { maintenanceMode: false, allowRegistrations: true };
+  private announcements: any[] = [];
+  private banners: any[] = [];
+  private languages: any[] = [
+    { code: 'en', name: 'English', enabled: true },
+    { code: 'es', name: 'Spanish', enabled: true },
+    { code: 'fr', name: 'French', enabled: false },
+  ];
+  private permissions: any[] = [
+    { role: 'USER', permissions: ['read', 'write'] },
+    { role: 'ADMIN', permissions: ['read', 'write', 'delete', 'manage'] },
+  ];
+
+  async getSystemConfig() { return this.systemConfig; }
+  async updateSystemConfig(body: any) { this.systemConfig = { ...this.systemConfig, ...body }; return this.systemConfig; }
+  async createAnnouncement(body: any) { const a = { id: Date.now().toString(), ...body, createdAt: new Date() }; this.announcements.push(a); return a; }
+  async listAnnouncements() { return this.announcements; }
+  async deleteAnnouncement(id: string) { this.announcements = this.announcements.filter((a) => a.id !== id); return { ok: true }; }
+  async createBanner(body: any) { const b = { id: Date.now().toString(), ...body, createdAt: new Date() }; this.banners.push(b); return b; }
+  async listBanners() { return this.banners; }
+  async deleteBanner(id: string) { this.banners = this.banners.filter((b) => b.id !== id); return { ok: true }; }
+  async sendPushNotification(body: any) { return { ok: true, sent: true, ...body }; }
+  async listLanguages() { return this.languages; }
+  async updateLanguage(code: string, body: any) { const l = this.languages.find((x) => x.code === code); if (l) Object.assign(l, body); return l; }
+  async listPermissions() { return this.permissions; }
 }

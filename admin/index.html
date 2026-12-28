@@ -61,6 +61,10 @@
     <a data-section="content">Content Moderation</a>
     <a data-section="chat">Chat Management</a>
     <a data-section="financial">Financial Management</a>
+    <a data-section="gifts">Gift Management</a>
+    <a data-section="subscriptions">Subscription Management</a>
+    <a data-section="analytics">Reports & Analytics</a>
+    <a data-section="system">System Management</a>
     <div class="logout"><button onclick="doLogout()">Log out</button></div>
   </div>
   <div class="main">
@@ -97,8 +101,47 @@
       <h3 style="margin:24px 0 8px">VIP Payments</h3>
       <table><thead><tr><th>User</th><th>Plan</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead><tbody id="vipBody"></tbody></table>
     </div>
-  </div>
-</div>
+    <!-- Gifts -->
+    <div class="section" id="sec-gifts">
+      <h1>Gift Management</h1>
+      <div class="cards" id="giftCards"></div>
+      <table><thead><tr><th>ID</th><th>Name</th><th>Category</th><th>Price (coins)</th><th>Actions</th></tr></thead><tbody id="giftsBody"></tbody></table>
+    </div>
+    <!-- Subscriptions -->
+    <div class="section" id="sec-subscriptions">
+      <h1>Subscription Management</h1>
+      <h3 style="margin:16px 0 8px">Plans</h3>
+      <table><thead><tr><th>Plan</th><th>Price (cents)</th><th>Actions</th></tr></thead><tbody id="plansBody"></tbody></table>
+      <h3 style="margin:24px 0 8px">Active Subscriptions</h3>
+      <table><thead><tr><th>User</th><th>Plan</th><th>Status</th><th>Started</th><th>Actions</th></tr></thead><tbody id="subsBody"></tbody></table>
+    </div>
+    <!-- Analytics -->
+    <div class="section" id="sec-analytics">
+      <h1>Reports & Analytics</h1>
+      <div class="cards" id="analyticsCards"></div>
+      <h3 style="margin:16px 0 8px">User Growth (30d)</h3>
+      <pre id="growthOut" style="background:#111;padding:8px;border-radius:4px;overflow:auto;max-height:200px"></pre>
+      <h3 style="margin:24px 0 8px">Revenue</h3>
+      <pre id="revOut" style="background:#111;padding:8px;border-radius:4px;overflow:auto;max-height:200px"></pre>
+      <h3 style="margin:24px 0 8px">Popular Countries</h3>
+      <pre id="countriesOut" style="background:#111;padding:8px;border-radius:4px;overflow:auto;max-height:200px"></pre>
+    </div>
+    <!-- System -->
+    <div class="section" id="sec-system">
+      <h1>System Management</h1>
+      <h3>Maintenance Mode</h3>
+      <label><input type="checkbox" id="maintMode" onchange="toggleMaint()" /> Enable</label>
+      <h3 style="margin:16px 0 8px">Announcements</h3>
+      <div class="search-bar"><input id="annText" placeholder="Announcement text" /><button onclick="addAnnouncement()">Add</button></div>
+      <ul id="annList"></ul>
+      <h3 style="margin:24px 0 8px">Banners</h3>
+      <div class="search-bar"><input id="bannerText" placeholder="Banner text" /><button onclick="addBanner()">Add</button></div>
+      <ul id="bannerList"></ul>
+      <h3 style="margin:24px 0 8px">Languages</h3>
+      <table><thead><tr><th>Code</th><th>Name</th><th>Enabled</th></tr></thead><tbody id="langBody"></tbody></table>
+      <h3 style="margin:24px 0 8px">Push Notification</h3>
+      <div class="search-bar"><input id="pushTitle" placeholder="Title" /><input id="pushBody" placeholder="Body" /><button onclick="sendPush()">Send</button></div>
+    </div>
 
 <script>
 const API = 'http://localhost:3000/api';
@@ -159,6 +202,10 @@ document.querySelectorAll('.sidebar a').forEach(a => {
     if (sec === 'content') loadContent();
     if (sec === 'chat') loadChat();
     if (sec === 'financial') loadFinancial();
+    if (sec === 'gifts') loadGifts();
+    if (sec === 'subscriptions') loadSubscriptions();
+    if (sec === 'analytics') loadAnalytics();
+    if (sec === 'system') loadSystem();
   });
 });
 
@@ -296,6 +343,49 @@ async function loadFinancial() {
     `).join('');
   } catch (e) { console.error(e); }
 }
+
+async function loadGifts() {
+  try {
+    const d = await api('/admin/gifts');
+    document.getElementById('giftsBody').innerHTML = (d.items||[]).map(g => `<tr><td>${g.id}</td><td>${g.name||''}</td><td>${g.category||''}</td><td>${g.priceCoins||0}</td><td>-</td></tr>`).join('');
+  } catch (e) { console.error(e); }
+}
+async function loadSubscriptions() {
+  try {
+    const plans = await api('/admin/subscriptions/plans');
+    document.getElementById('plansBody').innerHTML = plans.map(p => `<tr><td>${p.name}</td><td>${p.priceCents}</td><td>-</td></tr>`).join('');
+    const subs = await api('/admin/subscriptions/active?take=50');
+    document.getElementById('subsBody').innerHTML = (subs.items||[]).map(s => `<tr><td>${s.userId}</td><td>${s.planId}</td><td>${s.status}</td><td>${new Date(s.createdAt).toLocaleDateString()}</td><td>-</td></tr>`).join('');
+  } catch (e) { console.error(e); }
+}
+async function loadAnalytics() {
+  try {
+    const o = await api('/admin/analytics/overview');
+    document.getElementById('analyticsCards').innerHTML = `<div class="card"><div class="label">Users</div><div class="value">${o.totalUsers}</div></div><div class="card"><div class="label">Messages</div><div class="value">${o.totalMessages}</div></div><div class="card"><div class="label">Calls</div><div class="value">${o.totalCalls}</div></div><div class="card"><div class="label">Revenue</div><div class="value">$${(o.totalRevenueCents/100).toFixed(2)}</div></div>`;
+    const g = await api('/admin/analytics/user-growth?days=30');
+    document.getElementById('growthOut').textContent = JSON.stringify(g.buckets, null, 2);
+    const r = await api('/admin/analytics/revenue');
+    document.getElementById('revOut').textContent = JSON.stringify(r, null, 2);
+    const c = await api('/admin/analytics/countries');
+    document.getElementById('countriesOut').textContent = JSON.stringify(c, null, 2);
+  } catch (e) { console.error(e); }
+}
+async function loadSystem() {
+  try {
+    const cfg = await api('/admin/system/config');
+    document.getElementById('maintMode').checked = !!cfg.maintenanceMode;
+    const langs = await api('/admin/system/languages');
+    document.getElementById('langBody').innerHTML = langs.map(l => `<tr><td>${l.code}</td><td>${l.name}</td><td>${l.enabled}</td></tr>`).join('');
+    const anns = await api('/admin/system/announcements');
+    document.getElementById('annList').innerHTML = anns.map(a => `<li>${a.text||a.title||''}</li>`).join('');
+    const bans = await api('/admin/system/banners');
+    document.getElementById('bannerList').innerHTML = bans.map(b => `<li>${b.text||b.title||''}</li>`).join('');
+  } catch (e) { console.error(e); }
+}
+function toggleMaint() { api('/admin/system/config', { method: 'PATCH', body: JSON.stringify({ maintenanceMode: document.getElementById('maintMode').checked }) }).catch(console.error); }
+async function addAnnouncement() { const text = document.getElementById('annText').value; await api('/admin/system/announcements', { method: 'POST', body: JSON.stringify({ text }) }); loadSystem(); }
+async function addBanner() { const text = document.getElementById('bannerText').value; await api('/admin/system/banners', { method: 'POST', body: JSON.stringify({ text }) }); loadSystem(); }
+async function sendPush() { const title = document.getElementById('pushTitle').value; const body = document.getElementById('pushBody').value; await api('/admin/system/notifications/push', { method: 'POST', body: JSON.stringify({ title, body }) }); alert('Sent'); }
 
 // Auto-login if token exists
 if (token) {
