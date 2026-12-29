@@ -109,8 +109,56 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Future<void> _forgotPassword() async {
+    final controller = TextEditingController();
+    final codeController = TextEditingController();
+    final newPassController = TextEditingController();
+    final api = context.read<PulseApi>();
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Reset Password'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: controller, decoration: const InputDecoration(labelText: 'Email or phone')),
+            TextField(controller: codeController, decoration: const InputDecoration(labelText: 'Reset code')),
+            TextField(controller: newPassController, decoration: const InputDecoration(labelText: 'New password'), obscureText: true),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () async {
+              try {
+                await api.dio.post('/auth/forgot-password', data: {'identifier': controller.text.trim()});
+                if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Reset code sent.')));
+              } catch (_) {}
+            },
+            child: const Text('Send Code'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              try {
+                await api.dio.post('/auth/reset-password', data: {
+                  'identifier': controller.text.trim(),
+                  'code': codeController.text.trim(),
+                  'newPassword': newPassController.text,
+                });
+                if (ctx.mounted) {
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Password reset. You can now log in.')));
+                }
+              } catch (_) {
+                if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Reset failed.')));
+              }
+            },
+            child: const Text('Reset'),
+          ),
+        ],
+      ),
+    );
+  }
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -124,7 +172,10 @@ class _AuthScreenState extends State<AuthScreen> {
                   const Icon(Icons.bolt_rounded, size: 72, color: Color(0xFF6C63FF)),
                   const SizedBox(height: 12),
                   Text('Pulse', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 8),
+                  TextButton(
+              onPressed: _loading ? null : _forgotPassword,
+              child: const Text('Forgot Password?'),
+            ),
                   Text(_register ? 'Create your account' : 'Welcome back', textAlign: TextAlign.center),
                   const SizedBox(height: 32),
                   TextField(
