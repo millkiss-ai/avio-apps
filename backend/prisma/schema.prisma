@@ -70,7 +70,8 @@ model User {
   matchesB        Match[]         @relation("matchB")
   friendsA        Friendship[]    @relation("friendA")
   friendsB        Friendship[]    @relation("friendB")
-  userPreference  UserPreference?
+  diamondWallet   DiamondWallet?
+  withdrawals     WithdrawalRequest[] @relation("withdrawals")
   sentBlocks       Block[]      @relation("blocker")
   receivedBlocks   Block[]      @relation("blocked")
   sentReports      Report[]     @relation("reportReporter")
@@ -780,11 +781,46 @@ model Friendship {
   @@unique([userAId, userBId])
 }
 
-model UserPreference {
+model DiamondWallet {
   id        String   @id @default(cuid())
   userId    String   @unique
-  data      Json?
+  balance   BigInt   @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model WithdrawalRequest {
+  id             String   @id @default(cuid())
+  userId         String
+  amountDiamonds Int
+  amountUsdCents Int
+  method         String
+  details        String?
+  status         String   @default("PENDING")
+  createdAt      DateTime @default(now())
+  reviewedAt     DateTime?
+  reviewerId     String?
+  user           User     @relation("withdrawals", fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, createdAt])
+  @@index([status])
+}
+
+model CoinPackage {
+  id          String   @id @default(cuid())
+  name        String
+  coins       Int
+  priceCents  Int
+  bonusCoins  Int      @default(0)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model EarningRate {
+  id              String   @id @default(cuid())
+  key             String   @unique
+  coinsPerUnit    Int
+  diamondsPerUnit Int
+  updatedAt       DateTime @updatedAt
 }

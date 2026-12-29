@@ -11,4 +11,3 @@ import { GiftsService } from './gifts.service';
   exports: [GiftsService],
 })
 export class GiftsModule {}
-export class GiftsModule {}
