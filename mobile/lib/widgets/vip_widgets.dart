@@ -4,8 +4,8 @@ import '../utils/vip_helpers.dart';
 import 'wallet_widgets.dart';
 
 const _muted = Color(0xFF777C86);
-const _border = Color(0xFFE6E8EF);
-const _primary = Color(0xFF6C63FF);
+const _border = Color(0xFFE2ECF6);
+const _primary = Color(0xFF2AA4E8);
 const _success = Color(0xFF1F8A5B);
 const _danger = Color(0xFFD93025);
 
@@ -342,7 +342,7 @@ class VipPlanCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: current ? const [Color(0xFF4F46E5), Color(0xFF6C63FF)] : [accent, color],
+                    colors: current ? const [Color(0xFF4F46E5), Color(0xFF2AA4E8)] : [accent, color],
                   ),
                 ),
                 child: Text(

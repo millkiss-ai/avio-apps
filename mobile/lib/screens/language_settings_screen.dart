@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../api/pulse_api.dart';
 
 const _muted = Color(0xFF777C86);
-const _primary = Color(0xFF6C63FF);
+const _primary = Color(0xFF2AA4E8);
 
 /// Page 56 — Language Settings: choose app language.
 class LanguageSettingsScreen extends StatefulWidget {
@@ -79,7 +79,7 @@ class _LanguageSettingsScreenState extends State<LanguageSettingsScreen> {
                 final selected = code == _selected;
                 return ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: selected ? _primary : const Color(0xFFEDEAFD),
+                    backgroundColor: selected ? _primary : const Color(0xFFE2F3FC),
                     child: Text(code.toUpperCase(), style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: selected ? Colors.white : _primary)),
                   ),
                   title: Text(label, style: TextStyle(fontWeight: selected ? FontWeight.w900 : FontWeight.w600)),

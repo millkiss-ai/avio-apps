@@ -190,7 +190,7 @@ class _ChatRequestCardState extends State<ChatRequestCard> {
         color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: _incoming ? const Color(0xFF6C63FF).withValues(alpha: 0.35) : const Color(0xFFE3E5EC),
+          color: _incoming ? const Color(0xFF2AA4E8).withValues(alpha: 0.35) : const Color(0xFFE3E5EC),
         ),
       ),
       child: Column(
@@ -242,13 +242,13 @@ class _ChatRequestCardState extends State<ChatRequestCard> {
                             margin: const EdgeInsets.only(top: 1, right: 6),
                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEDEAFD),
+                              color: const Color(0xFFE2F3FC),
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: const Text(
                               'REQUEST',
                               style: TextStyle(
-                                color: Color(0xFF5A50C9),
+                                color: Color(0xFF1577B5),
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: 0.5,
@@ -469,7 +469,7 @@ class _ChatRequestsScreenState extends State<ChatRequestsScreen> {
                         child: const Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(Icons.shield_outlined, size: 20, color: Color(0xFF5A50C9)),
+                            Icon(Icons.shield_outlined, size: 20, color: Color(0xFF1577B5)),
                             SizedBox(width: 8),
                             Expanded(
                               child: Text(

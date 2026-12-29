@@ -7,10 +7,10 @@ import 'package:provider/provider.dart';
 import '../api/pulse_api.dart';
 import '../widgets/profile_widgets.dart';
 
-const _pageBackground = Color(0xFFF6F7FB);
-const _cardBorder = Color(0xFFE6E8EF);
+const _pageBackground = Color(0xFFF2F7FC);
+const _cardBorder = Color(0xFFE2ECF6);
 const _mutedText = Color(0xFF777C86);
-const _primary = Color(0xFF6C63FF);
+const _primary = Color(0xFF2AA4E8);
 
 const _fallbackVisibilityOptions = <Map<String, String>>[
   {
@@ -398,7 +398,7 @@ class _ProfileGalleryScreenState extends State<ProfileGalleryScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off_rounded, size: 46, color: Color(0xFF9A90CF)),
+              const Icon(Icons.cloud_off_rounded, size: 46, color: Color(0xFF7FB9DD)),
               const SizedBox(height: 12),
               const Text(
                 'Could not load your gallery',
@@ -526,7 +526,7 @@ class _ProfileGalleryScreenState extends State<ProfileGalleryScreen> {
       ),
       child: const Column(
         children: [
-          Icon(Icons.photo_library_outlined, size: 44, color: Color(0xFFB4ACEB)),
+          Icon(Icons.photo_library_outlined, size: 44, color: Color(0xFFA5D6F2)),
           SizedBox(height: 10),
           Text(
             'Your gallery is empty',

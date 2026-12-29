@@ -8,8 +8,8 @@ import 'leaderboards_screen.dart';
 import 'user_profile_screen.dart';
 import 'user_ranking_screen.dart';
 
-const _bg = Color(0xFFF6F7FB);
-const _border = Color(0xFFE6E8EF);
+const _bg = Color(0xFFF2F7FC);
+const _border = Color(0xFFE2ECF6);
 const _muted = Color(0xFF777C86);
 
 /// Page 46 — Ranking Dashboard: Top users, Popular users, Top gift receivers,
@@ -125,11 +125,15 @@ class _RankingDashboardScreenState extends State<RankingDashboardScreen> {
                 child: OutlinedButton.icon(
                   onPressed: () => _open(const UserRankingScreen()),
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 46),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                   ),
-                  icon: const Icon(Icons.military_tech_outlined, size: 19),
-                  label: const Text('My ranking'),
+                  icon: const Icon(Icons.military_tech_outlined, size: 18),
+                  label: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('My ranking', maxLines: 1, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -137,11 +141,15 @@ class _RankingDashboardScreenState extends State<RankingDashboardScreen> {
                 child: OutlinedButton.icon(
                   onPressed: () => _open(const LeaderboardsScreen()),
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 46),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                   ),
-                  icon: const Icon(Icons.leaderboard_outlined, size: 19),
-                  label: const Text('Leaderboards'),
+                  icon: const Icon(Icons.leaderboard_outlined, size: 18),
+                  label: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('Leaderboards', maxLines: 1, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+                  ),
                 ),
               ),
             ],
@@ -211,7 +219,7 @@ class _RankingDashboardScreenState extends State<RankingDashboardScreen> {
           gradient: const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF2B2358), Color(0xFF6C63FF)],
+            colors: [Color(0xFF1577B5), Color(0xFF38B6F1)],
           ),
           boxShadow: const [
             BoxShadow(color: Color(0x2E2B2358), blurRadius: 16, offset: Offset(0, 6)),

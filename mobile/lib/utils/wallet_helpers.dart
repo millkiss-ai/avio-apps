@@ -326,7 +326,7 @@ Color walletTransactionColor(Map<String, dynamic> item) {
     case 'GIFT_RECEIVED':
       return const Color(0xFF2E9E9E);
     case 'REWARD':
-      return const Color(0xFF6C63FF);
+      return const Color(0xFF2AA4E8);
     case 'REFUND':
       return const Color(0xFF2563EB);
     case 'CALL_CHARGE':

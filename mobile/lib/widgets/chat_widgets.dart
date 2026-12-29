@@ -280,6 +280,7 @@ class ChatImageViewer extends StatelessWidget {
 // Small shared widgets
 // ---------------------------------------------------------------------------
 
+// ChatUnreadBadge now renders the SOYO-style red unread badge.
 class ChatUnreadBadge extends StatelessWidget {
   const ChatUnreadBadge({super.key, required this.count, this.muted = false});
 
@@ -290,16 +291,19 @@ class ChatUnreadBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     if (count <= 0) return const SizedBox.shrink();
     return Container(
-      constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
-        color: muted ? const Color(0xFF9AA0AC) : const Color(0xFF6C63FF),
+        color: muted ? const Color(0xFF9AA0AC) : const Color(0xFFFF3B5C),
         borderRadius: BorderRadius.circular(999),
+        boxShadow: muted
+            ? null
+            : const [BoxShadow(color: Color(0x33FF3B5C), blurRadius: 8, offset: Offset(0, 3))],
       ),
       child: Text(
         count > 99 ? '99+' : '$count',
         textAlign: TextAlign.center,
-        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+        style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w900),
       ),
     );
   }
@@ -376,7 +380,7 @@ class ChatErrorState extends StatelessWidget {
 
 /// Three animated dots shown in the app bar while the partner is typing.
 class ChatTypingDots extends StatefulWidget {
-  const ChatTypingDots({super.key, this.color = const Color(0xFF6C63FF)});
+  const ChatTypingDots({super.key, this.color = const Color(0xFF2AA4E8)});
 
   final Color color;
 
@@ -469,8 +473,8 @@ class VoiceNotePlayer extends StatefulWidget {
     required this.mediaUrl,
     this.mime,
     this.durationMs,
-    this.foreground = const Color(0xFF1F2430),
-    this.accent = const Color(0xFF6C63FF),
+    this.foreground = const Color(0xFF142133),
+    this.accent = const Color(0xFF2AA4E8),
     this.trackColor = const Color(0xFFD9DCE6),
   });
 

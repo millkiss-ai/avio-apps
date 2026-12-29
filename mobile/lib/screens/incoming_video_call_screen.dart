@@ -66,7 +66,7 @@ class IncomingVideoCallScreen extends StatelessWidget {
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: const Color(0xFF6C63FF).withValues(alpha: 0.3),
+                                color: const Color(0xFF2AA4E8).withValues(alpha: 0.3),
                                 blurRadius: 36,
                                 spreadRadius: 4,
                               ),

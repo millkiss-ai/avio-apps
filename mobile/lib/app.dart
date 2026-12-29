@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'api/pulse_api.dart';
 import 'screens/main_shell.dart';
+import 'theme/pulse_theme.dart';
 import 'widgets/call_overlay_host.dart';
 import 'landing_screen.dart';
 
@@ -32,19 +33,14 @@ class _PulseAppState extends State<PulseApp> {
       builder: (context, child) => CallOverlayHost(
         child: child ?? const SizedBox.shrink(),
       ),
-      themeMode: ThemeMode.system,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF6C63FF), brightness: Brightness.light),
-      ),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8B83FF), brightness: Brightness.dark),
-      ),
+      themeMode: ThemeMode.light,
+      theme: buildPulseTheme(),
       home: !_restored
-          ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+          ? const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            )
           : api.currentUser == null
-          ? const LandingScreen()
+              ? const LandingScreen()
               : const MainShell(),
     );
   }

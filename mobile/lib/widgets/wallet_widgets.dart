@@ -4,8 +4,8 @@ import '../utils/wallet_helpers.dart';
 import 'gift_visuals.dart' show formatCoins;
 
 const _muted = Color(0xFF777C86);
-const _border = Color(0xFFE6E8EF);
-const _primary = Color(0xFF6C63FF);
+const _border = Color(0xFFE2ECF6);
+const _primary = Color(0xFF2AA4E8);
 const _gold = Color(0xFFD99700);
 
 /// Dark balance card shown on Wallet Dashboard and Buy Coins (Pages 39-40).
@@ -33,10 +33,10 @@ class WalletBalanceCard extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF2B2358), Color(0xFF5448D8)],
+          colors: [Color(0xFF1577B5), Color(0xFF3BB5F0)],
         ),
         boxShadow: const [
-          BoxShadow(color: Color(0x332B2358), blurRadius: 18, offset: Offset(0, 8)),
+          BoxShadow(color: Color(0x332AA4E8), blurRadius: 18, offset: Offset(0, 8)),
         ],
       ),
       child: Column(
@@ -397,7 +397,7 @@ class CoinPackageCard extends StatelessWidget {
                             ),
                             child: const Text(
                               'Most popular',
-                              style: TextStyle(color: Color(0xFF4B43A8), fontWeight: FontWeight.w800, fontSize: 10.5),
+                              style: TextStyle(color: Color(0xFF126696), fontWeight: FontWeight.w800, fontSize: 10.5),
                             ),
                           ),
                         ],

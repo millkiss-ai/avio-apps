@@ -8,12 +8,12 @@ import '../widgets/person_widgets.dart';
 import '../widgets/social_widgets.dart';
 import 'user_profile_screen.dart';
 
-const _pageBackground = Color(0xFFF6F7FB);
-const _cardBorder = Color(0xFFE6E8EF);
+const _pageBackground = Color(0xFFF2F7FC);
+const _cardBorder = Color(0xFFE2ECF6);
 const _mutedText = Color(0xFF777C86);
-const _primary = Color(0xFF6C63FF);
+const _primary = Color(0xFF2AA4E8);
 const _danger = Color(0xFFE5484D);
-const _bodyText = Color(0xFF1F2430);
+const _bodyText = Color(0xFF142133);
 
 /// Page 34 — Followers & Following.
 ///

@@ -9,6 +9,7 @@ import '../widgets/gift_visuals.dart';
 import '../widgets/live_widgets.dart';
 import '../widgets/person_widgets.dart';
 import 'live_gift_sheet.dart';
+import 'user_profile_screen.dart';
 
 class LiveRoomScreen extends StatefulWidget {
   const LiveRoomScreen({super.key, required this.room, this.isHost = false});
@@ -273,11 +274,11 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  categoryColor.withValues(alpha: 0.55),
-                  liveBg,
-                  const Color(0xFF1B1036),
+                  const Color(0xFF2C5BA8).withValues(alpha: 0.65),
+                  const Color(0xFF13264F),
+                  const Color(0xFF0A1730),
                 ],
-                stops: const [0.0, 0.55, 1.0],
+                stops: const [0.0, 0.5, 1.0],
               ),
             ),
           ),
@@ -285,11 +286,23 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
             top: -90,
             right: -70,
             child: Container(
-              width: 260,
-              height: 260,
+              width: 280,
+              height: 280,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: livePink.withValues(alpha: 0.22),
+                color: const Color(0xFF2AA4E8).withValues(alpha: 0.24),
+              ),
+            ),
+          ),
+          Positioned(
+            top: 190,
+            left: -60,
+            child: Container(
+              width: 180,
+              height: 180,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFFFFE600).withValues(alpha: 0.10),
               ),
             ),
           ),
@@ -351,26 +364,34 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Container(
-                            padding: const EdgeInsets.all(5),
+                            padding: const EdgeInsets.all(6),
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              gradient: LinearGradient(colors: [livePink, categoryColor]),
+                              gradient: const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [Color(0xFFFFE600), livePink, Color(0xFF7B6CF6)],
+                              ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: livePink.withValues(alpha: 0.45),
-                                  blurRadius: 40,
-                                  spreadRadius: 4,
+                                  color: const Color(0xFF2AA4E8).withValues(alpha: 0.55),
+                                  blurRadius: 44,
+                                  spreadRadius: 5,
                                 ),
                               ],
                             ),
-                            child: PersonAvatar(
-                              user: {
-                                'username': _hostUsername,
-                                'profile': {'displayName': _hostName, if (host != null) 'avatarUrl': host},
-                              },
-                              displayName: _hostName,
-                              radius: 68,
-                              showOnlineDot: false,
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: const BoxDecoration(color: Color(0xFF13264F), shape: BoxShape.circle),
+                              child: PersonAvatar(
+                                user: {
+                                  'username': _hostUsername,
+                                  'profile': {'displayName': _hostName, if (host != null) 'avatarUrl': host},
+                                },
+                                displayName: _hostName,
+                                radius: 66,
+                                showOnlineDot: false,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 18),
@@ -409,10 +430,34 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
                             Padding(
                               padding: const EdgeInsets.only(top: 2),
                               child: Text(
-                                '@$_hostUsername',
-                                style: const TextStyle(color: liveMuted, fontWeight: FontWeight.w600),
+                                '@$_hostUsername · ID $_roomId',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: liveMuted, fontWeight: FontWeight.w600, fontSize: 12.5),
                               ),
                             ),
+                          if (!_isHost && _hostUsername.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              onPressed: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => UserProfileScreen(username: _hostUsername),
+                                  ),
+                                );
+                              },
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.white,
+                                side: const BorderSide(color: Colors.white38),
+                                backgroundColor: Colors.white.withValues(alpha: 0.10),
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                minimumSize: const Size(0, 36),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                              ),
+                              icon: const Icon(Icons.person_rounded, size: 16),
+                              label: const Text('View host', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                            ),
+                          ],
                           const SizedBox(height: 16),
                           Text(
                             title,
@@ -725,12 +770,12 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
         child: FilledButton.icon(
           onPressed: _ended ? null : _openGiftSheet,
           style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(52),
-            backgroundColor: livePink,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            minimumSize: const Size.fromHeight(54),
+            backgroundColor: const Color(0xFFFFE600),
+            foregroundColor: const Color(0xFF142133),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
             elevation: 6,
-            shadowColor: const Color(0x99FF2D6F),
+            shadowColor: const Color(0x66FFE600),
           ),
           icon: const Icon(Icons.card_giftcard_rounded),
           label: const Text(

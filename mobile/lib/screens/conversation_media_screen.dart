@@ -151,7 +151,7 @@ class _ConversationMediaScreenState extends State<ConversationMediaScreen> {
                               avatar: Icon(
                                 filter.$3,
                                 size: 17,
-                                color: selected ? const Color(0xFF5A50C9) : const Color(0xFF6B7180),
+                                color: selected ? const Color(0xFF1577B5) : const Color(0xFF6B7180),
                               ),
                               label: Text('${filter.$2} (${filter.$4})'),
                               labelStyle: TextStyle(
@@ -319,12 +319,12 @@ class _ConversationMediaScreenState extends State<ConversationMediaScreen> {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: type == 'VIDEO' ? const Color(0xFF22252E) : const Color(0xFFEDEAFD),
+                color: type == 'VIDEO' ? const Color(0xFF22252E) : const Color(0xFFE2F3FC),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(
                 type == 'VIDEO' ? Icons.movie_creation_outlined : chatFileIcon(item['mediaMime'] as String?, name),
-                color: type == 'VIDEO' ? Colors.white : const Color(0xFF5A50C9),
+                color: type == 'VIDEO' ? Colors.white : const Color(0xFF1577B5),
               ),
             ),
             title: Text(

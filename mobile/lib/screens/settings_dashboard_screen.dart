@@ -10,7 +10,7 @@ import 'notification_settings_screen.dart';
 import 'privacy_settings_screen.dart';
 
 const _muted = Color(0xFF777C86);
-const _primary = Color(0xFF6C63FF);
+const _primary = Color(0xFF2AA4E8);
 
 /// Page 55 — Settings Dashboard: central hub for all settings.
 class SettingsDashboardScreen extends StatelessWidget {

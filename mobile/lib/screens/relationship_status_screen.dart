@@ -3,10 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../api/pulse_api.dart';
 
-const _pageBackground = Color(0xFFF6F7FB);
-const _cardBorder = Color(0xFFE6E8EF);
+const _pageBackground = Color(0xFFF2F7FC);
+const _cardBorder = Color(0xFFE2ECF6);
 const _mutedText = Color(0xFF777C86);
-const _primary = Color(0xFF6C63FF);
+const _primary = Color(0xFF2AA4E8);
 
 const _fallbackStatuses = <String>[
   'Single',
@@ -154,7 +154,7 @@ class _RelationshipStatusScreenState extends State<RelationshipStatusScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off_rounded, size: 46, color: Color(0xFF9A90CF)),
+              const Icon(Icons.cloud_off_rounded, size: 46, color: Color(0xFF7FB9DD)),
               const SizedBox(height: 12),
               const Text(
                 'Could not load relationship settings',
@@ -214,7 +214,7 @@ class _RelationshipStatusScreenState extends State<RelationshipStatusScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFF0EEFF),
+        color: const Color(0xFFE9F6FE),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: const Color(0xFFDCD7FF)),
       ),

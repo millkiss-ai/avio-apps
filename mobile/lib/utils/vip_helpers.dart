@@ -61,11 +61,11 @@ List<Color> vipPlanGradient(String? planId) {
     case 'silver':
       return const [Color(0xFF334155), Color(0xFF64748B)];
     case 'gold':
-      return const [Color(0xFF4A2E00), Color(0xFFB77900)];
+      return const [Color(0xFFB77900), Color(0xFFF2B01E)];
     case 'premium':
-      return const [Color(0xFF2E1065), Color(0xFF7C3AED)];
+      return const [Color(0xFF4C2BB8), Color(0xFF9B6BFF)];
     default:
-      return const [Color(0xFF2B2358), Color(0xFF5448D8)];
+      return const [Color(0xFF1577B5), Color(0xFF3BB5F0)];
   }
 }
 

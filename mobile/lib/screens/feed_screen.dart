@@ -7,13 +7,13 @@ import 'create_post_screen.dart';
 import 'post_details_screen.dart';
 import 'user_profile_screen.dart';
 
-const _pageBackground = Color(0xFFF6F7FB);
+const _pageBackground = Color(0xFFF2F7FC);
 const _mutedText = Color(0xFF777C86);
-const _primary = Color(0xFF6C63FF);
+const _primary = Color(0xFF2AA4E8);
 
 const _scopeChips = <Map<String, String>>[
-  {'value': 'recommended', 'label': 'Recommended'},
-  {'value': 'following', 'label': 'Following'},
+  {'value': 'recommended', 'label': 'Recommend'},
+  {'value': 'following', 'label': 'Follow'},
   {'value': 'new', 'label': 'New'},
   {'value': 'trending', 'label': 'Trending'},
 ];
@@ -261,28 +261,50 @@ class _FeedScreenState extends State<FeedScreen> {
       children: [
         if (!widget.asPage) ...[
           const Text(
-            'Community',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF1F2430)),
+            'Share your moment',
+            style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: Color(0xFF142133), letterSpacing: -0.4),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           const Text(
-            'Posts from people you follow and the wider Pulse community.',
-            style: TextStyle(color: _mutedText, fontSize: 13),
+            'See what people you follow and the Pulse community are posting.',
+            style: TextStyle(color: _mutedText, fontSize: 12.5),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
         ],
         SizedBox(
-          height: 42,
+          height: 46,
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
               for (final chip in _scopeChips)
                 Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(chip['label'] ?? ''),
-                    selected: _scope == chip['value'],
-                    onSelected: (_) => _selectScope(chip['value'] ?? 'recommended'),
+                  padding: const EdgeInsets.only(right: 15),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => _selectScope(chip['value'] ?? 'recommended'),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Text(
+                          chip['label'] ?? '',
+                          style: TextStyle(
+                            fontSize: _scope == chip['value'] ? 16 : 13.5,
+                            fontWeight: _scope == chip['value'] ? FontWeight.w900 : FontWeight.w600,
+                            color: _scope == chip['value'] ? const Color(0xFF142133) : _mutedText,
+                          ),
+                        ),
+                        const SizedBox(height: 7),
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          width: _scope == chip['value'] ? 30 : 0,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: _primary,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
             ],

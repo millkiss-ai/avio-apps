@@ -5,10 +5,10 @@ import '../api/pulse_api.dart';
 import '../widgets/gift_visuals.dart';
 import '../widgets/person_widgets.dart';
 
-const _bg = Color(0xFFF6F7FB);
-const _border = Color(0xFFE6E8EF);
+const _bg = Color(0xFFF2F7FC);
+const _border = Color(0xFFE2ECF6);
 const _muted = Color(0xFF777C86);
-const _primary = Color(0xFF6C63FF);
+const _primary = Color(0xFF2AA4E8);
 
 class SendGiftScreen extends StatefulWidget {
   const SendGiftScreen({
@@ -372,7 +372,7 @@ class _SendGiftScreenState extends State<SendGiftScreen> {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: const Color(0xFFF0EEFF),
+                color: const Color(0xFFE9F6FE),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: const Icon(Icons.person_add_alt_1_rounded, color: _primary),
@@ -514,7 +514,7 @@ class _SendGiftScreenState extends State<SendGiftScreen> {
         return Opacity(
           opacity: verified ? 1 : 0.72,
           child: Material(
-            color: selected ? const Color(0xFFF0EEFF) : Colors.white,
+            color: selected ? const Color(0xFFE9F6FE) : Colors.white,
             borderRadius: BorderRadius.circular(16),
             child: InkWell(
               borderRadius: BorderRadius.circular(16),
@@ -682,7 +682,7 @@ class _SendGiftScreenState extends State<SendGiftScreen> {
     return Container(
       width: 42,
       height: 42,
-      decoration: BoxDecoration(color: const Color(0xFFF0EEFF), borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: const Color(0xFFE9F6FE), borderRadius: BorderRadius.circular(12)),
       child: const Icon(Icons.card_giftcard_rounded, color: _primary, size: 22),
     );
   }

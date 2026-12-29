@@ -8,10 +8,10 @@ import 'comments_screen.dart';
 import 'feed_screen.dart';
 import 'user_profile_screen.dart';
 
-const _pageBackground = Color(0xFFF6F7FB);
-const _cardBorder = Color(0xFFE6E8EF);
+const _pageBackground = Color(0xFFF2F7FC);
+const _cardBorder = Color(0xFFE2ECF6);
 const _mutedText = Color(0xFF777C86);
-const _primary = Color(0xFF6C63FF);
+const _primary = Color(0xFF2AA4E8);
 
 /// Page 32 — Post Details.
 ///
@@ -185,7 +185,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                             style: TextStyle(
                               fontSize: 16.5,
                               fontWeight: FontWeight.w900,
-                              color: Color(0xFF1F2430),
+                              color: Color(0xFF142133),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -411,7 +411,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                     fontSize: 13.5,
                     height: 1.35,
                     fontStyle: deleted ? FontStyle.italic : FontStyle.normal,
-                    color: deleted ? _mutedText : const Color(0xFF1F2430),
+                    color: deleted ? _mutedText : const Color(0xFF142133),
                   ),
                 ),
                 if (!deleted && replies > 0)

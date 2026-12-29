@@ -7,8 +7,8 @@ import '../widgets/country_picker_sheet.dart';
 import '../widgets/rankings_widgets.dart';
 import 'user_profile_screen.dart';
 
-const _bg = Color(0xFFF6F7FB);
-const _border = Color(0xFFE6E8EF);
+const _bg = Color(0xFFF2F7FC);
+const _border = Color(0xFFE2ECF6);
 const _muted = Color(0xFF777C86);
 
 /// Page 48 — Leaderboards: Daily, Weekly, Monthly, Global and Country rankings

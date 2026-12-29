@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 
 import 'gift_visuals.dart';
 
-const Color liveBg = Color(0xFF0E0B1F);
-const Color liveCard = Color(0xFF191532);
-const Color liveMuted = Color(0xFFA7A3C2);
+const Color liveBg = Color(0xFF0C1733);
+const Color liveCard = Color(0xFF15264A);
+const Color liveMuted = Color(0xFFA9BCD9);
 const Color livePink = Color(0xFFFF2D6F);
-const Color livePurple = Color(0xFF7C4DFF);
+const Color livePurple = Color(0xFF4C7DFF);
 
 const List<String> liveCategories = ['Chat', 'Music', 'Gaming', 'Dance', 'Lifestyle', 'Other'];
 
@@ -133,7 +133,7 @@ class _LiveGiftEffectState extends State<LiveGiftEffect> with SingleTickerProvid
       final angle = (index / 30) * math.pi * 2 + random.nextDouble() * 0.35;
       final distance = 0.42 + random.nextDouble() * 0.55;
       final palette = _animated
-          ? const [Color(0xFFFFD54F), Color(0xFFFF6EC7), Color(0xFF7C4DFF), Color(0xFF64F4FF), Colors.white]
+          ? const [Color(0xFFFFD54F), Color(0xFFFF6EC7), Color(0xFF4C7DFF), Color(0xFF64F4FF), Colors.white]
           : const [Color(0xFFFFD54F), Colors.white];
       return _BurstParticle(
         angle: angle,
@@ -188,7 +188,7 @@ class _LiveGiftEffectState extends State<LiveGiftEffect> with SingleTickerProvid
                       radius: animated ? 1.05 : 0.8,
                       colors: [
                         color.withValues(alpha: animated ? 0.55 : 0.36),
-                        const Color(0xFF0E0B1F).withValues(alpha: animated ? 0.72 : 0.5),
+                        const Color(0xFF0C1733).withValues(alpha: animated ? 0.72 : 0.5),
                         Colors.black.withValues(alpha: animated ? 0.78 : 0.6),
                       ],
                       stops: const [0.0, 0.55, 1.0],

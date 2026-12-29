@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../utils/countries.dart';
 
-const _primary = Color(0xFF6C63FF);
+const _primary = Color(0xFF2AA4E8);
 const _muted = Color(0xFF777C86);
-const _border = Color(0xFFE6E8EF);
+const _border = Color(0xFFE2ECF6);
 
 /// Opens the searchable, continent-grouped country picker used by registration,
 /// profile setup and edit profile.
@@ -246,7 +246,7 @@ class _CountryPickerSheetState extends State<CountryPickerSheet> {
                       )
                     : null,
                 filled: true,
-                fillColor: const Color(0xFFF6F7FB),
+                fillColor: const Color(0xFFF2F7FC),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -285,7 +285,7 @@ class _CountryPickerSheetState extends State<CountryPickerSheet> {
                       if (row is Map) {
                         return Container(
                           width: double.infinity,
-                          color: const Color(0xFFF6F7FB),
+                          color: const Color(0xFFF2F7FC),
                           padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
                           child: Row(
                             children: [

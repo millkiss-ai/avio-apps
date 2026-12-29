@@ -146,10 +146,10 @@ class _ChatComposerState extends State<ChatComposer> {
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: (color ?? const Color(0xFF6C63FF)).withValues(alpha: 0.12),
+                color: (color ?? const Color(0xFF2AA4E8)).withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(icon, color: color ?? const Color(0xFF6C63FF)),
+              child: Icon(icon, color: color ?? const Color(0xFF2AA4E8)),
             ),
             title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Text(subtitle, style: const TextStyle(fontSize: 12.3)),
@@ -259,15 +259,15 @@ class _ChatComposerState extends State<ChatComposer> {
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
       decoration: BoxDecoration(
-        color: const Color(0xFF6C63FF).withValues(alpha: 0.1),
+        color: const Color(0xFF2AA4E8).withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
         border: const Border(
-          left: BorderSide(color: Color(0xFF6C63FF), width: 3),
+          left: BorderSide(color: Color(0xFF2AA4E8), width: 3),
         ),
       ),
       child: Row(
         children: [
-          const Icon(Icons.reply_rounded, size: 18, color: Color(0xFF5A50C9)),
+          const Icon(Icons.reply_rounded, size: 18, color: Color(0xFF1577B5)),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -276,7 +276,7 @@ class _ChatComposerState extends State<ChatComposer> {
               children: [
                 Text(
                   'Replying to ${reply['name'] ?? ''}',
-                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF5A50C9)),
+                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF1577B5)),
                 ),
                 const SizedBox(height: 1),
                 Text(
@@ -353,7 +353,7 @@ class _ChatComposerState extends State<ChatComposer> {
           FilledButton.icon(
             onPressed: widget.recordingBusy ? null : widget.onStopRecording,
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF6C63FF),
+              backgroundColor: const Color(0xFF2AA4E8),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             ),
             icon: widget.recordingBusy
@@ -382,7 +382,7 @@ class _ChatComposerState extends State<ChatComposer> {
             onPressed: busy ? null : () => _togglePanel(ChatComposerPanel.emoji),
             icon: Icon(
               _panel == ChatComposerPanel.emoji ? Icons.keyboard_alt_outlined : Icons.emoji_emotions_outlined,
-              color: _panel == ChatComposerPanel.emoji ? const Color(0xFF6C63FF) : null,
+              color: _panel == ChatComposerPanel.emoji ? const Color(0xFF2AA4E8) : null,
             ),
           ),
           IconButton(
@@ -434,7 +434,7 @@ class _ChatComposerState extends State<ChatComposer> {
             onPressed: busy ? null : () => _togglePanel(ChatComposerPanel.stickers),
             icon: Icon(
               Icons.emoji_emotions_rounded,
-              color: _panel == ChatComposerPanel.stickers ? const Color(0xFF6C63FF) : null,
+              color: _panel == ChatComposerPanel.stickers ? const Color(0xFF2AA4E8) : null,
             ),
           ),
           if (_hasText)
@@ -480,7 +480,7 @@ class _ChatComposerState extends State<ChatComposer> {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
       decoration: BoxDecoration(
-        color: theme.brightness == Brightness.dark ? const Color(0xFF1D202B) : const Color(0xFFF7F8FC),
+        color: theme.brightness == Brightness.dark ? const Color(0xFF1D202B) : const Color(0xFFF2F7FC),
         border: Border(top: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5))),
       ),
       child: GridView.builder(
@@ -522,7 +522,7 @@ class _ChatComposerState extends State<ChatComposer> {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
       decoration: BoxDecoration(
-        color: theme.brightness == Brightness.dark ? const Color(0xFF1D202B) : const Color(0xFFF7F8FC),
+        color: theme.brightness == Brightness.dark ? const Color(0xFF1D202B) : const Color(0xFFF2F7FC),
         border: Border(top: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5))),
       ),
       child: Column(

@@ -8,10 +8,10 @@ import '../api/chat_socket.dart';
 import '../api/pulse_api.dart';
 import '../widgets/person_widgets.dart';
 
-const _historyBackground = Color(0xFFF7F8FC);
-const _historyCardBorder = Color(0xFFE6E8EF);
+const _historyBackground = Color(0xFFF2F7FC);
+const _historyCardBorder = Color(0xFFE2ECF6);
 const _historyMuted = Color(0xFF777C86);
-const _historyPrimary = Color(0xFF6C63FF);
+const _historyPrimary = Color(0xFF2AA4E8);
 
 /// Outcome pill shown on a call history row of [kind] ('voice' or 'video'):
 /// its label, colors and leading icon, derived only from the recorded call.
@@ -268,7 +268,7 @@ class _CallHistoryScreenState extends State<CallHistoryScreen> {
             selected: _filter == entry.$1,
             onSelected: (_) => _selectFilter(entry.$1),
             showCheckmark: false,
-            selectedColor: const Color(0xFFE8E4FF),
+            selectedColor: const Color(0xFFDFF2FC),
             backgroundColor: Colors.white,
             side: BorderSide(
               color: _filter == entry.$1
@@ -277,7 +277,7 @@ class _CallHistoryScreenState extends State<CallHistoryScreen> {
             ),
             labelStyle: TextStyle(
               color: _filter == entry.$1
-                  ? const Color(0xFF4B43A8)
+                  ? const Color(0xFF126696)
                   : const Color(0xFF4A4F5A),
               fontWeight: FontWeight.w800,
               fontSize: 13,
@@ -363,7 +363,7 @@ class _CallHistoryScreenState extends State<CallHistoryScreen> {
             width: 84,
             height: 84,
             decoration: const BoxDecoration(
-              color: Color(0xFFEDEAFD),
+              color: Color(0xFFE2F3FC),
               shape: BoxShape.circle,
             ),
             child: Icon(

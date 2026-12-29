@@ -132,6 +132,8 @@ class _LiveRoomsScreenState extends State<LiveRoomsScreen> {
         backgroundColor: liveBg,
         surfaceTintColor: liveBg,
         foregroundColor: Colors.white,
+        iconTheme: const IconThemeData(color: Colors.white),
+        actionsIconTheme: const IconThemeData(color: Colors.white),
         title: const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -270,7 +272,7 @@ class _LiveRoomsScreenState extends State<LiveRoomsScreen> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
         gradient: const LinearGradient(
-          colors: [Color(0xFFFF2D6F), Color(0xFF7C4DFF)],
+          colors: [Color(0xFFFF2D6F), Color(0xFF4C7DFF)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -459,7 +461,7 @@ class _LiveRoomCard extends StatelessWidget {
               Row(
                 children: [
                   if (isHost)
-                    _hostPill('YOU', const Color(0xFF7C4DFF))
+                    _hostPill('YOU', const Color(0xFF4C7DFF))
                   else
                     const LiveBadge(small: true),
                   const Spacer(),
@@ -652,7 +654,7 @@ class _GoLiveSheetState extends State<_GoLiveSheet> {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [Color(0xFFFF2D6F), Color(0xFF7C4DFF)]),
+                      gradient: const LinearGradient(colors: [Color(0xFFFF2D6F), Color(0xFF4C7DFF)]),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: const Icon(Icons.sensors_rounded, color: Colors.white),
@@ -687,19 +689,19 @@ class _GoLiveSheetState extends State<_GoLiveSheet> {
                   hintText: 'e.g. Late night chat & Q&A',
                   counterText: '',
                   filled: true,
-                  fillColor: const Color(0xFFF6F7FB),
+                  fillColor: const Color(0xFFF2F7FC),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: Color(0xFFE6E8EF)),
+                    borderSide: const BorderSide(color: Color(0xFFE2ECF6)),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: Color(0xFFE6E8EF)),
+                    borderSide: const BorderSide(color: Color(0xFFE2ECF6)),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: Color(0xFF6C63FF), width: 1.5),
+                    borderSide: const BorderSide(color: Color(0xFF2AA4E8), width: 1.5),
                   ),
                 ),
               ),
@@ -721,9 +723,9 @@ class _GoLiveSheetState extends State<_GoLiveSheet> {
                       selected: _category == category,
                       showCheckmark: false,
                       selectedColor: liveCategoryColor(category),
-                      backgroundColor: const Color(0xFFF6F7FB),
+                      backgroundColor: const Color(0xFFF2F7FC),
                       side: BorderSide(
-                        color: _category == category ? liveCategoryColor(category) : const Color(0xFFE6E8EF),
+                        color: _category == category ? liveCategoryColor(category) : const Color(0xFFE2ECF6),
                       ),
                       labelStyle: TextStyle(
                         fontWeight: FontWeight.w700,

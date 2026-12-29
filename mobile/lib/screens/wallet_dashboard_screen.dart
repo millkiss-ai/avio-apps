@@ -10,7 +10,7 @@ import 'payment_methods_screen.dart';
 import 'vip_membership_screen.dart';
 import 'wallet_transactions_screen.dart';
 
-const _bg = Color(0xFFF6F7FB);
+const _bg = Color(0xFFF2F7FC);
 const _muted = Color(0xFF777C86);
 
 /// Page 39 - Wallet Dashboard: real coin balance, claimable rewards,

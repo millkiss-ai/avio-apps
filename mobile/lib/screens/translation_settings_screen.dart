@@ -153,7 +153,7 @@ class _TranslationSettingsScreenState extends State<TranslationSettingsScreen> {
                       child: const Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(Icons.translate_rounded, color: Color(0xFF5A50C9), size: 22),
+                          Icon(Icons.translate_rounded, color: Color(0xFF1577B5), size: 22),
                           SizedBox(width: 10),
                           Expanded(
                             child: Text(
@@ -176,7 +176,7 @@ class _TranslationSettingsScreenState extends State<TranslationSettingsScreen> {
                           subtitle: const Text('Incoming messages in other languages are shown in your preferred language.'),
                           secondary: _saving == 'incoming'
                               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                              : const Icon(Icons.auto_awesome_rounded, color: Color(0xFF6C63FF)),
+                              : const Icon(Icons.auto_awesome_rounded, color: Color(0xFF2AA4E8)),
                         ),
                       ],
                     ),
@@ -187,7 +187,7 @@ class _TranslationSettingsScreenState extends State<TranslationSettingsScreen> {
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           onTap: busy ? null : _pickLanguage,
-                          leading: const Icon(Icons.language_rounded, color: Color(0xFF6C63FF)),
+                          leading: const Icon(Icons.language_rounded, color: Color(0xFF2AA4E8)),
                           title: Text(
                             chatLanguageLabel(preferred),
                             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
@@ -228,7 +228,7 @@ class _TranslationSettingsScreenState extends State<TranslationSettingsScreen> {
                           subtitle: const Text('Show your messages in the other person\'s preferred language, with the original one tap away.'),
                           secondary: _saving == 'outgoing'
                               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                              : const Icon(Icons.send_rounded, color: Color(0xFF6C63FF)),
+                              : const Icon(Icons.send_rounded, color: Color(0xFF2AA4E8)),
                         ),
                       ],
                     ),
@@ -240,7 +240,7 @@ class _TranslationSettingsScreenState extends State<TranslationSettingsScreen> {
                           contentPadding: EdgeInsets.zero,
                           leading: Icon(
                             networkDisabled ? Icons.wifi_off_rounded : Icons.cloud_done_outlined,
-                            color: const Color(0xFF6C63FF),
+                            color: const Color(0xFF2AA4E8),
                           ),
                           title: Text(provider, style: const TextStyle(fontWeight: FontWeight.w700)),
                           subtitle: Text(
@@ -402,19 +402,19 @@ class _LanguageSheetState extends State<_LanguageSheet> {
                           dense: true,
                           leading: CircleAvatar(
                             radius: 16,
-                            backgroundColor: selected ? const Color(0xFF6C63FF) : const Color(0xFFEDEAFD),
+                            backgroundColor: selected ? const Color(0xFF2AA4E8) : const Color(0xFFE2F3FC),
                             child: Text(
                               code.toUpperCase(),
                               style: TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w900,
-                                color: selected ? Colors.white : const Color(0xFF5A50C9),
+                                color: selected ? Colors.white : const Color(0xFF1577B5),
                               ),
                             ),
                           ),
                           title: Text(label, style: TextStyle(fontWeight: selected ? FontWeight.w900 : FontWeight.w600)),
                           subtitle: native.isNotEmpty && native != label ? Text(native) : null,
-                          trailing: selected ? const Icon(Icons.check_circle_rounded, color: Color(0xFF6C63FF)) : null,
+                          trailing: selected ? const Icon(Icons.check_circle_rounded, color: Color(0xFF2AA4E8)) : null,
                           onTap: () => Navigator.of(context).pop(code),
                         );
                       },

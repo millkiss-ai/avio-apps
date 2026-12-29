@@ -226,7 +226,7 @@ class _ChatScreenState extends State<ChatScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.info_outline_rounded, color: Color(0xFF6C63FF)),
+              leading: const Icon(Icons.info_outline_rounded, color: Color(0xFF2AA4E8)),
               title: const Text('Conversation info', style: TextStyle(fontWeight: FontWeight.w700)),
               subtitle: const Text('Profile, search, media, mute and safety'),
               onTap: () {
@@ -237,7 +237,7 @@ class _ChatScreenState extends State<ChatScreen> {
             ListTile(
               leading: Icon(
                 muted ? Icons.notifications_active_outlined : Icons.notifications_off_outlined,
-                color: const Color(0xFF6C63FF),
+                color: const Color(0xFF2AA4E8),
               ),
               title: Text(muted ? 'Unmute notifications' : 'Mute notifications', style: const TextStyle(fontWeight: FontWeight.w700)),
               onTap: () {
@@ -334,22 +334,38 @@ class _ChatScreenState extends State<ChatScreen> {
               Expanded(
                 child: FilledButton.icon(
                   onPressed: _openNewChat,
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
-                  icon: const Icon(Icons.add_comment_outlined, size: 18),
-                  label: const Text('New chat'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(46),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  icon: const Icon(Icons.add_comment_outlined, size: 17),
+                  label: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('New chat', maxLines: 1, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900)),
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: _openRequests,
-                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(46),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
                   icon: Icon(
                     requestTotal > 0 ? Icons.mark_email_unread_outlined : Icons.mark_email_read_outlined,
-                    size: 18,
-                    color: requestTotal > 0 ? const Color(0xFF6C63FF) : null,
+                    size: 17,
+                    color: requestTotal > 0 ? const Color(0xFF2AA4E8) : null,
                   ),
-                  label: Text(requestTotal > 0 ? 'Requests ($requestTotal)' : 'Requests'),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      requestTotal > 0 ? 'Requests ($requestTotal)' : 'Requests',
+                      maxLines: 1,
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900),
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -408,11 +424,12 @@ class _ChatScreenState extends State<ChatScreen> {
       padding: const EdgeInsets.only(right: 8),
       child: ChoiceChip(
         selected: selected,
+        showCheckmark: false,
         onSelected: (_) => setState(() => _tab = key),
         avatar: Icon(
           icon,
           size: 15,
-          color: selected ? const Color(0xFF5A50C9) : const Color(0xFF6B7180),
+          color: selected ? const Color(0xFF1577B5) : const Color(0xFF6B7180),
         ),
         label: Text('$label $count'),
         labelStyle: TextStyle(
@@ -731,28 +748,32 @@ class _ConversationTile extends StatelessWidget {
     final highlighted = unread > 0 || hasNew;
     final mutedColor = theme.colorScheme.onSurfaceVariant;
 
-    return Material(
-      color: unread > 0
-          ? const Color(0xFF6C63FF).withValues(alpha: 0.07)
-          : theme.colorScheme.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: unread > 0
-              ? const Color(0xFF6C63FF).withValues(alpha: 0.4)
-              : theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
-        ),
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: const [
+          BoxShadow(color: Color(0x122A6FA8), blurRadius: 14, offset: Offset(0, 6)),
+        ],
       ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        onLongPress: onLongPress,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-          child: Row(
-            children: [
-              PersonAvatar(user: user, radius: 27),
-              const SizedBox(width: 12),
+      child: Material(
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(
+            color: unread > 0 ? const Color(0xFF2AA4E8) : const Color(0xFFE2ECF6),
+            width: unread > 0 ? 1.6 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          onLongPress: onLongPress,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+            child: Row(
+              children: [
+                PersonAvatar(user: user, radius: 30),
+                const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -780,7 +801,7 @@ class _ConversationTile extends StatelessWidget {
                           Text(
                             time,
                             style: TextStyle(
-                              color: unread > 0 ? const Color(0xFF6C63FF) : mutedColor,
+                              color: unread > 0 ? const Color(0xFF2AA4E8) : mutedColor,
                               fontSize: 11.5,
                               fontWeight: unread > 0 ? FontWeight.w800 : FontWeight.w500,
                             ),
@@ -843,6 +864,7 @@ class _ConversationTile extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }

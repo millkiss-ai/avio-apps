@@ -14,15 +14,14 @@ import 'gift_history_screen.dart';
 import 'received_gifts_screen.dart';
 import 'vip_membership_screen.dart';
 import 'wallet_dashboard_screen.dart';
-import 'vip_membership_screen.dart';
 import 'ranking_dashboard_screen.dart';
 import 'live_rooms_screen.dart';
 import '../widgets/vip_widgets.dart';
 
-const _pageBackground = Color(0xFFF6F7FB);
-const _cardBorder = Color(0xFFE6E8EF);
+const _pageBackground = Color(0xFFF2F7FC);
+const _cardBorder = Color(0xFFE2ECF6);
 const _mutedText = Color(0xFF777C86);
-const _primary = Color(0xFF6C63FF);
+const _primary = Color(0xFF2AA4E8);
 
 int _asInt(dynamic value) {
   if (value is num) return value.toInt();
@@ -216,7 +215,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.cloud_off_rounded, size: 48, color: Color(0xFF9A90CF)),
+                const Icon(Icons.cloud_off_rounded, size: 48, color: Color(0xFF7FB9DD)),
                 const SizedBox(height: 12),
                 const Text(
                   'Could not load your profile',
@@ -286,14 +285,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     url: avatarUrl,
                     fit: BoxFit.cover,
                     placeholder: Container(
-                      color: const Color(0xFFEDEAFD),
+                      color: const Color(0xFFE2F3FC),
                       alignment: Alignment.center,
                       child: hasAvatar
-                          ? const Icon(Icons.person_rounded, color: Color(0xFF9A90CF), size: 46)
+                          ? const Icon(Icons.person_rounded, color: Color(0xFF7FB9DD), size: 46)
                           : Text(
                               initial,
                               style: const TextStyle(
-                                color: Color(0xFF594F91),
+                                color: Color(0xFF15618F),
                                 fontWeight: FontWeight.w900,
                                 fontSize: 38,
                               ),
@@ -434,10 +433,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onPressed: () => _open(const EditProfileScreen()),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(0, 48),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                 ),
-                icon: const Icon(Icons.edit_outlined),
-                label: const Text('Edit profile'),
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Edit profile', maxLines: 1, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900)),
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -446,10 +449,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onPressed: () => _open(const ProfileGalleryScreen()),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(0, 48),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                 ),
-                icon: const Icon(Icons.photo_library_outlined),
-                label: const Text('Gallery'),
+                icon: const Icon(Icons.photo_library_outlined, size: 18),
+                label: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Gallery', maxLines: 1, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900)),
+                ),
               ),
             ),
           ],
@@ -505,10 +512,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onPressed: () => _open(const GiftStoreScreen()),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(0, 48),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                 ),
-                icon: const Icon(Icons.card_giftcard_outlined),
-                label: const Text('Gift store'),
+                icon: const Icon(Icons.card_giftcard_outlined, size: 18),
+                label: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Gift store', maxLines: 1, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900)),
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -517,10 +528,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onPressed: () => _open(const GiftHistoryScreen()),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(0, 48),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                 ),
-                icon: const Icon(Icons.history_rounded),
-                label: const Text('Gift history'),
+                icon: const Icon(Icons.history_rounded, size: 18),
+                label: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Gift history', maxLines: 1, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900)),
+                ),
               ),
             ),
           ],
@@ -621,10 +636,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   .map(
                     (interest) => Chip(
                       label: Text(interest),
-                      backgroundColor: const Color(0xFFF0EEFF),
-                      side: const BorderSide(color: Color(0xFFD8D3FF)),
+                      backgroundColor: const Color(0xFFE9F6FE),
+                      side: const BorderSide(color: Color(0xFFC2E3F6)),
                       labelStyle: const TextStyle(
-                        color: Color(0xFF4B43A8),
+                        color: Color(0xFF126696),
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -721,9 +736,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: const Color(0xFFF7F6FE),
+                color: const Color(0xFFF2FAFE),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE0DBFF)),
+                border: Border.all(color: const Color(0xFFC7E6F7)),
               ),
               child: Column(
                 children: [

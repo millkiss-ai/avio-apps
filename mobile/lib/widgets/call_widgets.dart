@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-const Color kCallBackground = Color(0xFF15131F);
+const Color kCallBackground = Color(0xFF1A1147);
 const LinearGradient kCallGradient = LinearGradient(
   begin: Alignment.topCenter,
   end: Alignment.bottomCenter,
-  colors: [Color(0xFF2A2342), Color(0xFF15131F)],
+  colors: [Color(0xFF3D2AA0), Color(0xFF1A1147)],
 );
 
 /// Full-screen dark backdrop shared by the call screens.

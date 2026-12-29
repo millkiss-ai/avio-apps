@@ -45,7 +45,7 @@ Color rankMedalColor(int position) {
   }
 }
 
-Color rankHexColor(String? hex, {Color fallback = const Color(0xFF6C63FF)}) {
+Color rankHexColor(String? hex, {Color fallback = const Color(0xFF2AA4E8)}) {
   if (hex == null || hex.isEmpty) return fallback;
   final clean = hex.replaceFirst('#', '');
   if (clean.length != 6) return fallback;

@@ -1100,7 +1100,7 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
                               'typing…',
                               style: TextStyle(
                                 fontSize: 11.5,
-                                color: Color(0xFF6C63FF),
+                                color: Color(0xFF2AA4E8),
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
@@ -1212,7 +1212,7 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
         decoration: BoxDecoration(
           color: dark ? const Color(0xFF272348) : const Color(0xFFF1EFFF),
           border: Border(
-            bottom: BorderSide(color: const Color(0xFF6C63FF).withValues(alpha: 0.25)),
+            bottom: BorderSide(color: const Color(0xFF2AA4E8).withValues(alpha: 0.25)),
           ),
         ),
         child: Column(
@@ -1221,7 +1221,7 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.shield_outlined, size: 19, color: Color(0xFF5A50C9)),
+                const Icon(Icons.shield_outlined, size: 19, color: Color(0xFF1577B5)),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -1584,12 +1584,12 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: mineReaction
-                              ? const Color(0xFF6C63FF).withValues(alpha: 0.18)
+                              ? const Color(0xFF2AA4E8).withValues(alpha: 0.18)
                               : (dark ? const Color(0xFF232733) : const Color(0xFFF3F4F8)),
                           borderRadius: BorderRadius.circular(999),
                           border: Border.all(
                             color: mineReaction
-                                ? const Color(0xFF6C63FF)
+                                ? const Color(0xFF2AA4E8)
                                 : theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
                           ),
                         ),

@@ -4,10 +4,9 @@ import 'dart:async';
 
 import '../api/chat_socket.dart';
 import '../api/pulse_api.dart';
-import 'notification_settings_screen.dart';
 
 const _muted = Color(0xFF777C86);
-const _primary = Color(0xFF6C63FF);
+const _primary = Color(0xFF2AA4E8);
 
 final _typeIcons = <String, IconData>{
   'FOLLOW': Icons.person_add_rounded,
@@ -26,7 +25,7 @@ final _typeColors = <String, Color>{
   'MESSAGE': Color(0xFF1A73E8),
   'MATCH': Color(0xFFE0245E),
   'LIKE': Color(0xFFE0245E),
-  'COMMENT': Color(0xFF6C63FF),
+  'COMMENT': Color(0xFF2AA4E8),
   'GIFT': Color(0xFFF5A623),
   'CALL': Color(0xFF2E7D32),
   'SUBSCRIPTION': Color(0xFF8E24AA),
@@ -292,8 +291,59 @@ class _NotificationCentreScreenState extends State<NotificationCentreScreen> {
                   ],
                 ),
               )
+            : _items.isEmpty
+            ? ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(28, 90, 28, 28),
+                children: [
+                  Center(
+                    child: Container(
+                      width: 96,
+                      height: 96,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFE2F3FC),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.notifications_none_rounded, size: 48, color: _primary),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  const Text(
+                    'No notifications yet',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Color(0xFF142133)),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'New followers, likes, gifts, matches and messages will show up here.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: _muted, fontSize: 13.5, height: 1.4),
+                  ),
+                ],
+              )
             : CustomScrollView(
                 slivers: [
+                  if (_unreadCount > 0)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFF3B5C),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(
+                                '$_unreadCount new',
+                                style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w900),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   SliverList(
                     delegate: SliverChildBuilderDelegate(
                       (context, index) {

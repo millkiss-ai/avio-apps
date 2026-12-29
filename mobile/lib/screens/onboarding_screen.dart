@@ -23,113 +23,159 @@ class WelcomeScreen extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF65BCE8), Color(0xFF4A99D1)],
+            colors: [Color(0xFF2AA4E8), Color(0xFF1577B5)],
           ),
         ),
         child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 18, 24, 24),
-            child: Column(
-              children: [
-                const Spacer(),
-                Container(
-                  width: 92,
-                  height: 92,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFF55A),
-                    borderRadius: BorderRadius.circular(28),
-                  ),
-                  child: const Center(
-                    child: Text(
-                      'P',
-                      style: TextStyle(
-                        color: Color(0xFF202038),
-                        fontSize: 58,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -4,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 18, 24, 24),
+                child: Column(
+                  children: [
+                    const SizedBox(height: 18),
+                    Container(
+                      width: 96,
+                      height: 96,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFE600),
+                        borderRadius: BorderRadius.circular(30),
+                        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 20, offset: Offset(0, 10))],
+                      ),
+                      child: const Center(
+                        child: Text(
+                          'P',
+                          style: TextStyle(
+                            fontFamily: 'Poppins',
+                            color: Color(0xFF142133),
+                            fontSize: 62,
+                            fontWeight: FontWeight.w900,
+                            fontStyle: FontStyle.italic,
+                            height: 1,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                const Text(
-                  'Pulse',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 34,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Meet people who feel close.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white, fontSize: 19),
-                ),
-                const Spacer(),
-                SizedBox(
-                  width: double.infinity,
-                  height: 54,
-                  child: FilledButton(
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(builder: (_) => const RegistrationScreen()),
+                    const SizedBox(height: 16),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 6),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.auto_awesome_rounded, color: Color(0xFF16233A), size: 20),
+                            SizedBox(width: 6),
+                            Text(
+                              'Meet New Friends',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 32,
+                                fontWeight: FontWeight.w900,
+                                fontStyle: FontStyle.italic,
+                                letterSpacing: -1.0,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF20243A),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Pulse',
+                      style: TextStyle(
+                        color: Color(0xFFFFE600),
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.5,
+                      ),
                     ),
-                    child: const Text('Sign Up', style: TextStyle(fontWeight: FontWeight.w900)),
-                  ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Meet people who feel close.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w500),
+                    ),
+                    const SizedBox(height: 28),
+                    Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(28),
+                        boxShadow: const [BoxShadow(color: Color(0x26000000), blurRadius: 24, offset: Offset(0, 12))],
+                      ),
+                      child: Column(
+                        children: [
+                          SizedBox(
+                            width: double.infinity,
+                            height: 56,
+                            child: FilledButton(
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(builder: (_) => const RegistrationScreen()),
+                              ),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFFFFE600),
+                                foregroundColor: const Color(0xFF142133),
+                              ),
+                              child: const Text('Sign Up', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 54,
+                            child: OutlinedButton(
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(builder: (_) => const AuthScreen()),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFF142133),
+                                side: const BorderSide(color: Color(0xFF2AA4E8), width: 1.8),
+                              ),
+                              child: const Text('Login', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5)),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 52,
+                            child: FilledButton.icon(
+                              onPressed: () => _socialLogin(context, 'Google'),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFFF2F7FC),
+                                foregroundColor: const Color(0xFF16233A),
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                              ),
+                              icon: const Icon(Icons.g_mobiledata_rounded, size: 30),
+                              label: const Text('Continue with Google', style: TextStyle(fontWeight: FontWeight.w800)),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 52,
+                            child: FilledButton.icon(
+                              onPressed: () => _socialLogin(context, 'Apple'),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFF142133),
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                              ),
+                              icon: const Icon(Icons.apple_rounded),
+                              label: const Text('Continue with Apple', style: TextStyle(fontWeight: FontWeight.w800)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  height: 54,
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(builder: (_) => const AuthScreen()),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: Colors.white, width: 2),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    ),
-                    child: const Text('Login', style: TextStyle(fontWeight: FontWeight.w900)),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  height: 54,
-                  child: FilledButton.icon(
-                    onPressed: () => _socialLogin(context, 'Google'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF20243A),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    ),
-                    icon: const Icon(Icons.g_mobiledata_rounded, size: 30),
-                    label: const Text('Continue with Google', style: TextStyle(fontWeight: FontWeight.w800)),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  height: 54,
-                  child: FilledButton.icon(
-                    onPressed: () => _socialLogin(context, 'Apple'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.black,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    ),
-                    icon: const Icon(Icons.apple_rounded),
-                    label: const Text('Continue with Apple', style: TextStyle(fontWeight: FontWeight.w800)),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -451,7 +497,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                         width: 112,
                         height: 140,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEDEAFD),
+                          color: const Color(0xFFE2F3FC),
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: bytes == null
@@ -460,7 +506,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                                 children: [
                                   Icon(
                                     index == 0 ? Icons.add_a_photo_rounded : Icons.add_rounded,
-                                    color: const Color(0xFF594F91),
+                                    color: const Color(0xFF15618F),
                                   ),
                                   const SizedBox(height: 6),
                                   Text(index == 0 ? 'Main photo' : 'Photo'),
@@ -628,7 +674,7 @@ class _PermissionsScreenState extends State<PermissionsScreen> {
                       child: SwitchListTile(
                         value: enabled,
                         onChanged: (_) => _requestPermission(entry.$1),
-                        secondary: Icon(entry.$2, color: const Color(0xFF6C63FF)),
+                        secondary: Icon(entry.$2, color: const Color(0xFF2AA4E8)),
                         title: Text(entry.$1, style: const TextStyle(fontWeight: FontWeight.w800)),
                         subtitle: Text(entry.$3),
                       ),

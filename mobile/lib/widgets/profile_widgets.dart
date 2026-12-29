@@ -194,9 +194,9 @@ class ProfileImage extends StatelessWidget {
         Container(
           width: width,
           height: height,
-          color: const Color(0xFFEDEAFD),
+          color: const Color(0xFFE2F3FC),
           alignment: Alignment.center,
-          child: const Icon(Icons.person_rounded, color: Color(0xFF9A90CF)),
+          child: const Icon(Icons.person_rounded, color: Color(0xFF7FB9DD)),
         );
   }
 }
@@ -214,7 +214,7 @@ class ProfileCoverFallback extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF4A3B78), Color(0xFF7B68B8), Color(0xFFE0A6A8)],
+          colors: [Color(0xFF2AA4E8), Color(0xFF7CCBF5), Color(0xFFFFD95A)],
         ),
       ),
       alignment: Alignment.center,
@@ -287,9 +287,9 @@ class GalleryMediaView extends StatelessWidget {
       placeholder: Container(
         width: width,
         height: height,
-        color: const Color(0xFFEDEAFD),
+        color: const Color(0xFFE2F3FC),
         alignment: Alignment.center,
-        child: const Icon(Icons.photo_outlined, color: Color(0xFF9A90CF)),
+        child: const Icon(Icons.photo_outlined, color: Color(0xFF7FB9DD)),
       ),
     );
   }

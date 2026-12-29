@@ -8,10 +8,10 @@ import '../api/pulse_api.dart';
 import '../widgets/profile_widgets.dart';
 import '../widgets/social_widgets.dart';
 
-const _pageBackground = Color(0xFFF6F7FB);
-const _cardBorder = Color(0xFFE6E8EF);
+const _pageBackground = Color(0xFFF2F7FC);
+const _cardBorder = Color(0xFFE2ECF6);
 const _mutedText = Color(0xFF777C86);
-const _primary = Color(0xFF6C63FF);
+const _primary = Color(0xFF2AA4E8);
 
 const _fallbackAudiences = <Map<String, String>>[
   {
@@ -467,7 +467,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                             label: Text('#$tag'),
                             onDeleted: _publishing ? null : () => _removeHashtag(tag),
                             deleteButtonTooltipMessage: 'Remove #$tag',
-                            backgroundColor: const Color(0xFFF0EEFF),
+                            backgroundColor: const Color(0xFFE9F6FE),
                             side: const BorderSide(color: Color(0xFFD9D4FF)),
                             labelStyle: const TextStyle(
                               color: _primary,
@@ -574,7 +574,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         children: [
           Text(
             title,
-            style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900, color: Color(0xFF1F2430)),
+            style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900, color: Color(0xFF142133)),
           ),
           const SizedBox(height: 10),
           child,

@@ -56,7 +56,43 @@ class _MainShellState extends State<MainShell> {
       appBar: _index == 3
           ? null
           : AppBar(
-              title: Text(_titles[_index]),
+              title: _index == 0
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFE600),
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                          alignment: Alignment.center,
+                          child: const Text(
+                            'P',
+                            style: TextStyle(
+                              color: Color(0xFF142133),
+                              fontWeight: FontWeight.w900,
+                              fontStyle: FontStyle.italic,
+                              fontSize: 20,
+                              height: 1,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'Pulse',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontStyle: FontStyle.italic,
+                            fontSize: 24,
+                            letterSpacing: -0.6,
+                            color: Color(0xFF142133),
+                          ),
+                        ),
+                      ],
+                    )
+                  : Text(_titles[_index]),
               actions: [
                 if (_index == 0)
                   IconButton(
@@ -140,7 +176,7 @@ class _ChatTabIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     if (count <= 0) return Icon(icon);
     return Badge(
-      backgroundColor: const Color(0xFF6C63FF),
+      backgroundColor: const Color(0xFF2AA4E8),
       textColor: Colors.white,
       label: Text(count > 99 ? '99+' : '$count'),
       child: Icon(icon),
@@ -157,7 +193,7 @@ class _NotificationIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     if (count <= 0) return const Icon(Icons.notifications_none_rounded);
     return Badge(
-      backgroundColor: const Color(0xFF6C63FF),
+      backgroundColor: const Color(0xFF2AA4E8),
       textColor: Colors.white,
       label: Text(count > 99 ? '99+' : '$count'),
       child: const Icon(Icons.notifications_rounded),

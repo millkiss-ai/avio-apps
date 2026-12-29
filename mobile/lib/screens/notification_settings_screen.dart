@@ -3,9 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../api/pulse_api.dart';
 
-const _bg = Color(0xFFF6F7FB);
+const _bg = Color(0xFFF2F7FC);
 const _muted = Color(0xFF777C86);
-const _primary = Color(0xFF6C63FF);
+const _primary = Color(0xFF2AA4E8);
 
 final _settingMeta = <String, Map<String, dynamic>>{
   'messages': {

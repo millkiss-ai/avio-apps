@@ -6,11 +6,11 @@ import '../api/pulse_api.dart';
 import 'person_widgets.dart';
 import 'profile_widgets.dart';
 
-const _cardBorder = Color(0xFFE6E8EF);
+const _cardBorder = Color(0xFFE2ECF6);
 const _mutedText = Color(0xFF777C86);
-const _primary = Color(0xFF6C63FF);
+const _primary = Color(0xFF2AA4E8);
 const _danger = Color(0xFFE5484D);
-const _bodyText = Color(0xFF1F2430);
+const _bodyText = Color(0xFF142133);
 
 const _fallbackPostReportReasons = <String>[
   'Spam',
@@ -139,12 +139,12 @@ class SocialAvatar extends StatelessWidget {
     final fallback = Container(
       width: radius * 2,
       height: radius * 2,
-      color: const Color(0xFFEDEAFD),
+      color: const Color(0xFFE2F3FC),
       alignment: Alignment.center,
       child: Text(
         initial,
         style: TextStyle(
-          color: const Color(0xFF594F91),
+          color: const Color(0xFF15618F),
           fontWeight: FontWeight.w900,
           fontSize: radius * 0.85,
         ),
@@ -673,7 +673,7 @@ class _HashtagPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: const Color(0xFFF0EEFF),
+      color: const Color(0xFFE9F6FE),
       borderRadius: BorderRadius.circular(999),
       child: InkWell(
         onTap: onTap,

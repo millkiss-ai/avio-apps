@@ -57,12 +57,12 @@ class ChatMessageBubble extends StatelessWidget {
     final Color textColor;
     final Color mutedColor;
     if (mine) {
-      bubbleColor = const Color(0xFF6C63FF);
+      bubbleColor = const Color(0xFF2AA4E8);
       textColor = Colors.white;
       mutedColor = Colors.white.withValues(alpha: 0.78);
     } else {
       bubbleColor = dark ? const Color(0xFF2B2F3C) : const Color(0xFFF1F2F7);
-      textColor = dark ? const Color(0xFFF2F3F7) : const Color(0xFF1F2430);
+      textColor = dark ? const Color(0xFFF2F3F7) : const Color(0xFF142133);
       mutedColor = dark ? const Color(0xFFA9AFBD) : const Color(0xFF777C86);
     }
 
@@ -232,8 +232,8 @@ class ChatMessageBubble extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: () => _openAttachment(context, mediaUrl: mediaUrl, fileName: name, mime: message['mediaMime'] as String?),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: mine ? Colors.white : const Color(0xFF5A50C9),
-                  side: BorderSide(color: mine ? Colors.white54 : const Color(0xFFB9B2F5)),
+                  foregroundColor: mine ? Colors.white : const Color(0xFF1577B5),
+                  side: BorderSide(color: mine ? Colors.white54 : const Color(0xFF8AD2F4)),
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 ),
@@ -263,7 +263,7 @@ class ChatMessageBubble extends StatelessWidget {
               mime: message['mediaMime'] as String?,
               durationMs: (message['durationMs'] as num?)?.toInt(),
               foreground: textColor,
-              accent: mine ? Colors.white : const Color(0xFF6C63FF),
+              accent: mine ? Colors.white : const Color(0xFF2AA4E8),
               trackColor: mine ? Colors.white.withValues(alpha: 0.3) : const Color(0xFFD9DCE6),
             ),
             Padding(
@@ -300,12 +300,12 @@ class ChatMessageBubble extends StatelessWidget {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: mine ? Colors.white.withValues(alpha: 0.18) : const Color(0xFFE4E1FB),
+                        color: mine ? Colors.white.withValues(alpha: 0.18) : const Color(0xFFCFEBFA),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Icon(
                         chatFileIcon(message['mediaMime'] as String?, name),
-                        color: mine ? Colors.white : const Color(0xFF5A50C9),
+                        color: mine ? Colors.white : const Color(0xFF1577B5),
                         size: 22,
                       ),
                     ),
@@ -335,7 +335,7 @@ class ChatMessageBubble extends StatelessWidget {
                     const SizedBox(width: 6),
                     Icon(
                       supportsFileSave ? Icons.download_rounded : Icons.insert_drive_file_outlined,
-                      color: mine ? Colors.white : const Color(0xFF5A50C9),
+                      color: mine ? Colors.white : const Color(0xFF1577B5),
                       size: 20,
                     ),
                   ],
@@ -425,7 +425,7 @@ class ChatMessageBubble extends StatelessWidget {
                 boxShadow: highlighted
                     ? [
                         BoxShadow(
-                          color: const Color(0xFF6C63FF).withValues(alpha: 0.45),
+                          color: const Color(0xFF2AA4E8).withValues(alpha: 0.45),
                           blurRadius: 14,
                           spreadRadius: 2,
                         ),
@@ -451,11 +451,11 @@ class ChatMessageBubble extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                     decoration: BoxDecoration(
                       color: byMe
-                          ? const Color(0xFF6C63FF).withValues(alpha: 0.16)
+                          ? const Color(0xFF2AA4E8).withValues(alpha: 0.16)
                           : (dark ? const Color(0xFF2B2F3C) : const Color(0xFFF1F2F7)),
                       borderRadius: BorderRadius.circular(999),
                       border: Border.all(
-                        color: byMe ? const Color(0xFF6C63FF).withValues(alpha: 0.5) : Colors.transparent,
+                        color: byMe ? const Color(0xFF2AA4E8).withValues(alpha: 0.5) : Colors.transparent,
                         width: 1,
                       ),
                     ),
@@ -482,7 +482,7 @@ class ChatMessageBubble extends StatelessWidget {
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: mine ? const Color(0xFF6C63FF) : null,
+        color: mine ? const Color(0xFF2AA4E8) : null,
         borderRadius: bubbleRadius,
       ),
       clipBehavior: Clip.antiAlias,
@@ -514,11 +514,11 @@ class ChatMessageBubble extends StatelessWidget {
             child: Text(
               showOriginal ? 'Show translation' : 'Show original',
               style: TextStyle(
-                color: mine ? Colors.white : const Color(0xFF5A50C9),
+                color: mine ? Colors.white : const Color(0xFF1577B5),
                 fontSize: 11.5,
                 fontWeight: FontWeight.w900,
                 decoration: TextDecoration.underline,
-                decorationColor: mine ? Colors.white : const Color(0xFF5A50C9),
+                decorationColor: mine ? Colors.white : const Color(0xFF1577B5),
               ),
             ),
           ),
@@ -611,10 +611,10 @@ class _ReplyQuote extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 250),
         padding: const EdgeInsets.fromLTRB(9, 5, 10, 5),
         decoration: BoxDecoration(
-          color: dark ? const Color(0xFF232733) : const Color(0xFFEDEAFD),
+          color: dark ? const Color(0xFF232733) : const Color(0xFFE2F3FC),
           borderRadius: BorderRadius.circular(12),
           border: Border(
-            left: BorderSide(color: mine ? const Color(0xFF6C63FF) : const Color(0xFF8B83FF), width: 3),
+            left: BorderSide(color: mine ? const Color(0xFF2AA4E8) : const Color(0xFF5BBDF0), width: 3),
           ),
         ),
         child: Column(
@@ -623,7 +623,7 @@ class _ReplyQuote extends StatelessWidget {
           children: [
             Text(
               label,
-              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF5A50C9)),
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF1577B5)),
             ),
             const SizedBox(height: 1),
             Text(

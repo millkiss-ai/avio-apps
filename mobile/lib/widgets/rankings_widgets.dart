@@ -4,7 +4,7 @@ import '../utils/rankings_helpers.dart';
 import 'person_widgets.dart';
 import 'vip_widgets.dart';
 
-const _border = Color(0xFFE6E8EF);
+const _border = Color(0xFFE2ECF6);
 const _muted = Color(0xFF777C86);
 
 /// Reusable leaderboard / ranking row used on Pages 46 and 48.
@@ -44,7 +44,7 @@ class LeaderboardRowTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isMe
-              ? const Color(0xFF6C63FF)
+              ? const Color(0xFF2AA4E8)
               : isTopThree
                   ? medalColor.withValues(alpha: 0.45)
                   : _border,
@@ -109,7 +109,7 @@ class LeaderboardRowTile extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF6C63FF),
+                              color: const Color(0xFF2AA4E8),
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: const Text(
@@ -257,7 +257,7 @@ class AchievementBadgeCard extends StatelessWidget {
                       value: ratio,
                       minHeight: 5,
                       backgroundColor: const Color(0xFFECEEF3),
-                      color: const Color(0xFF6C63FF),
+                      color: const Color(0xFF2AA4E8),
                     ),
                   ),
                 ],
@@ -299,13 +299,13 @@ class RankingHistoryTile extends StatelessWidget {
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(vertical: 5),
             decoration: BoxDecoration(
-              color: const Color(0xFFF0EEFF),
+              color: const Color(0xFFE9F6FE),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
               '#$pos',
               style: const TextStyle(
-                color: Color(0xFF4B43A8),
+                color: Color(0xFF126696),
                 fontWeight: FontWeight.w900,
                 fontSize: 13.5,
               ),
@@ -349,7 +349,7 @@ class RankErrorState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.cloud_off_rounded, size: 46, color: Color(0xFF9A90CF)),
+            const Icon(Icons.cloud_off_rounded, size: 46, color: Color(0xFF7FB9DD)),
             const SizedBox(height: 12),
             const Text('Could not load rankings', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
             const SizedBox(height: 6),
@@ -391,7 +391,7 @@ class RankEmptyState extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Icon(icon, size: 30, color: const Color(0xFF9A90CF)),
+          Icon(icon, size: 30, color: const Color(0xFF7FB9DD)),
           const SizedBox(height: 6),
           Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
           const SizedBox(height: 3),

@@ -7,10 +7,10 @@ import 'send_gift_screen.dart';
 import 'received_gifts_screen.dart';
 import 'gift_history_screen.dart';
 
-const _bg = Color(0xFFF6F7FB);
-const _border = Color(0xFFE6E8EF);
+const _bg = Color(0xFFF2F7FC);
+const _border = Color(0xFFE2ECF6);
 const _muted = Color(0xFF777C86);
-const _primary = Color(0xFF6C63FF);
+const _primary = Color(0xFF2AA4E8);
 
 class GiftStoreScreen extends StatefulWidget {
   const GiftStoreScreen({
@@ -421,7 +421,7 @@ class _GiftStoreScreenState extends State<GiftStoreScreen> {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    _InfoPill(label: '$total gifts', color: _primary, background: const Color(0xFFF0EEFF)),
+                    _InfoPill(label: '$total gifts', color: _primary, background: const Color(0xFFE9F6FE)),
                     if (flagged > 0)
                       _InfoPill(label: '$flagged price${flagged == 1 ? '' : 's'} flagged', color: const Color(0xFFB54708), background: const Color(0xFFFFF4E5)),
                   ],
@@ -439,7 +439,7 @@ class _GiftStoreScreenState extends State<GiftStoreScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF6C63FF), Color(0xFF8A7CFF)],
+          colors: [Color(0xFF2AA4E8), Color(0xFF8A7CFF)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -506,9 +506,9 @@ class _GiftStoreScreenState extends State<GiftStoreScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF0EEFF),
+        color: const Color(0xFFE9F6FE),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFD8D3FF)),
+        border: Border.all(color: const Color(0xFFC2E3F6)),
       ),
       child: Row(
         children: [
@@ -517,7 +517,7 @@ class _GiftStoreScreenState extends State<GiftStoreScreen> {
           Expanded(
             child: Text(
               'Choose a gift for $name.',
-              style: const TextStyle(color: Color(0xFF4B43A8), fontWeight: FontWeight.w700),
+              style: const TextStyle(color: Color(0xFF126696), fontWeight: FontWeight.w700),
             ),
           ),
         ],
@@ -637,7 +637,7 @@ class _GiftCard extends StatelessWidget {
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: verified ? 12.5 : 11,
-                        color: verified ? const Color(0xFF1F2430) : const Color(0xFFB54708),
+                        color: verified ? const Color(0xFF142133) : const Color(0xFFB54708),
                       ),
                     ),
                   ),

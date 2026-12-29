@@ -139,9 +139,9 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
     final genderOptions = genders.isNotEmpty ? genders : const ['Woman', 'Man', 'Non-binary'];
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
+      backgroundColor: const Color(0xFFF2F7FC),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFF7F8FC),
+        backgroundColor: const Color(0xFFF2F7FC),
         title: const Text('Search users'),
       ),
       body: ListView(

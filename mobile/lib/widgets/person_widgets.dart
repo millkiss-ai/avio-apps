@@ -16,7 +16,7 @@ Uint8List? decodeAvatarBytes(Map<String, dynamic>? profile) {
 Color rankColor(String? tier) {
   switch (tier) {
     case 'Diamond':
-      return const Color(0xFF6C63FF);
+      return const Color(0xFF2AA4E8);
     case 'Platinum':
       return const Color(0xFF2E9E9E);
     case 'Gold':
@@ -104,13 +104,13 @@ class PersonAvatar extends StatelessWidget {
       children: [
         CircleAvatar(
           radius: radius,
-          backgroundColor: const Color(0xFFEDEAFD),
+          backgroundColor: const Color(0xFFE2F3FC),
           backgroundImage: bytes != null ? MemoryImage(bytes) : null,
           child: bytes == null
               ? Text(
                   name.isEmpty ? '?' : name.substring(0, 1).toUpperCase(),
                   style: TextStyle(
-                    color: const Color(0xFF594F91),
+                    color: const Color(0xFF15618F),
                     fontWeight: FontWeight.w900,
                     fontSize: radius * 0.8,
                   ),
@@ -153,7 +153,7 @@ class PersonPhoto extends StatelessWidget {
             ? const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFF4A3B78), Color(0xFF7B68B8), Color(0xFFE0A6A8)],
+                colors: [Color(0xFF2AA4E8), Color(0xFF7CCBF5), Color(0xFFFFD95A)],
               )
             : null,
       ),
@@ -168,18 +168,39 @@ class PersonPhoto extends StatelessWidget {
   }
 }
 
-/// Result row used by Discover and Search Users.
+const _tagPalette = <(Color, Color)>[
+  (Color(0xFFFFE1EC), Color(0xFFD6336C)),
+  (Color(0xFFFFE8D4), Color(0xFFC2570C)),
+  (Color(0xFFDDF8EC), Color(0xFF0F8A5F)),
+  (Color(0xFFE9E4FF), Color(0xFF5B45D6)),
+  (Color(0xFFDDF1FF), Color(0xFF126696)),
+];
+
+List<String> _interestsOf(Map<String, dynamic> profile, List<String> shared) {
+  final all = (profile['interests'] as List<dynamic>? ?? const []).whereType<String>().toList();
+  final ordered = <String>[...shared.where(all.contains), ...all.where((i) => !shared.contains(i))];
+  return ordered.take(3).toList();
+}
+
+/// SOYO-style discovery card used by Discover and Search Users: a bright
+/// blue-outlined rounded card with avatar + online dot, name, real rank badge,
+/// location/distance pill, colourful interest tags and a "Hi" quick action.
 class PersonResultTile extends StatelessWidget {
   const PersonResultTile({
     super.key,
     required this.user,
     required this.onTap,
     required this.onMessage,
+    this.onSayHi,
   });
 
   final Map<String, dynamic> user;
   final VoidCallback onTap;
   final VoidCallback onMessage;
+
+  /// When provided, the Hi bubble sends a real greeting instead of just opening
+  /// the conversation.
+  final VoidCallback? onSayHi;
 
   @override
   Widget build(BuildContext context) {
@@ -188,104 +209,218 @@ class PersonResultTile extends StatelessWidget {
     final age = profile['age'];
     final country = user['country'] as String?;
     final city = profile['location'] as String?;
+    final distance = profile['distanceKm'];
     final tier = profile['rankTier'] as String?;
-    final rank = profile['rank'] as int?;
+    final rank = profile['rank'] is num ? (profile['rank'] as num).toInt() : null;
     final shared = (user['sharedInterests'] as List<dynamic>? ?? const []).cast<String>();
-    final score = user['matchScore'] as int? ?? 0;
+    final interests = _interestsOf(profile, shared);
+    final score = user['matchScore'] is num ? (user['matchScore'] as num).toInt() : 0;
+    final vipBadge = user['vipBadge'] as String?;
     final location = [country, city].whereType<String>().where((part) => part.isNotEmpty).join(' · ');
+    final distanceLabel = distance is num
+        ? '${distance < 10 ? distance.toStringAsFixed(1) : distance.round()} km'
+        : location;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: Color(0xFFE6E8EF)),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFF2AA4E8), width: 1.6),
+        boxShadow: const [
+          BoxShadow(color: Color(0x142A6FA8), blurRadius: 14, offset: Offset(0, 6)),
+        ],
       ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              PersonAvatar(user: user, radius: 27),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            age != null ? '$name, $age' : name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                PersonAvatar(user: user, radius: 25),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              age != null ? '$name, $age' : name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 15.5,
+                                color: Color(0xFF142133),
+                              ),
+                            ),
                           ),
-                        ),
-                        if (profile['isVerified'] == true) ...[
-                          const SizedBox(width: 4),
-                          const Icon(Icons.verified_rounded, size: 16, color: Color(0xFF3A78B8)),
+                          if (profile['isVerified'] == true) ...[
+                            const SizedBox(width: 3),
+                            const Icon(Icons.verified_rounded, size: 15, color: Color(0xFF1E8FD5)),
+                          ],
                         ],
+                      ),
+                      const SizedBox(height: 4),
+                      Wrap(
+                        spacing: 5,
+                        runSpacing: 5,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (tier != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFDDF8EC),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.military_tech_rounded, size: 12, color: Color(0xFF0F8A5F)),
+                                  const SizedBox(width: 2),
+                                  Text(
+                                    rank == null ? tier : '$tier · $rank',
+                                    style: const TextStyle(
+                                      color: Color(0xFF0F8A5F),
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          if (vipBadge != null && vipBadge.isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(colors: [Color(0xFF6C4CE0), Color(0xFFB06BFF)]),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(
+                                vipBadge,
+                                style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900),
+                              ),
+                            ),
+                          if (user['isOnline'] == true)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: const [
+                                Icon(Icons.circle, size: 7, color: Color(0xFF22C55E)),
+                                SizedBox(width: 3),
+                                Text(
+                                  'Online',
+                                  style: TextStyle(color: Color(0xFF0F8A5F), fontSize: 11, fontWeight: FontWeight.w800),
+                                ),
+                              ],
+                            ),
+                          if (score > 0)
+                            Text(
+                              '$score% match',
+                              style: const TextStyle(color: Color(0xFF1687C9), fontSize: 11, fontWeight: FontWeight.w800),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 7),
+                      Wrap(
+                        spacing: 5,
+                        runSpacing: 5,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (distanceLabel.isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFF8A3D),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.near_me_rounded, size: 11, color: Colors.white),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    distanceLabel,
+                                    style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          for (var i = 0; i < interests.length; i++)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: _tagPalette[i % _tagPalette.length].$1,
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(
+                                interests[i],
+                                style: TextStyle(
+                                  color: _tagPalette[i % _tagPalette.length].$2,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (shared.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          'Shared: ${shared.join(', ')}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Color(0xFF1687C9), fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
                       ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '@${user['username'] ?? ''}',
-                      style: const TextStyle(color: Color(0xFF777C86), fontSize: 12.5),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Column(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: SizedBox(
+                        width: 58,
+                        height: 62,
+                        child: PersonPhoto(user: user),
+                      ),
                     ),
                     const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        if (location.isNotEmpty)
-                          Text(
-                            location,
-                            style: const TextStyle(color: Color(0xFF4A4F5A), fontSize: 12.5),
+                    Material(
+                      color: const Color(0xFF2AA4E8),
+                      borderRadius: BorderRadius.circular(99),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        key: ValueKey('say-hi-${user['id']}'),
+                        onTap: onSayHi ?? onMessage,
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.waving_hand_rounded, size: 13, color: Colors.white),
+                              SizedBox(width: 4),
+                              Text(
+                                'Hi',
+                                style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900),
+                              ),
+                            ],
                           ),
-                        if (tier != null) RankBadge(tier: tier, rank: rank, compact: true),
-                        if (user['isOnline'] == true)
-                          const Text(
-                            'Online',
-                            style: TextStyle(
-                              color: Color(0xFF1E8E55),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        if (score > 0)
-                          Text(
-                            '$score% match',
-                            style: const TextStyle(
-                              color: Color(0xFF6C63FF),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                      ],
-                    ),
-                    if (shared.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        'Shared: ${shared.join(', ')}',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Color(0xFF6C63FF), fontSize: 12, fontWeight: FontWeight.w700),
+                        ),
                       ),
-                    ],
+                    ),
                   ],
                 ),
-              ),
-              IconButton(
-                tooltip: 'Send message',
-                onPressed: onMessage,
-                icon: const Icon(Icons.chat_bubble_outline_rounded, color: Color(0xFF6C63FF)),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -403,9 +538,9 @@ Future<void> showPersonSheet(
                     final isShared = shared.contains(interest);
                     return Chip(
                       label: Text(isShared ? '$interest · shared' : interest),
-                      backgroundColor: isShared ? const Color(0xFFE8E4FF) : null,
+                      backgroundColor: isShared ? const Color(0xFFDFF2FC) : null,
                       side: BorderSide(
-                        color: isShared ? const Color(0xFF6C63FF) : const Color(0xFFDDE0E6),
+                        color: isShared ? const Color(0xFF2AA4E8) : const Color(0xFFDDE0E6),
                       ),
                     );
                   }).toList(),

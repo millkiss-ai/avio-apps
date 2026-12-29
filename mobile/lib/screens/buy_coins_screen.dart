@@ -14,9 +14,9 @@ import '../widgets/wallet_widgets.dart';
 import 'payment_methods_screen.dart';
 import 'wallet_transactions_screen.dart';
 
-const _bg = Color(0xFFF6F7FB);
+const _bg = Color(0xFFF2F7FC);
 const _muted = Color(0xFF777C86);
-const _primary = Color(0xFF6C63FF);
+const _primary = Color(0xFF2AA4E8);
 
 /// Page 40 - Buy Coins: server-priced Starter, Standard, Premium and VIP coin
 /// packages. Web uses Stripe Checkout; Android uses Google Play Billing; iOS

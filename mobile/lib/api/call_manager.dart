@@ -287,7 +287,7 @@ class CallManager extends ChangeNotifier {
       case CallPhase.incomingRinging:
         return isVideo ? 'Incoming video call' : 'Incoming voice call';
       case CallPhase.outgoingRinging:
-        return 'Ringing…';
+        return 'is waiting for answer…';
       case CallPhase.connecting:
         return 'Connecting…';
       case CallPhase.active:

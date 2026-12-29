@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../api/call_manager.dart';
 import '../api/pulse_api.dart';
+import '../theme/pulse_theme.dart';
+import '../utils/quick_actions.dart';
 import '../widgets/person_widgets.dart';
 import '../widgets/profile_widgets.dart';
 import '../widgets/vip_widgets.dart';
@@ -12,10 +14,10 @@ import 'follow_list_screen.dart';
 import 'profile_gallery_screen.dart';
 import 'send_gift_screen.dart';
 
-const _pageBackground = Color(0xFFF6F7FB);
-const _cardBorder = Color(0xFFE6E8EF);
+const _pageBackground = Color(0xFFF2F7FC);
+const _cardBorder = Color(0xFFE2ECF6);
 const _mutedText = Color(0xFF777C86);
-const _primary = Color(0xFF6C63FF);
+const _primary = Color(0xFF2AA4E8);
 
 int _asInt(dynamic value) {
   if (value is num) return value.toInt();
@@ -191,6 +193,20 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     await startVideoCallFromUi(context, _userForCall(profile));
   }
 
+  Future<void> _sayHi() async {
+    final profile = _profile;
+    if (profile == null || _actionBusy) return;
+    setState(() => _actionBusy = true);
+    try {
+      await sayHiToUser(context, _userForCall(profile));
+    } finally {
+      if (mounted) {
+        setState(() => _actionBusy = false);
+        await _refresh();
+      }
+    }
+  }
+
   void _openMedia(Map<String, dynamic> item) {
     if (item['type'] == 'VIDEO') {
       showDialog<void>(
@@ -231,8 +247,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       width: 240,
                       height: 300,
                       child: ColoredBox(
-                        color: Color(0xFFEDEAFD),
-                        child: Icon(Icons.broken_image_outlined, color: Color(0xFF9A90CF), size: 42),
+                        color: Color(0xFFE2F3FC),
+                        child: Icon(Icons.broken_image_outlined, color: Color(0xFF7FB9DD), size: 42),
                       ),
                     ),
                   ),
@@ -264,20 +280,39 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final title = _profile == null
-        ? '@${widget.username}'
-        : '@${_profile!['username'] ?? widget.username}';
     return Scaffold(
       backgroundColor: _pageBackground,
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        title: Text(title),
-        backgroundColor: _pageBackground,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        leading: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Material(
+            color: const Color(0x66000000),
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: IconButton(
+              tooltip: 'Back',
+              onPressed: () => Navigator.of(context).maybePop(),
+              icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+            ),
+          ),
+        ),
         actions: [
-          IconButton(
-            tooltip: 'Refresh profile',
-            onPressed: _refresh,
-            icon: const Icon(Icons.refresh_rounded),
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: Material(
+              color: const Color(0x66000000),
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: IconButton(
+                tooltip: 'Refresh profile',
+                onPressed: _refresh,
+                icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+              ),
+            ),
           ),
         ],
       ),
@@ -297,7 +332,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.person_off_outlined, size: 48, color: Color(0xFF9A90CF)),
+              const Icon(Icons.person_off_outlined, size: 48, color: Color(0xFF7FB9DD)),
               const SizedBox(height: 12),
               const Text(
                 'Could not load this profile',
@@ -325,38 +360,58 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     final intent = profile['relationshipIntent'] as String?;
     final isSelf = profile['isSelf'] == true;
 
+    final showRelationship = status != null || intent != null || isSelf;
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 36),
+        padding: EdgeInsets.zero,
         children: [
-          _buildHeader(profile),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 14),
-                _buildIdentity(profile),
-                const SizedBox(height: 14),
-                _buildStats(profile),
-                const SizedBox(height: 14),
-                _buildActions(profile, isSelf),
-                const SizedBox(height: 16),
-                _buildAbout(profile),
-                const SizedBox(height: 14),
-                _buildInterests(profile),
-                if (status != null || intent != null || isSelf) ...[
-                  const SizedBox(height: 14),
-                  _buildRelationship(status, intent, isSelf),
-                ],
-                const SizedBox(height: 14),
-                _buildGallery(profile),
-                const SizedBox(height: 14),
-                _buildFooter(profile),
-              ],
-            ),
+          Stack(
+            children: [
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 452,
+                child: _buildHeader(profile),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 384),
+                child: Container(
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+                    boxShadow: [
+                      BoxShadow(color: Color(0x1A0D2A4A), blurRadius: 22, offset: Offset(0, -6)),
+                    ],
+                  ),
+                  padding: const EdgeInsets.fromLTRB(18, 24, 18, 36),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildIdentity(profile),
+                      const SizedBox(height: 14),
+                      _buildStats(profile),
+                      const SizedBox(height: 16),
+                      _buildActions(profile, isSelf),
+                      const SizedBox(height: 16),
+                      _buildAbout(profile),
+                      const SizedBox(height: 14),
+                      _buildInterests(profile),
+                      if (showRelationship) ...[
+                        const SizedBox(height: 14),
+                        _buildRelationship(status, intent, isSelf),
+                      ],
+                      const SizedBox(height: 14),
+                      _buildGallery(profile),
+                      const SizedBox(height: 14),
+                      _buildFooter(profile),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -366,53 +421,122 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   Widget _buildHeader(Map<String, dynamic> profile) {
     final avatarUrl = profile['avatarUrl'] as String?;
     final coverUrl = profile['coverUrl'] as String?;
+    final heroUrl = (coverUrl != null && coverUrl.isNotEmpty) ? coverUrl : avatarUrl;
     final displayName = (profile['displayName'] as String?)?.trim() ?? '';
     final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : '?';
-    return SizedBox(
-      height: 192,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 138,
-            child: ProfileImage(
-              url: coverUrl,
-              fit: BoxFit.cover,
-              placeholder: const ProfileCoverFallback(),
+    final tier = profile['rankTier'] as String?;
+    final rank = profile['rank'] is num ? (profile['rank'] as num).toInt() : null;
+    final gallery = profile['galleryLocked'] == true
+        ? const <Map<String, dynamic>>[]
+        : (profile['gallery'] as List<dynamic>? ?? const [])
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .take(3)
+            .toList();
+    final topInset = MediaQuery.paddingOf(context).top;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ProfileImage(
+          url: heroUrl,
+          fit: BoxFit.cover,
+          placeholder: const ProfileCoverFallback(),
+        ),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: [0.0, 0.45, 1.0],
+              colors: [Color(0x33000000), Color(0x00000000), Color(0x99000000)],
             ),
           ),
+        ),
+        if (tier != null)
           Positioned(
-            top: 94,
-            left: 16,
+            top: topInset + 66,
+            right: 16,
             child: Container(
-              padding: const EdgeInsets.all(4),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(color: Color(0x22000000), blurRadius: 10, offset: Offset(0, 3)),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFE600),
+                borderRadius: BorderRadius.circular(999),
+                boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 4))],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.emoji_events_rounded, size: 16, color: Color(0xFF142133)),
+                  const SizedBox(width: 5),
+                  Text(
+                    rank == null ? tier : '$tier · $rank',
+                    style: const TextStyle(
+                      color: Color(0xFF142133),
+                      fontWeight: FontWeight.w900,
+                      fontSize: 12.5,
+                    ),
+                  ),
                 ],
               ),
-              child: ClipOval(
-                child: SizedBox(
-                  width: 88,
-                  height: 88,
-                  child: ProfileImage(
-                    url: avatarUrl,
-                    fit: BoxFit.cover,
-                    placeholder: Container(
-                      color: const Color(0xFFEDEAFD),
-                      alignment: Alignment.center,
-                      child: Text(
-                        initial,
-                        style: const TextStyle(
-                          color: Color(0xFF594F91),
-                          fontWeight: FontWeight.w900,
-                          fontSize: 34,
+            ),
+          ),
+        if (gallery.isNotEmpty)
+          Positioned(
+            left: 16,
+            bottom: 86,
+            child: Row(
+              children: [
+                for (final item in gallery)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: GestureDetector(
+                      onTap: () => _openMedia(item),
+                      child: Container(
+                        width: 62,
+                        height: 78,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: Colors.white, width: 2.5),
+                          boxShadow: const [
+                            BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 4)),
+                          ],
                         ),
+                        clipBehavior: Clip.antiAlias,
+                        child: GalleryMediaView(item: item),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        Positioned(
+          right: 18,
+          bottom: 52,
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(color: Color(0x33000000), blurRadius: 14, offset: Offset(0, 6)),
+              ],
+            ),
+            child: ClipOval(
+              child: SizedBox(
+                width: 92,
+                height: 92,
+                child: ProfileImage(
+                  url: avatarUrl,
+                  fit: BoxFit.cover,
+                  placeholder: Container(
+                    color: const Color(0xFFE2F3FC),
+                    alignment: Alignment.center,
+                    child: Text(
+                      initial,
+                      style: const TextStyle(
+                        color: Color(0xFF15618F),
+                        fontWeight: FontWeight.w900,
+                        fontSize: 36,
                       ),
                     ),
                   ),
@@ -420,8 +544,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -443,32 +567,111 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         .where((part) => part.isNotEmpty)
         .join(' · ');
 
+    final interests = (profile['interests'] as List<dynamic>? ?? const [])
+        .whereType<String>()
+        .where((interest) => interest.trim().isNotEmpty)
+        .take(4)
+        .toList();
+    const tagStyles = <(Color, Color)>[
+      (Color(0xFFFFE1EC), Color(0xFFD6336C)),
+      (Color(0xFFFFE8D4), Color(0xFFC2570C)),
+      (Color(0xFFDDF8EC), Color(0xFF0F8A5F)),
+      (Color(0xFFE9E4FF), Color(0xFF5B45D6)),
+    ];
+    final vip = profile['vip'] is Map ? Map<String, dynamic>.from(profile['vip'] as Map) : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Flexible(
               child: Text(
-                age != null ? '$displayName, $age' : displayName,
-                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
+                displayName,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w900,
+                  height: 1.1,
+                  letterSpacing: -0.6,
+                  color: PulseColors.ink,
+                ),
               ),
             ),
+            if (age != null) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFE8D4),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (gender != null && gender.isNotEmpty) ...[
+                      Icon(
+                        gender.toLowerCase().startsWith('w') || gender.toLowerCase() == 'female'
+                            ? Icons.female_rounded
+                            : Icons.male_rounded,
+                        size: 14,
+                        color: const Color(0xFFC2570C),
+                      ),
+                      const SizedBox(width: 2),
+                    ],
+                    Text(
+                      '$age',
+                      style: const TextStyle(
+                        color: Color(0xFFC2570C),
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             if (isVerified)
               const Padding(
                 padding: EdgeInsets.only(left: 6),
                 child: Tooltip(
                   message: 'Verified profile',
-                  child: Icon(Icons.verified_rounded, color: Color(0xFF3A78B8), size: 22),
+                  child: Icon(Icons.verified_rounded, color: Color(0xFF1E8FD5), size: 23),
                 ),
               ),
           ],
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: 3),
         Text(
           '@$username',
           style: const TextStyle(color: _mutedText, fontWeight: FontWeight.w600),
         ),
+        if (interests.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (var i = 0; i < interests.length; i++)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: tagStyles[i % tagStyles.length].$1,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    interests[i],
+                    style: TextStyle(
+                      color: tagStyles[i % tagStyles.length].$2,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,
@@ -476,10 +679,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             if (tier != null) RankBadge(tier: tier, rank: rank),
-            if (profile['vip'] is Map && (profile['vip'] as Map)['isVip'] == true)
+            if (vip != null && vip['isVip'] == true)
               VipBadgePill(
-                planId: (profile['vip'] as Map)['planId'] as String?,
-                label: (profile['vip'] as Map)['badgeLabel'] as String?,
+                planId: vip['planId'] as String?,
+                label: vip['badgeLabel'] as String?,
               ),
             _StatusPill(
               online: isOnline,
@@ -534,6 +737,33 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     );
   }
 
+  Widget _circleAction({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback? onTap,
+    Color? background,
+    Color? foreground,
+  }) {
+    final fg = foreground ?? PulseColors.sky;
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: background ?? Colors.white,
+        shape: CircleBorder(side: BorderSide(color: foreground ?? PulseColors.sky, width: 1.6)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: 46,
+            height: 46,
+            child: Icon(icon, color: fg, size: 21, semanticLabel: tooltip),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildActions(Map<String, dynamic> profile, bool isSelf) {
     if (isSelf) {
       return Column(
@@ -541,20 +771,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         children: [
           FilledButton.icon(
             onPressed: () => _openOwnPage(const EditProfileScreen()),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            ),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
             icon: const Icon(Icons.edit_outlined),
-            label: const Text('Edit profile'),
+            label: const Text('Edit profile', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5)),
           ),
           const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: () => _openOwnPage(const ProfileGalleryScreen()),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            ),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
             icon: const Icon(Icons.photo_library_outlined),
             label: const Text('Gallery'),
           ),
@@ -574,88 +798,104 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           children: [
             Expanded(
               child: FilledButton.icon(
-                onPressed: _actionBusy ? null : _message,
+                key: const ValueKey('profile-say-hi'),
+                onPressed: _actionBusy ? null : _sayHi,
                 style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 48),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  minimumSize: const Size(0, 50),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  backgroundColor: PulseColors.sky,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                 ),
-                icon: const Icon(Icons.chat_bubble_outline_rounded),
-                label: const Text('Message'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Tooltip(
-              message: 'Voice call',
-              child: SizedBox(
-                width: 48,
-                height: 48,
-                child: OutlinedButton(
-                  onPressed: _actionBusy ? null : _call,
-                  style: OutlinedButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                icon: const Icon(Icons.waving_hand_rounded, size: 18),
+                label: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'Say hi',
+                    maxLines: 1,
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 0.2),
                   ),
-                  child: const Icon(Icons.call_outlined, semanticLabel: 'Voice call'),
                 ),
               ),
             ),
             const SizedBox(width: 8),
-            Expanded(
-              child: isFollowing
-                  ? OutlinedButton.icon(
-                      onPressed: _actionBusy ? null : _toggleFollow,
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 48),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
-                      icon: const Icon(Icons.person_remove_alt_1_outlined),
-                      label: const Text('Unfollow'),
-                    )
-                  : OutlinedButton.icon(
-                      onPressed: _actionBusy ? null : _toggleFollow,
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 48),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
-                      icon: const Icon(Icons.person_add_alt_1_outlined),
-                      label: const Text('Follow'),
-                    ),
+            _circleAction(
+              icon: Icons.chat_bubble_outline_rounded,
+              tooltip: 'Message',
+              onTap: _actionBusy ? null : _message,
+            ),
+            const SizedBox(width: 7),
+            _circleAction(
+              icon: Icons.call_outlined,
+              tooltip: 'Voice call',
+              onTap: _actionBusy ? null : _call,
+            ),
+            const SizedBox(width: 7),
+            _circleAction(
+              icon: isFollowing ? Icons.person_remove_alt_1_rounded : Icons.person_add_alt_1_rounded,
+              tooltip: isFollowing ? 'Unfollow' : 'Follow',
+              onTap: _actionBusy ? null : _toggleFollow,
+              background: isFollowing ? Colors.white : PulseColors.yellow,
+              foreground: isFollowing ? PulseColors.sky : PulseColors.ink,
             ),
           ],
         ),
-        const SizedBox(height: 10),
-        OutlinedButton.icon(
-          onPressed: recipientId == null
-              ? null
-              : () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => SendGiftScreen(
-                        recipientId: recipientId,
-                        recipientName: recipientName,
-                        recipientUsername: recipientUsername,
-                        recipientAvatarUrl: recipientAvatarUrl,
-                      ),
-                    ),
-                  );
-                },
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(48),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            foregroundColor: const Color(0xFF6C63FF),
+        if (isFollowing)
+          Padding(
+            padding: const EdgeInsets.only(top: 6, left: 6),
+            child: Text(
+              'Following @$recipientUsername',
+              style: const TextStyle(color: PulseColors.skyDeep, fontSize: 12, fontWeight: FontWeight.w700),
+            ),
           ),
-          icon: const Icon(Icons.card_giftcard_rounded),
-          label: const Text('Send gift'),
-        ),
-        const SizedBox(height: 10),
-        OutlinedButton.icon(
-          onPressed: _actionBusy ? null : _videoCall,
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(48),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          ),
-          icon: const Icon(Icons.videocam_outlined),
-          label: const Text('Video call'),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _actionBusy ? null : _videoCall,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                icon: const Icon(Icons.videocam_outlined, size: 18),
+                label: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Video call', maxLines: 1, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: recipientId == null
+                    ? null
+                    : () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => SendGiftScreen(
+                              recipientId: recipientId,
+                              recipientName: recipientName,
+                              recipientUsername: recipientUsername,
+                              recipientAvatarUrl: recipientAvatarUrl,
+                            ),
+                          ),
+                        );
+                      },
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  foregroundColor: PulseColors.pink,
+                  side: const BorderSide(color: PulseColors.pink, width: 1.5),
+                ),
+                icon: const Icon(Icons.card_giftcard_rounded, size: 18),
+                label: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Send gift', maxLines: 1, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -671,8 +911,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        color: PulseColors.skyMist,
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(color: _cardBorder),
       ),
       child: Column(
@@ -681,8 +921,16 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           Row(
             children: [
               if (icon != null) ...[
-                Icon(icon, size: 19, color: _primary),
-                const SizedBox(width: 8),
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: PulseColors.skySoft,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(icon, size: 18, color: _primary),
+                ),
+                const SizedBox(width: 9),
               ],
               Expanded(
                 child: Text(
@@ -724,19 +972,36 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           : Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: interests
-                  .map(
-                    (interest) => Chip(
-                      label: Text(interest),
-                      backgroundColor: const Color(0xFFF0EEFF),
-                      side: const BorderSide(color: Color(0xFFD8D3FF)),
-                      labelStyle: const TextStyle(
-                        color: Color(0xFF4B43A8),
-                        fontWeight: FontWeight.w700,
+              children: [
+                for (var i = 0; i < interests.length; i++)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: const [
+                        Color(0xFFFFE1EC),
+                        Color(0xFFFFE8D4),
+                        Color(0xFFDDF8EC),
+                        Color(0xFFE9E4FF),
+                        Color(0xFFDDF1FF),
+                      ][i % 5],
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      interests[i],
+                      style: TextStyle(
+                        color: const [
+                          Color(0xFFD6336C),
+                          Color(0xFFC2570C),
+                          Color(0xFF0F8A5F),
+                          Color(0xFF5B45D6),
+                          Color(0xFF126696),
+                        ][i % 5],
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12.5,
                       ),
                     ),
-                  )
-                  .toList(),
+                  ),
+              ],
             ),
     );
   }
@@ -818,9 +1083,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: const Color(0xFFF7F6FE),
+                color: const Color(0xFFF2FAFE),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE0DBFF)),
+                border: Border.all(color: const Color(0xFFC7E6F7)),
               ),
               child: Column(
                 children: [
@@ -842,7 +1107,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           else if (isVideoList.isEmpty)
             Row(
               children: [
-                const Icon(Icons.photo_library_outlined, size: 20, color: Color(0xFFB4ACEB)),
+                const Icon(Icons.photo_library_outlined, size: 20, color: Color(0xFFA5D6F2)),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(subtitle, style: const TextStyle(color: _mutedText)),

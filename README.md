@@ -648,7 +648,7 @@ Without credentials, plans/benefits and Basic remain fully usable live; subscrib
 
 - New Prisma models `VipSubscription` (one per user: `planId`, `status` `ACTIVE`/`CANCELLED`/`EXPIRED`, `startedAt`, `currentPeriodStart`, `expiresAt`, `renewalDate`, `cancelAtPeriodEnd`, `cancelledAt`, unique `stripeSubscriptionId`, `stripeCustomerId`) and `VipPayment` (`userId`, optional `subscriptionId`, `planId`, `planName`, `kind` `NEW`/`UPGRADE`/`RENEWAL`, `amountCents`, `currency`, provider, `status` `PENDING`/`PAID`/`FAILED`/`CANCELLED`/`REFUNDED`, unique `reference`, unique `providerRef`, `checkoutUrl`, `failureReason`, `periodStart`, `periodEnd`, `paidAt`, `refundedAt`).
 - Reuses wallet enums `PaymentProvider` and `PaymentStatus`.
-- Migration: `backend/prisma/migrations/20261228090000_vip_membership`. Apply with `npx prisma migrate deploy` (or `prisma migrate dev`) and regenerate the client with `npx prisma generate`.
+- Migration: `backend/prisma/migrations/20261228090000_vip_membership` plus `backend/prisma/migrations/20261229000000_vip_profile_customisation` (adds the `Profile.profileTheme` and `Profile.profileFrame` columns written when VIP entitlements are applied). Apply with `npx prisma migrate deploy` (or `prisma migrate dev`) and regenerate the client with `npx prisma generate`.
 - `PaymentGatewaysService` (exported from `WalletModule`) adds `createStripeSubscriptionCheckoutSession`, `setStripeSubscriptionCancelAtPeriodEnd` and `cancelStripeSubscriptionImmediately`.
 
 ### Honest limitations
@@ -663,11 +663,11 @@ Without credentials, plans/benefits and Basic remain fully usable live; subscrib
 
 ```powershell
 cd backend
-npm test -- --runInBand   # 12 suites, 173 tests (24 VIP tests)
+npm test -- --runInBand   # 13 suites, 177 tests after merging Modules 12-15
 npm run build
 
 cd ..\mobile
-flutter test              # 120 tests (28 VIP tests in test/vip_smoke_test.dart)
+flutter test              # 124 tests (28 VIP tests in test/vip_smoke_test.dart)
 flutter analyze
 flutter build web --release --no-wasm-dry-run
 ```
@@ -702,3 +702,76 @@ Deterministic, real-data rankings built on top of existing Pulse activity (`Prof
 
 
 
+
+## SOYO-inspired Redesign & UX Upgrade (Pulse)
+
+Pulse keeps its own name, backend and data model while adopting the bright, playful visual language and feature flow of **SOYO** (`https://www.newlumos.com/`, Play Store `com.haflla.soulu`). Every tile, button and number described below is backed by a real Pulse API — nothing is a mock.
+
+### Design system
+
+- `mobile/lib/theme/pulse_theme.dart` — `PulseColors` (sky `#2AA4E8`, deep sky `#1577B5`, electric yellow `#FFE600`, ink `#142133`, sky mist `#F2F7FC`, border `#E2ECF6`, plus orange `#FF8A3D`, pink `#FF5C93`, mint `#23C99A`, lilac `#7B6CF6`), `PulseShadows` and `buildPulseTheme()`: Poppins typography, white rounded cards (20–28px radius), pill (stadium) buttons, soft outlined inputs, rounded chips/dialogs/snackbars and a clean white navigation bar with a sky pill indicator.
+- `mobile/pubspec.yaml` + `mobile/assets/fonts/` — Poppins bundled locally (Regular, Medium, SemiBold, Bold, ExtraBold, Black, plus italics) so the look works offline and on web without Google Fonts network calls.
+- `mobile/lib/app.dart` — app now uses `buildPulseTheme()` with the light theme.
+- Palette sweep across ~70 Dart screens/widgets: the old violet/indigo primary (`#6C63FF` and shades) was replaced with the SOYO sky family, light lavender surfaces with sky-tinted surfaces, dark navy ink, and yellow accents. Chat outgoing bubbles, bottom sheets, wallet and ranking cards, call overlays and LIVE room backgrounds all follow the new palette.
+
+### SOYO comparison matrix (module by module)
+
+| SOYO feature / screen | Pulse equivalent | Status |
+| --- | --- | --- |
+| Blue/yellow landing with phone mockup, orbit ring, mascot, pastel tiles and store banner | `landing_screen.dart` — hero copy ("Meet New Friends"), yellow highlight word, floating Gifts / Quick Match / Voice Rooms tiles, "Hi!" bubble and mascot, phone mock with Discover preview, 4 pastel feature cards, store banner, footer links; responsive narrow/wide; keeps `Open Pulse` flow and honest store dialog | Done |
+| Login / sign-up welcome | `screens/onboarding_screen.dart` (`WelcomeScreen`) and `screens/auth_screen.dart` — sky gradient, yellow rounded logo, pill CTAs, white rounded form card, inline error chip; real registration/OTP/login flows unchanged | Done |
+| Home with colourful quick tiles (Voice Chat / Secret Note / Tasks) | `screens/discover_screen.dart` — 3 candy tiles: **Voice Chat** -> real `LiveRoomsScreen`, **Quick Match** -> real `QuickMatchScreen`, **Tasks Center** -> real `RankingDashboardScreen`; header shortcuts for search and rankings | Done (mapped honestly: no fake secret-note or recording feature) |
+| Discover/Recommend list with outline cards, online dot, level, distance pill, "Hi" bubble, photo thumb | `screens/discover_screen.dart` + `widgets/person_widgets.dart` (`PersonResultTile`) — sky-outlined white cards with avatar/online state, real rank tier + score, VIP badge, `distanceKm`/location pill, 3 interest tags (shared interests first), match %, photo thumb and a working **Hi** button. Underline tabs: Recommend / Nearby / New / Popular / Global (server scopes `recommended`, `nearby`, `new`, `popular`, `global`). `user_search_screen.dart` reuses the same card | Done |
+| Quick Match | `screens/quick_match_screen.dart` — sky hero with yellow bolt, pill filters, yellow **Start Matching**; match result uses the SOYO profile card with **Say hi** (real greeting), Open chat, Voice call, Video call, Skip and Next; "Filters" returns to preferences | Done |
+| Say hi quick greeting | `utils/quick_actions.dart` (`sayHiToUser`) — calls `startConversation` + `sendChatMessage('Hi 👋')` only when the conversation is not an incoming pending request, shows a real snack bar, then opens `ChatThreadScreen`; API errors are surfaced, never faked. Used from Discover cards, Quick Match result and the user profile | Done |
+| User profile: cover hero, floating circular controls, overlapping white sheet, interest tags, rank emblem, big Say hi button + circular message/voice/follow buttons, gallery thumbnails | `screens/user_profile_screen.dart` — edge-to-edge cover with gradient scrim and floating back/refresh buttons, rank pill, overlapping rounded white sheet, name + age pill, candy interest tags, level/VIP/online/location pills, **Say hi** pill + Message/Voice/Follow circle buttons, Video call + Send gift row, tinted section cards, and up to 3 real gallery thumbnails on the hero; all existing self-edit, follow, gift, call and gallery logic preserved | Done |
+| Community feed tabs | `screens/feed_screen.dart` — underline tabs Recommend / Follow / New / Trending mapped to real scopes `recommended`, `following`, `new`, `trending`; existing post composer, reactions, comments and follow actions unchanged | Restyled |
+| Chats list | `screens/chat_screen.dart` + `widgets/chat_widgets.dart` — large white rounded conversation cards with bigger avatars and red unread badge (`#FF3B5C`), pill New chat / Requests buttons, icon chips without overlapping checkmarks; requests, search, filters, call history and realtime unread counts unchanged | Restyled |
+| Bottom navigation and top bar | `screens/main_shell.dart` — white bottom bar with sky pill active indicator, italic "P Pulse" brand lockup on Feed, LIVE shortcut, notification bell with unread badge wired to the real Notification Centre | Restyled |
+| LIVE rooms | `screens/live_rooms_screen.dart`, `screens/live_room_screen.dart` — navy/blue stage, yellow **Go LIVE** CTA, yellow/white back icons on dark bars, "View host" link to the host profile, gift animation overlay | Restyled (audio/video staging not implemented — honest room + real-time gifts only) |
+| VIP membership and wallet | `screens/vip_membership_screen.dart`, `utils/vip_helpers.dart`, `widgets/wallet_widgets.dart`, `screens/user_ranking_screen.dart` — sky-blue Basic hero, gold/amber Gold identity, brighter gradients; no functional change to Stripe/VIP logic | Restyled |
+| Notifications | `screens/notification_centre_screen.dart` — added a real empty state when the API returns zero notifications, plus an unread count pill when there are new items; existing mark-read / delete / realtime events unchanged | Improved |
+| Rankings / tasks | `screens/ranking_dashboard_screen.dart` — brighter sky summary card, pill shortcuts that no longer wrap at 320px | Restyled |
+
+### New backend/schema fix found during live verification
+
+- Discovery and profile reads were failing with Prisma `P2022: The column Profile.profileTheme does not exist` because the VIP entitlement columns (`Profile.profileTheme`, `Profile.profileFrame`) were present in `schema.prisma` but in no migration. Added migration `backend/prisma/migrations/20261229000000_vip_profile_customisation/migration.sql` and applied it to `pulse_vip`; `prisma migrate diff` against the database now reports no drift. After this fix `/api/discovery/people`, `/api/discovery/quick-match`, `/api/rankings/*`, `/api/notifications`, `/api/settings/app-info`, `/api/privacy/sessions` and `/api/vip/*` respond correctly.
+
+### Honest limitations / what is intentionally not faked
+
+- **No Secret Note, no fake voice-room participants, no fake feed.** SOYO features without a Pulse backend equivalent were mapped to real modules (see matrix) instead of being simulated.
+- **LIVE rooms are stage rooms** with real room state, real viewer counts and real-time gift effects; there is no audio/video streaming or host recording.
+- **Paid VIP and coin purchases still require real credentials.** With the current `backend/.env` (no Stripe keys), Silver/Gold/Premium subscribe returns `503 not_configured` with the exact env hint and the user stays on Basic; wallet balance and rewards are real ledger data. No payment success, subscription activation or entitlement is simulated.
+- **Feed may be empty on a fresh seed** (the seed does not create posts); the honest empty state is shown until users post.
+- **Web-only paid VIP.** Native Google Play / App Store subscriptions are rejected with an honest 400 as documented in Module 11.
+- `flutter analyze` reports no errors; 100 info/warning lints remain, mostly pre-existing `deprecated_member_use` notes and unused helper warnings in merged screens.
+
+### Verification
+
+```powershell
+# Backend
+cd backend
+npm run build
+npm test -- --runInBand        # 13 suites, 177 tests passing
+npx prisma migrate deploy      # applies 20261229000000_vip_profile_customisation
+npx prisma migrate diff --from-url "$env:DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --script   # empty migration = no drift
+node dist/src/main.js          # API on http://localhost:3000
+
+# Mobile
+cd ../mobile
+flutter analyze                # 0 errors
+flutter test                   # 124 tests passing
+flutter build web --release --no-wasm-dry-run
+```
+
+Live browser verification was performed at `http://localhost:8080` (320px viewport, fresh local storage) with the seeded account `nova` / `Pulse!123`:
+
+1. Landing -> `Open Pulse` -> Welcome -> Login -> Feed (underline tabs) -> Discover.
+2. Discover shows 499 real members with the new SOYO cards; quick tiles open LIVE rooms, Quick Match and Rankings; filters/search remain wired to `/api/discovery/people`.
+3. **Hi** on a Discover card created a real conversation, sent `Hi 👋`, and opened the thread with the honest "waiting to accept your message request" banner (network: `POST /api/chat/conversations/with/:id`, `POST .../messages`).
+4. Card tap -> person sheet -> View profile -> SOYO hero/sheet profile with working Say hi / Message / Voice / Follow / Video call / Send gift controls.
+5. Quick Match preferences -> result card -> real match from `/api/discovery/quick-match` (result card shows real rank, location, match score and shared interests).
+6. LIVE rooms (empty state + Go LIVE sheet), Rankings dashboard (live `/api/rankings/dashboard`), Notifications (empty state after fix), Chats (empty state + Requests), Profile, Coins & wallet (250 coins after restoring seeded balance), VIP Membership (Basic hero, 4 plans, honest `503` on Silver subscribe).
+7. No console errors were reported during these flows.
+
+Seeded balances were restored after verification (`nova` = 250 coins, `kai` = 100 coins; test accounts keep 0). `backend/.env` remains untracked, the `pulse` database and the separate `C:\Users\USER\Documents\avio-apps` checkout were not modified.

@@ -9,7 +9,7 @@ import '../widgets/wallet_widgets.dart';
 import 'vip_membership_screen.dart';
 import 'vip_subscription_screen.dart';
 
-const _bg = Color(0xFFF6F7FB);
+const _bg = Color(0xFFF2F7FC);
 const _muted = Color(0xFF777C86);
 
 /// Page 44 - VIP Benefits: VIP badge, profile visibility boost, advanced
@@ -355,12 +355,12 @@ class _VipBenefitsScreenState extends State<VipBenefitsScreen> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFFE6E8EF)),
+                border: Border.all(color: const Color(0xFFE2ECF6)),
               ),
               child: Column(
                 children: [
                   for (var i = 0; i < _plans.length; i++) ...[
-                    if (i > 0) const Divider(height: 1, color: Color(0xFFE6E8EF)),
+                    if (i > 0) const Divider(height: 1, color: Color(0xFFE2ECF6)),
                     Builder(
                       builder: (context) {
                         final plan = _plans[i];

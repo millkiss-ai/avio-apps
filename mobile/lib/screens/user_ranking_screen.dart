@@ -7,8 +7,8 @@ import '../widgets/person_widgets.dart';
 import '../widgets/rankings_widgets.dart';
 import '../widgets/vip_widgets.dart';
 
-const _bg = Color(0xFFF6F7FB);
-const _border = Color(0xFFE6E8EF);
+const _bg = Color(0xFFF2F7FC);
+const _border = Color(0xFFE2ECF6);
 const _muted = Color(0xFF777C86);
 
 /// Page 47 — User Ranking: Current rank, Experience points, Ranking history,
@@ -161,7 +161,7 @@ class _UserRankingScreenState extends State<UserRankingScreen> {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF2B2358), Color(0xFF5448D8)],
+          colors: [Color(0xFF1577B5), Color(0xFF3BB5F0)],
         ),
         boxShadow: const [
           BoxShadow(color: Color(0x2E2B2358), blurRadius: 16, offset: Offset(0, 6)),
@@ -252,7 +252,7 @@ class _UserRankingScreenState extends State<UserRankingScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.auto_awesome_rounded, color: Color(0xFF6C63FF), size: 20),
+              const Icon(Icons.auto_awesome_rounded, color: Color(0xFF2AA4E8), size: 20),
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
@@ -262,7 +262,7 @@ class _UserRankingScreenState extends State<UserRankingScreen> {
               ),
               Text(
                 'Level $level',
-                style: const TextStyle(color: Color(0xFF6C63FF), fontWeight: FontWeight.w900),
+                style: const TextStyle(color: Color(0xFF2AA4E8), fontWeight: FontWeight.w900),
               ),
             ],
           ),
@@ -278,7 +278,7 @@ class _UserRankingScreenState extends State<UserRankingScreen> {
               value: (xpInLevel / xpForNext).clamp(0.0, 1.0),
               minHeight: 8,
               backgroundColor: const Color(0xFFECEEF3),
-              color: const Color(0xFF6C63FF),
+              color: const Color(0xFF2AA4E8),
             ),
           ),
           const SizedBox(height: 5),

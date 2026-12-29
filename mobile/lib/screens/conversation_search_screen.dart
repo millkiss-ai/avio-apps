@@ -207,7 +207,7 @@ class _ConversationSearchScreenState extends State<ConversationSearchScreen> {
               final text = item['text'] as String? ?? '';
               final translated = item['translatedText'] as String?;
               final translationLanguage = item['translationLanguage'] as String?;
-              final base = const TextStyle(fontSize: 14, height: 1.35, color: Color(0xFF1F2430));
+              final base = const TextStyle(fontSize: 14, height: 1.35, color: Color(0xFF142133));
               final emph = base.copyWith(
                 fontWeight: FontWeight.w900,
                 backgroundColor: const Color(0xFFFFE9A8),
@@ -231,7 +231,7 @@ class _ConversationSearchScreenState extends State<ConversationSearchScreen> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                               decoration: BoxDecoration(
-                                color: mine ? const Color(0xFFEDEAFD) : const Color(0xFFEAF6EF),
+                                color: mine ? const Color(0xFFE2F3FC) : const Color(0xFFEAF6EF),
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: Text(
@@ -239,7 +239,7 @@ class _ConversationSearchScreenState extends State<ConversationSearchScreen> {
                                 style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w800,
-                                  color: mine ? const Color(0xFF5A50C9) : const Color(0xFF1F7A4D),
+                                  color: mine ? const Color(0xFF1577B5) : const Color(0xFF1F7A4D),
                                 ),
                               ),
                             ),
@@ -264,7 +264,7 @@ class _ConversationSearchScreenState extends State<ConversationSearchScreen> {
                                   text: 'Translation (${chatLanguageLabel(translationLanguage)}): ',
                                   style: const TextStyle(
                                     fontSize: 12,
-                                    color: Color(0xFF5A50C9),
+                                    color: Color(0xFF1577B5),
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),

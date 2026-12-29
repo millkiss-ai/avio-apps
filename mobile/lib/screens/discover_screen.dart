@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../api/pulse_api.dart';
+import '../theme/pulse_theme.dart';
+import '../utils/quick_actions.dart';
 import '../widgets/person_widgets.dart';
 import 'chat_thread_screen.dart';
+import 'live_rooms_screen.dart';
 import 'quick_match_screen.dart';
+import 'ranking_dashboard_screen.dart';
 import 'user_profile_screen.dart';
 import 'user_search_screen.dart';
 
@@ -20,11 +24,11 @@ class DiscoverScreen extends StatefulWidget {
 
 class _DiscoverScreenState extends State<DiscoverScreen> {
   static const _scopes = <(String, String, IconData)>[
-    ('recommended', 'Recommended', Icons.auto_awesome_rounded),
-    ('global', 'Global', Icons.public_rounded),
+    ('recommended', 'Recommend', Icons.auto_awesome_rounded),
     ('nearby', 'Nearby', Icons.near_me_rounded),
+    ('new', 'New', Icons.fiber_new_rounded),
     ('popular', 'Popular', Icons.local_fire_department_rounded),
-    ('new', 'New members', Icons.fiber_new_rounded),
+    ('global', 'Global', Icons.public_rounded),
   ];
 
   final _search = TextEditingController();
@@ -166,6 +170,20 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     );
   }
 
+  void _openLiveRooms() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const LiveRoomsScreen()),
+    );
+  }
+
+  void _openRankings() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const RankingDashboardScreen()),
+    );
+  }
+
+  Future<void> _sayHi(Map<String, dynamic> user) => sayHiToUser(context, user);
+
   @override
   Widget build(BuildContext context) {
     final filterCount = _activeFilterCount;
@@ -174,6 +192,44 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Find your people',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -0.5,
+                    color: PulseColors.ink,
+                  ),
+                ),
+              ),
+              IconButton(
+                key: const ValueKey('discover-search-users'),
+                tooltip: 'Search users',
+                onPressed: _openUserSearch,
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: PulseColors.skyDeep,
+                  side: const BorderSide(color: PulseColors.border),
+                ),
+                icon: const Icon(Icons.person_search_rounded),
+              ),
+              const SizedBox(width: 6),
+              IconButton(
+                key: const ValueKey('discover-rankings'),
+                tooltip: 'Rankings & leaderboards',
+                onPressed: _openRankings,
+                style: IconButton.styleFrom(
+                  backgroundColor: PulseColors.yellow,
+                  foregroundColor: PulseColors.ink,
+                ),
+                icon: const Icon(Icons.emoji_events_rounded),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           TextField(
             controller: _search,
             textInputAction: TextInputAction.search,
@@ -189,6 +245,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                     onPressed: _openFilters,
                     icon: Badge(
                       isLabelVisible: filterCount > 0,
+                      backgroundColor: PulseColors.pink,
                       label: Text('$filterCount'),
                       child: const Icon(Icons.tune_rounded),
                     ),
@@ -207,47 +264,50 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           Row(
             children: [
               Expanded(
-                child: _QuickActionCard(
-                  title: 'Quick Match',
-                  subtitle: 'Find someone available now',
-                  icon: Icons.bolt_rounded,
-                  gradient: const [Color(0xFF6C63FF), Color(0xFFE08AB8)],
-                  foreground: Colors.white,
+                child: _QuickTile(
+                  key: const ValueKey('quick-tile-voice-chat'),
+                  title: 'Voice\nChat',
+                  icon: Icons.mic_rounded,
+                  color: const Color(0xFFFF8A3D),
+                  onTap: _openLiveRooms,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _QuickTile(
+                  key: const ValueKey('quick-tile-quick-match'),
+                  title: 'Quick\nMatch',
+                  icon: Icons.favorite_rounded,
+                  color: const Color(0xFFFF5C93),
                   onTap: _openQuickMatch,
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: _QuickActionCard(
-                  title: 'Search users',
-                  subtitle: 'Username, city, age, interests',
-                  icon: Icons.person_search_rounded,
-                  gradient: const [Color(0xFFF2F0FF), Color(0xFFECE8FF)],
-                  foreground: const Color(0xFF4B3FB8),
-                  onTap: _openUserSearch,
+                child: _QuickTile(
+                  key: const ValueKey('quick-tile-tasks'),
+                  title: 'Tasks\nCenter',
+                  icon: Icons.emoji_events_rounded,
+                  color: const Color(0xFF23C99A),
+                  onTap: _openRankings,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 16),
           SizedBox(
-            height: 42,
+            height: 44,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: _scopes.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              separatorBuilder: (_, __) => const SizedBox(width: 13),
               itemBuilder: (context, index) {
                 final (value, label, icon) = _scopes[index];
-                final selected = _scope == value;
-                return ChoiceChip(
-                  avatar: Icon(
-                    icon,
-                    size: 17,
-                    color: selected ? Theme.of(context).colorScheme.onSecondaryContainer : null,
-                  ),
-                  label: Text(label),
-                  selected: selected,
-                  onSelected: (_) {
+                return _ScopeTab(
+                  label: label,
+                  icon: icon,
+                  selected: _scope == value,
+                  onTap: () {
                     if (_scope == value) return;
                     setState(() {
                       _scope = value;
@@ -365,6 +425,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                         onViewProfile: () => _openProfile(user),
                       ),
                       onMessage: () => _openChat(user),
+                      onSayHi: () => _sayHi(user),
                     ),
                   ),
                 ],
@@ -593,63 +654,123 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 }
 
-class _QuickActionCard extends StatelessWidget {
-  const _QuickActionCard({
+/// SOYO-style colourful square quick tile (Voice Chat / Quick Match /
+/// Tasks Center). Every tile opens a real, backed feature.
+class _QuickTile extends StatelessWidget {
+  const _QuickTile({
+    super.key,
     required this.title,
-    required this.subtitle,
     required this.icon,
-    required this.gradient,
-    required this.foreground,
+    required this.color,
     required this.onTap,
   });
 
   final String title;
-  final String subtitle;
   final IconData icon;
-  final List<Color> gradient;
-  final Color foreground;
+  final Color color;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      borderRadius: BorderRadius.circular(20),
+      color: color,
+      borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
-      child: Ink(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: gradient,
+      elevation: 0,
+      shadowColor: color.withValues(alpha: 0.5),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.25),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: Colors.white, size: 20),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 14.5,
+                        height: 1.1,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                  ),
+                  const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 16),
+                ],
+              ),
+            ],
           ),
         ),
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      ),
+    );
+  }
+}
+
+/// Underlined tab that mirrors SOYO's Recommend / Nearby / New header.
+class _ScopeTab extends StatelessWidget {
+  const _ScopeTab({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, color: foreground, size: 26),
-                const SizedBox(height: 10),
+                Icon(icon, size: 15, color: selected ? PulseColors.sky : PulseColors.muted),
+                const SizedBox(width: 4),
                 Text(
-                  title,
-                  style: TextStyle(color: foreground, fontWeight: FontWeight.w900, fontSize: 15),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                  label,
                   style: TextStyle(
-                    color: foreground.withValues(alpha: 0.8),
-                    fontSize: 11.5,
-                    height: 1.3,
+                    fontSize: selected ? 15 : 13.5,
+                    fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
+                    color: selected ? PulseColors.ink : PulseColors.muted,
                   ),
                 ),
               ],
             ),
-          ),
+            const SizedBox(height: 7),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              height: 4,
+              width: selected ? 30 : 0,
+              decoration: BoxDecoration(
+                color: PulseColors.sky,
+                borderRadius: BorderRadius.circular(99),
+              ),
+            ),
+          ],
         ),
       ),
     );

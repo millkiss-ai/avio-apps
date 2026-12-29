@@ -111,51 +111,144 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final narrow = MediaQuery.sizeOf(context).width < 700;
     return Scaffold(
+      backgroundColor: const Color(0xFF2AA4E8),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.all(narrow ? 20 : 32),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+              constraints: const BoxConstraints(maxWidth: 440),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(Icons.bolt_rounded, size: 72, color: Color(0xFF6C63FF)),
-                  const SizedBox(height: 12),
-                  Text('Pulse', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight: FontWeight.w800)),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFE600),
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                        alignment: Alignment.center,
+                        child: const Text(
+                          'P',
+                          style: TextStyle(
+                            fontFamily: 'Poppins',
+                            color: Color(0xFF142133),
+                            fontSize: 28,
+                            fontWeight: FontWeight.w900,
+                            fontStyle: FontStyle.italic,
+                            height: 1,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      const Text(
+                        'Pulse',
+                        style: TextStyle(
+                          fontFamily: 'Poppins',
+                          color: Colors.white,
+                          fontSize: 30,
+                          fontWeight: FontWeight.w900,
+                          fontStyle: FontStyle.italic,
+                          letterSpacing: -0.8,
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 8),
-                  Text(_register ? 'Create your account' : 'Welcome back', textAlign: TextAlign.center),
-                  const SizedBox(height: 32),
-                  TextField(
-                    controller: _identifier,
-                    decoration: InputDecoration(
-                      labelText: _register
-                          ? 'Email address'
-                          : 'Email, phone or username',
-                      border: const OutlineInputBorder(),
+                  Text(
+                    _register ? 'Create your account' : 'Welcome back',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Color(0xE6FFFFFF), fontWeight: FontWeight.w600, fontSize: 14),
+                  ),
+                  const SizedBox(height: 22),
+                  Container(
+                    padding: EdgeInsets.all(narrow ? 20 : 28),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(28),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x33000000), blurRadius: 28, offset: Offset(0, 14)),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _password,
-                    obscureText: true,
-                    decoration: const InputDecoration(labelText: 'Password', border: OutlineInputBorder()),
-                  ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 12),
-                    Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-                  ],
-                  const SizedBox(height: 20),
-                  FilledButton(
-                    onPressed: _loading ? null : _submit,
-                    child: _loading
-                        ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                        : Text(_register ? 'Create account' : 'Sign in'),
-                  ),
-                  TextButton(
-                    onPressed: _loading ? null : () => setState(() => _register = !_register),
-                    child: Text(_register ? 'Already have an account? Sign in' : 'New here? Create account'),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text(
+                          'Sign in to meet new friends',
+                          style: TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFF142133),
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Quick Match, chats, calls, live rooms and gifts are waiting.',
+                          style: TextStyle(color: Color(0xFF6B7A8F), fontSize: 12.5, height: 1.4),
+                        ),
+                        const SizedBox(height: 20),
+                        TextField(
+                          controller: _identifier,
+                          decoration: InputDecoration(
+                            labelText: _register
+                                ? 'Email address'
+                                : 'Email, phone or username',
+                            prefixIcon: const Icon(Icons.person_outline_rounded, color: Color(0xFF2AA4E8)),
+                            border: const OutlineInputBorder(),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        TextField(
+                          controller: _password,
+                          obscureText: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Password',
+                            prefixIcon: Icon(Icons.lock_outline_rounded, color: Color(0xFF2AA4E8)),
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                        if (_error != null) ...[
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFE1EC),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              _error!,
+                              style: const TextStyle(color: Color(0xFFC2185B), fontWeight: FontWeight.w700, fontSize: 12.5),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 20),
+                        FilledButton(
+                          onPressed: _loading ? null : _submit,
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(54),
+                            backgroundColor: const Color(0xFF2AA4E8),
+                            foregroundColor: Colors.white,
+                          ),
+                          child: _loading
+                              ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              : Text(
+                                  _register ? 'Create account' : 'Sign in',
+                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+                                ),
+                        ),
+                        TextButton(
+                          onPressed: _loading ? null : () => setState(() => _register = !_register),
+                          child: Text(_register ? 'Already have an account? Sign in' : 'New here? Create account'),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),

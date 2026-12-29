@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../api/call_manager.dart';
 import '../api/pulse_api.dart';
+import '../theme/pulse_theme.dart';
+import '../utils/quick_actions.dart';
 import '../widgets/person_widgets.dart';
 import 'chat_thread_screen.dart';
 
@@ -106,6 +108,8 @@ class _QuickMatchScreenState extends State<QuickMatchScreen> {
     }
   }
 
+  Future<void> _sayHi(Map<String, dynamic> user) => sayHiToUser(context, user);
+
   void _openCall(Map<String, dynamic> user) {
     startVoiceCallFromUi(context, user);
   }
@@ -117,9 +121,9 @@ class _QuickMatchScreenState extends State<QuickMatchScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
+      backgroundColor: const Color(0xFFF2F7FC),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFF7F8FC),
+        backgroundColor: const Color(0xFFF2F7FC),
         title: Text(_showResult ? 'Your match' : 'Quick Match'),
         actions: [
           if (_showResult)
@@ -128,7 +132,7 @@ class _QuickMatchScreenState extends State<QuickMatchScreen> {
               child: TextButton.icon(
                 onPressed: () => setState(() => _showResult = false),
                 icon: const Icon(Icons.tune_rounded, size: 19),
-                label: const Text('Preferences'),
+                label: const Text('Filters'),
               ),
             ),
         ],
@@ -157,29 +161,42 @@ class _QuickMatchScreenState extends State<QuickMatchScreen> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: [
         Container(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(28),
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF6C63FF), Color(0xFF9B7BFF), Color(0xFFE08AB8)],
+              colors: [Color(0xFF2AA4E8), Color(0xFF1687C9)],
             ),
+            boxShadow: const [BoxShadow(color: Color(0x332AA4E8), blurRadius: 20, offset: Offset(0, 10))],
           ),
-          child: const Column(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.bolt_rounded, color: Colors.white, size: 34),
-              SizedBox(height: 8),
-              Text(
-                'Find someone available now',
-                style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900),
+              Container(
+                width: 48,
+                height: 48,
+                decoration: const BoxDecoration(color: PulseColors.yellow, shape: BoxShape.circle),
+                child: const Icon(Icons.bolt_rounded, color: PulseColors.ink, size: 30),
               ),
-              SizedBox(height: 6),
-              Text(
-                'Set your preferences and Pulse will pick a matching profile you can chat with. '
-                'Skip anyone and keep searching — you stay in control.',
-                style: TextStyle(color: Colors.white70, height: 1.35),
+              const SizedBox(height: 12),
+              const Text(
+                'Find someone\navailable now',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 26,
+                  height: 1.1,
+                  fontWeight: FontWeight.w900,
+                  fontStyle: FontStyle.italic,
+                  letterSpacing: -0.6,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Filter by gender, age, location and rank. Pulse picks a real matching profile you can '
+                'say hi to, call or skip — you stay in control.',
+                style: TextStyle(color: Colors.white70, height: 1.4, fontSize: 13),
               ),
             ],
           ),
@@ -294,9 +311,13 @@ class _QuickMatchScreenState extends State<QuickMatchScreen> {
         const SizedBox(height: 12),
         FilledButton.icon(
           onPressed: _searching ? null : () => _findMatch(),
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(56),
+            backgroundColor: PulseColors.yellow,
+            foregroundColor: PulseColors.ink,
+          ),
           icon: const Icon(Icons.bolt_rounded),
-          label: const Text('Start Matching', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          label: const Text('Start Matching', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
         ),
         const SizedBox(height: 8),
         const Text(
@@ -494,9 +515,9 @@ class _QuickMatchScreenState extends State<QuickMatchScreen> {
                           final isShared = shared.contains(interest);
                           return Chip(
                             label: Text(isShared ? '$interest · shared' : interest),
-                            backgroundColor: isShared ? const Color(0xFFE8E4FF) : null,
+                            backgroundColor: isShared ? const Color(0xFFDFF2FC) : null,
                             side: BorderSide(
-                              color: isShared ? const Color(0xFF6C63FF) : const Color(0xFFDDE0E6),
+                              color: isShared ? const Color(0xFF2AA4E8) : const Color(0xFFDDE0E6),
                             ),
                           );
                         }).toList(),
@@ -517,17 +538,44 @@ class _QuickMatchScreenState extends State<QuickMatchScreen> {
         ),
         const SizedBox(height: 16),
         FilledButton.icon(
-          onPressed: () => _openChat(user),
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
-          icon: const Icon(Icons.chat_bubble_rounded),
-          label: Text('Send message to $name'),
+          onPressed: () => _sayHi(user),
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+          icon: const Icon(Icons.waving_hand_rounded),
+          label: Text('Say hi to $name', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
         ),
         const SizedBox(height: 10),
-        OutlinedButton.icon(
-          onPressed: () => _openCall(user),
-          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-          icon: const Icon(Icons.call_rounded),
-          label: const Text('Voice call'),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _openChat(user),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                label: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Open chat', maxLines: 1, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _openCall(user),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                icon: const Icon(Icons.call_rounded, size: 18),
+                label: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Voice call', maxLines: 1, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 10),
         OutlinedButton.icon(

@@ -8,10 +8,10 @@ import '../widgets/profile_widgets.dart';
 import 'profile_gallery_screen.dart';
 import 'relationship_status_screen.dart';
 
-const _pageBackground = Color(0xFFF6F7FB);
-const _cardBorder = Color(0xFFE6E8EF);
+const _pageBackground = Color(0xFFF2F7FC);
+const _cardBorder = Color(0xFFE2ECF6);
 const _mutedText = Color(0xFF777C86);
-const _primary = Color(0xFF6C63FF);
+const _primary = Color(0xFF2AA4E8);
 
 const _fallbackGenders = <String>['Woman', 'Man', 'Non-binary'];
 const _fallbackStatuses = <String>[
@@ -437,7 +437,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off_rounded, size: 46, color: Color(0xFF9A90CF)),
+              const Icon(Icons.cloud_off_rounded, size: 46, color: Color(0xFF7FB9DD)),
               const SizedBox(height: 12),
               const Text(
                 'Could not load your profile',
@@ -613,12 +613,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     child: ProfileImage(
                       url: avatarUrl,
                       placeholder: Container(
-                        color: const Color(0xFFEDEAFD),
+                        color: const Color(0xFFE2F3FC),
                         alignment: Alignment.center,
                         child: Text(
                           initial,
                           style: const TextStyle(
-                            color: Color(0xFF594F91),
+                            color: Color(0xFF15618F),
                             fontWeight: FontWeight.w900,
                             fontSize: 26,
                           ),

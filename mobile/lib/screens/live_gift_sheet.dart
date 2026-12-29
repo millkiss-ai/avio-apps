@@ -5,8 +5,8 @@ import '../api/pulse_api.dart';
 import '../widgets/gift_visuals.dart';
 
 const Color _muted = Color(0xFF777C86);
-const Color _border = Color(0xFFE6E8EF);
-const Color _primary = Color(0xFF6C63FF);
+const Color _border = Color(0xFFE2ECF6);
+const Color _primary = Color(0xFF2AA4E8);
 const Color _pink = Color(0xFFFF2D6F);
 
 /// Bottom sheet used inside a LIVE room to pick and send a TikTok gift to the
@@ -298,7 +298,7 @@ class _LiveGiftSheetState extends State<_LiveGiftSheet> {
                         },
                       ),
                 filled: true,
-                fillColor: const Color(0xFFF6F7FB),
+                fillColor: const Color(0xFFF2F7FC),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),

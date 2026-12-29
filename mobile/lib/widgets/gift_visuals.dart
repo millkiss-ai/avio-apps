@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 const Color _muted = Color(0xFF777C86);
-const Color _border = Color(0xFFE6E8EF);
-const Color _primary = Color(0xFF6C63FF);
+const Color _border = Color(0xFFE2ECF6);
+const Color _primary = Color(0xFF2AA4E8);
 const Color _warning = Color(0xFFB54708);
 const Color _warningBg = Color(0xFFFFF4E5);
 
@@ -77,7 +77,7 @@ Color giftCategoryColor(String id) {
     case 'animals':
       return const Color(0xFF2E9E9E);
     case 'fantasy':
-      return const Color(0xFF7C4DFF);
+      return const Color(0xFF4C7DFF);
     case 'luxury':
       return const Color(0xFFD99700);
     case 'fanclub':

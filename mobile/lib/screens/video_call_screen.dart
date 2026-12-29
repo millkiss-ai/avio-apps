@@ -580,7 +580,7 @@ class _TerminalVideoCallView extends StatelessWidget {
                           onPressed: call.dismissEnded,
                           style: FilledButton.styleFrom(
                             backgroundColor: Colors.white,
-                            foregroundColor: const Color(0xFF15131F),
+                            foregroundColor: const Color(0xFF1A1147),
                             minimumSize: const Size(180, 50),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),

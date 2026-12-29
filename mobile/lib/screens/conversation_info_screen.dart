@@ -348,14 +348,14 @@ class _ConversationInfoScreenState extends State<ConversationInfoScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEDEAFD),
+                    color: const Color(0xFFE2F3FC),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
                     info['incomingRequest'] == true
                         ? 'Message request waiting for your response'
                         : '$name has not accepted your request yet',
-                    style: const TextStyle(color: Color(0xFF5A50C9), fontSize: 11.5, fontWeight: FontWeight.w800),
+                    style: const TextStyle(color: Color(0xFF1577B5), fontSize: 11.5, fontWeight: FontWeight.w800),
                   ),
                 ),
               ],
@@ -396,7 +396,7 @@ class _ConversationInfoScreenState extends State<ConversationInfoScreen> {
               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
               value: muted,
               onChanged: _muteBusy ? null : _toggleMute,
-              secondary: const Icon(Icons.notifications_off_outlined, color: Color(0xFF6C63FF)),
+              secondary: const Icon(Icons.notifications_off_outlined, color: Color(0xFF2AA4E8)),
               title: const Text('Mute notifications', style: TextStyle(fontWeight: FontWeight.w700)),
               subtitle: const Text('Keep the chat quiet without leaving it'),
             ),
@@ -510,7 +510,7 @@ class _InfoActionTile extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
-    this.iconColor = const Color(0xFF6C63FF),
+    this.iconColor = const Color(0xFF2AA4E8),
   });
 
   final IconData icon;
