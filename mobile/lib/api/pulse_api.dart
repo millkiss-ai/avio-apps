@@ -1026,6 +1026,44 @@ class PulseApi extends ChangeNotifier {
     return Map<String, dynamic>.from(response.data as Map);
   }
 
+  // --- Rankings & Leaderboards (Module 12, Pages 46-48) ---
+
+  /// Page 46: Top users, popular users, top gift receivers, most active and VIP members.
+  Future<Map<String, dynamic>> getRankingDashboard({int limit = 5}) async {
+    final response = await dio.get('/rankings/dashboard', queryParameters: {'limit': limit});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Page 47: Current rank, XP breakdown, history, achievement badges and next rank requirements.
+  Future<Map<String, dynamic>> getMyRanking() async {
+    final response = await dio.get('/rankings/me');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Page 47: Another user's ranking details.
+  Future<Map<String, dynamic>> getUserRanking(String username) async {
+    final response = await dio.get('/rankings/users/${Uri.encodeComponent(username)}');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Page 48: Daily, weekly, monthly, global and country leaderboards.
+  Future<Map<String, dynamic>> getLeaderboard({
+    String period = 'global',
+    String category = 'top',
+    String? country,
+    int take = 30,
+    int skip = 0,
+  }) async {
+    final response = await dio.get('/rankings/leaderboards', queryParameters: {
+      'period': period,
+      'category': category,
+      if (country != null && country.trim().isNotEmpty) 'country': country.trim(),
+      'take': take,
+      if (skip > 0) 'skip': skip,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
   // LIVE rooms (Module 10)
   Future<Map<String, dynamic>> getLiveRooms({String status = 'live'}) async {
     final response = await dio.get('/live/rooms', queryParameters: {'status': status});
@@ -1044,6 +1082,188 @@ class PulseApi extends ChangeNotifier {
 
   Future<Map<String, dynamic>> endLiveRoom(String roomId) async {
     final response = await dio.post('/live/rooms/$roomId/end');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  // --- Notifications (Module 13, Pages 49-50) ---
+
+  /// Notification centre feed: `{items, total, unreadCount, hasMore}`.
+  Future<Map<String, dynamic>> getNotifications({
+    int take = 20,
+    int skip = 0,
+    bool unreadOnly = false,
+  }) async {
+    final response = await dio.get('/notifications', queryParameters: {
+      'take': take,
+      if (skip > 0) 'skip': skip,
+      if (unreadOnly) 'unreadOnly': 'true',
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Marks one notification as read; returns the updated row.
+  Future<Map<String, dynamic>> markNotificationRead(String notificationId) async {
+    final response = await dio.patch('/notifications/$notificationId/read');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Marks all of the signed-in user's unread notifications as read.
+  Future<Map<String, dynamic>> markAllNotificationsRead() async {
+    final response = await dio.patch('/notifications/read-all');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Deletes one notification.
+  Future<Map<String, dynamic>> deleteNotification(String notificationId) async {
+    final response = await dio.delete('/notifications/$notificationId');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Current notification settings: `{messages, calls, matches, social, promotional}`.
+  Future<Map<String, dynamic>> getNotificationSettings() async {
+    final response = await dio.get('/notifications/settings');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Updates notification settings. Pass only the keys to change.
+  Future<Map<String, dynamic>> updateNotificationSettings({
+    bool? messages,
+    bool? calls,
+    bool? matches,
+    bool? social,
+    bool? promotional,
+  }) async {
+    final response = await dio.patch('/notifications/settings', data: {
+      if (messages != null) 'messages': messages,
+      if (calls != null) 'calls': calls,
+      if (matches != null) 'matches': matches,
+      if (social != null) 'social': social,
+      if (promotional != null) 'promotional': promotional,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  // --- Privacy & Security (Module 14, Pages 51-54) ---
+
+  Future<Map<String, dynamic>> getPrivacySettings() async {
+    final response = await dio.get('/privacy/settings');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> updatePrivacySettings(Map<String, dynamic> changes) async {
+    final response = await dio.patch('/privacy/settings', data: changes);
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> getBlockedUsers({int take = 20, int skip = 0}) async {
+    final response = await dio.get('/privacy/blocked', queryParameters: {'take': take, 'skip': skip});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> blockUser(String userId) async {
+    final response = await dio.post('/privacy/block/$userId');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> unblockUser(String userId) async {
+    final response = await dio.delete('/privacy/block/$userId');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> reportUser({
+    required String reportedUserId,
+    required String reason,
+    String? details,
+    String? postId,
+    String? conversationId,
+    String? messageId,
+  }) async {
+    final response = await dio.post('/privacy/report', data: {
+      'reportedUserId': reportedUserId,
+      'reason': reason,
+      if (details != null && details.trim().isNotEmpty) 'details': details.trim(),
+      if (postId != null) 'postId': postId,
+      if (conversationId != null) 'conversationId': conversationId,
+      if (messageId != null) 'messageId': messageId,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final response = await dio.post('/privacy/change-password', data: {
+      'currentPassword': currentPassword,
+      'newPassword': newPassword,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> getActiveSessions() async {
+    final response = await dio.get('/privacy/sessions');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> revokeSession(String sessionId) async {
+    final response = await dio.delete('/privacy/sessions/$sessionId');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> revokeOtherSessions({String? currentSessionId}) async {
+    final response = await dio.post('/privacy/sessions/revoke-others', data: {
+      if (currentSessionId != null) 'currentSessionId': currentSessionId,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> toggleTwoFactor(bool enabled) async {
+    final response = await dio.patch('/privacy/two-factor', data: {'enabled': enabled});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> verifyPhone(String phone, String code) async {
+    final response = await dio.post('/privacy/verify-phone', data: {'phone': phone, 'code': code});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  // --- Settings (Module 15, Pages 55-57) ---
+
+  Future<Map<String, dynamic>> getSupportedLanguages() async {
+    final response = await dio.get('/settings/languages');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> getLanguage() async {
+    final response = await dio.get('/settings/language');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> setLanguage(String language) async {
+    final response = await dio.post('/settings/language', data: {'language': language});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> createSupportTicket({
+    required String type,
+    required String subject,
+    required String message,
+  }) async {
+    final response = await dio.post('/settings/support', data: {
+      'type': type,
+      'subject': subject,
+      'message': message,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> getSupportTickets() async {
+    final response = await dio.get('/settings/support');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> getAppInfo() async {
+    final response = await dio.get('/settings/app-info');
     return Map<String, dynamic>.from(response.data as Map);
   }
 }

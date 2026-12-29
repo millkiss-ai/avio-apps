@@ -674,3 +674,31 @@ flutter build web --release --no-wasm-dry-run
 
 Live browser verification against a seeded database (`nova` / `Pulse!123`) covers Pages 43–45: Basic default, Silver `$4.99`, Gold `$9.99` (most popular), Premium `$19.99`, all six benefits with included/locked state and plan chips, current plan/expiry/renewal date, upgrade options, disabled cancel for Basic, payment history empty state, and a real `503` error notice with setup hint when subscribing without Stripe credentials.
 
+## Module 12 — Rankings & Leaderboards (Backend + Mobile, Pages 46–48)
+
+Deterministic, real-data rankings built on top of existing Pulse activity (`Profile`, `Follow`, `Post`, `Comment`, `Message`, `GiftSend`, `ProfileView`, `LiveRoom`, `Call`, and `VipSubscription`).
+
+### Pages & screens
+
+| Page | Screen | Flutter file | What it does |
+| --- | --- | --- | --- |
+| 46 | Ranking Dashboard | `mobile/lib/screens/ranking_dashboard_screen.dart` | Personal rank summary card plus **Top users**, **Popular users**, **Top gift receivers**, **Most active users** and **VIP members**. Reachable from Profile → **Rankings & leaderboards**. |
+| 47 | User Ranking | `mobile/lib/screens/user_ranking_screen.dart` | **Current rank** (global & country), **Experience points** (with level bar & breakdown), **Next rank requirements** checklist, **Achievement badges** (12 badges with progress bars) and persisted **Ranking history**. |
+| 48 | Leaderboards | `mobile/lib/screens/leaderboards_screen.dart` | **Daily**, **Weekly**, **Monthly**, **Global** and **Country** rankings (reusing the searchable worldwide country picker) with category filters, pinned personal position and paged results. |
+
+### Backend APIs (JWT, `/api/rankings`)
+
+| Method | Endpoint | Notes |
+| --- | --- | --- |
+| `GET` | `/api/rankings/dashboard?limit=5` | Page 46: all 5 sections plus viewer's `mySummary`. |
+| `GET` | `/api/rankings/me` | Page 47: records a daily `RankingSnapshot` and returns rank, XP, next requirements, badges and history. |
+| `GET` | `/api/rankings/users/:username` | Page 47: another user's ranking details. |
+| `GET` | `/api/rankings/leaderboards?period=&category=&country=&take=&skip=` | Page 48: `period` = `daily` \| `weekly` \| `monthly` \| `global` \| `country`; `category` = `top` \| `popular` \| `gifters` \| `active` \| `vip`. |
+
+### Schema & migration
+
+- New model `RankingSnapshot` (unique per `userId` + `periodKey`, stores rank position, profile rank, tier, XP, followers and gift coins received).
+- Migration: `backend/prisma/migrations/20261228162000_rankings_leaderboards`.
+
+
+

@@ -1,4 +1,4 @@
-import {
+﻿import {
   BadGatewayException,
   BadRequestException,
   Injectable,
@@ -343,7 +343,7 @@ export class PaymentGatewaysService {
     params.set('line_items[0][price_data][product_data][name]', `Pulse VIP ${payment.planName}`);
     params.set(
       'line_items[0][price_data][product_data][description]',
-      `${payment.planName} VIP membership — monthly subscription`,
+      `${payment.planName} VIP membership ΓÇö monthly subscription`,
     );
     params.set('metadata[vipPaymentId]', payment.id);
     params.set('metadata[reference]', payment.reference);

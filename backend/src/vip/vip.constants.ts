@@ -221,3 +221,109 @@ export function createVipReference(now: Date = new Date(), randomHex = ''): stri
   const suffix = (randomHex || Math.random().toString(16).slice(2, 10)).toUpperCase().padEnd(6, '0').slice(0, 8);
   return `VIP-${time}-${suffix}`;
 }
+
+// ---------------------------------------------------------------------------
+// Compatibility view for modules that predate the Stripe-backed VIP schema
+// (discovery boosts, rankings and badges). Plan ids keep the uppercase tier
+// names expected by ranking XP tables while the public VIP API keeps lowercase
+// plan ids.
+// ---------------------------------------------------------------------------
+
+export type VipPlanIdValue = 'BASIC' | 'SILVER' | 'GOLD' | 'PREMIUM';
+
+export type VipPlanLookup = {
+  id: VipPlanIdValue;
+  name: string;
+  tier: number;
+  rank: number;
+  badgeLabel: string;
+  visibilityBoostMultiplier: number;
+  benefitKeys: VipBenefitKey[];
+};
+
+export const VIP_PLANS_BY_ID: ReadonlyMap<VipPlanIdValue, VipPlanLookup> = new Map(
+  VIP_PLANS.map((plan) => {
+    const id = plan.id.toUpperCase() as VipPlanIdValue;
+    const lookup: VipPlanLookup = {
+      id,
+      name: plan.name,
+      tier: plan.rank,
+      rank: plan.rank,
+      badgeLabel: `${plan.name} VIP`,
+      visibilityBoostMultiplier: plan.rank === 0 ? 1 : 1 + plan.rank * 0.15,
+      benefitKeys: [...plan.benefitKeys],
+    };
+    return [id, lookup] as const;
+  }),
+);
+
+/** True only for an ACTIVE subscription whose paid period has not ended. */
+export function isSubscriptionActive(
+  subscription:
+    | {
+        status?: string | null;
+        expiresAt?: Date | string | null;
+        currentPeriodEnd?: Date | string | null;
+      }
+    | null
+    | undefined,
+  now: Date = new Date(),
+): boolean {
+  if (!subscription) return false;
+  if (String(subscription.status ?? '').toUpperCase() !== 'ACTIVE') return false;
+  const end = subscription.expiresAt ?? subscription.currentPeriodEnd ?? null;
+  if (!end) return false;
+  const endTime = end instanceof Date ? end.getTime() : new Date(end).getTime();
+  return Number.isFinite(endTime) && endTime > now.getTime();
+}
+
+const PROFILE_THEMES_BY_TIER: Record<number, string[]> = {
+  0: ['default'],
+  1: ['default', 'sky'],
+  2: ['default', 'sky', 'gold'],
+  3: ['default', 'sky', 'gold', 'premium'],
+};
+
+const PROFILE_FRAMES_BY_TIER: Record<number, string[]> = {
+  0: ['none'],
+  1: ['none', 'silver'],
+  2: ['none', 'silver', 'gold'],
+  3: ['none', 'silver', 'gold', 'premium'],
+};
+
+/**
+ * Entitlements snapshot consumed by the profile and ranking modules. The
+ * public VIP API remains the source of truth for prices and purchases.
+ */
+export function computeEntitlements(
+  activePlanId: VipPlanIdValue | null | undefined,
+  profileCustomisation?: { profileTheme?: string | null; profileFrame?: string | null } | null,
+) {
+  const plan = activePlanId ? VIP_PLANS_BY_ID.get(activePlanId) ?? null : null;
+  const tier = plan?.tier ?? 0;
+  const isVip = plan !== null && tier > 0;
+  const benefitKeys = plan ? plan.benefitKeys : [];
+  const allowedThemes = PROFILE_THEMES_BY_TIER[tier] ?? ['default'];
+  const allowedFrames = PROFILE_FRAMES_BY_TIER[tier] ?? ['none'];
+  const requestedTheme = profileCustomisation?.profileTheme ?? 'default';
+  const requestedFrame = profileCustomisation?.profileFrame ?? 'none';
+  return {
+    isVip,
+    planId: plan?.id ?? null,
+    planName: plan?.name ?? 'Basic',
+    tier,
+    badgeLabel: isVip ? plan?.badgeLabel ?? null : null,
+    visibilityBoostMultiplier: plan?.visibilityBoostMultiplier ?? 1,
+    hasAdvancedFilters: benefitKeys.includes('advanced_discovery_filters'),
+    hasProfileCustomisation: benefitKeys.includes('profile_customisation'),
+    hasExclusiveGifts: benefitKeys.includes('exclusive_gifts'),
+    dailyMatchLimit: isVip ? (tier >= 3 ? null : 10 + tier * 10) : 5,
+    extraDailyMatches: isVip ? tier * 10 : 0,
+    unlimitedDailyMatches: isVip && tier >= 3,
+    unlockedBenefits: [...benefitKeys],
+    allowedThemes,
+    allowedFrames,
+    profileTheme: allowedThemes.includes(requestedTheme) ? requestedTheme : 'default',
+    profileFrame: allowedFrames.includes(requestedFrame) ? requestedFrame : 'none',
+  };
+}

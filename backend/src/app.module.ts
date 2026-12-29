@@ -13,6 +13,10 @@ import { ChatModule } from './chat/chat.module';
 import { CallsModule } from './calls/calls.module';
 import { GiftsModule } from './gifts/gifts.module';
 import { LiveModule } from './live/live.module';
+import { RankingsModule } from './rankings/rankings.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { PrivacyModule } from './privacy/privacy.module';
+import { SettingsModule } from './settings/settings.module';
 
 @Module({
   imports: [
@@ -30,6 +34,10 @@ import { LiveModule } from './live/live.module';
     CallsModule,
     GiftsModule,
     LiveModule,
+    RankingsModule,
+    NotificationsModule,
+    PrivacyModule,
+    SettingsModule,
   ],
 })
 export class AppModule {}

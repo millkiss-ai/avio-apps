@@ -35,6 +35,7 @@ class ChatRealtime extends ChangeNotifier {
   final _liveGifts = StreamController<Map<String, dynamic>>.broadcast();
   final _liveViewers = StreamController<Map<String, dynamic>>.broadcast();
   final _liveEnded = StreamController<Map<String, dynamic>>.broadcast();
+  final _notifications = StreamController<Map<String, dynamic>>.broadcast();
 
   /// Live rooms this client wants to stay joined to (rejoined on reconnect).
   final Set<String> _joinedLiveRooms = {};
@@ -42,6 +43,7 @@ class ChatRealtime extends ChangeNotifier {
   final Map<String, bool> _presenceByUser = {};
   final Map<String, String?> _lastSeenByUser = {};
   final Map<String, int> _unread = {};
+  int _notificationUnread = 0;
 
   /// New message events: `{conversationId, message, conversation}`.
   Stream<Map<String, dynamic>> get messages => _messages.stream;
@@ -88,6 +90,11 @@ class ChatRealtime extends ChangeNotifier {
   bool get connected => _connected;
 
   int get totalUnread => _unread.values.fold(0, (sum, value) => sum + value);
+
+  /// New notification events: `{id, type, title, body, data, read, createdAt}`.
+  Stream<Map<String, dynamic>> get notifications => _notifications.stream;
+
+  int get notificationUnreadCount => _notificationUnread;
 
   Map<String, int> get unreadByConversation => Map.unmodifiable(_unread);
 
@@ -215,6 +222,13 @@ class ChatRealtime extends ChangeNotifier {
       _emit(_conversationEvents, payload);
       if (changed) _notify();
     });
+    socket.on('notification:new', (data) {
+      if (data is Map) {
+        _notificationUnread++;
+        _emit(_notifications, Map<String, dynamic>.from(data));
+        _notify();
+      }
+    });
     _notify();
   }
 
@@ -296,6 +310,20 @@ class ChatRealtime extends ChangeNotifier {
 
   void removeConversation(String conversationId) {
     if (_unread.remove(conversationId) != null) _notify();
+  }
+
+  /// Marks one notification as read locally (decrements the unread count).
+  void markNotificationReadLocally() {
+    if (_notificationUnread > 0) {
+      _notificationUnread--;
+      _notify();
+    }
+  }
+
+  /// Seeds the unread notification count from a REST response.
+  void seedNotificationCount(int count) {
+    _notificationUnread = count;
+    _notify();
   }
 
   /// Joins the conversation room (used for legacy relay events) and remembers
@@ -380,6 +408,7 @@ class ChatRealtime extends ChangeNotifier {
     _presenceByUser.clear();
     _lastSeenByUser.clear();
     _unread.clear();
+    _notificationUnread = 0;
     _joinedConversationId = null;
     _joinedLiveRooms.clear();
     _notify();
@@ -422,6 +451,7 @@ class ChatRealtime extends ChangeNotifier {
     _liveGifts.close();
     _liveViewers.close();
     _liveEnded.close();
+    _notifications.close();
     super.dispose();
   }
 }

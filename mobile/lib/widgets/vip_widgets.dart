@@ -9,6 +9,63 @@ const _primary = Color(0xFF6C63FF);
 const _success = Color(0xFF1F8A5B);
 const _danger = Color(0xFFD93025);
 
+/// Compact VIP tier badge used on profiles, rankings and leaderboards.
+/// Accepts either a public lowercase plan id or the uppercase internal tier
+/// id returned by profile/ranking payloads.
+class VipBadgePill extends StatelessWidget {
+  const VipBadgePill({
+    super.key,
+    this.planId,
+    this.label,
+    this.compact = false,
+  });
+
+  final String? planId;
+  final String? label;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = vipPlanGradient(planId);
+    final id = (planId ?? '').trim().toLowerCase();
+    final resolvedId = id == 'silver' || id == 'gold' || id == 'premium' ? id : 'basic';
+    final fallback = resolvedId == 'basic'
+        ? 'VIP'
+        : '${vipPlanTitle(resolvedId)} VIP';
+    final text = (label ?? '').trim().isNotEmpty ? label!.trim() : fallback;
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 7 : 10,
+        vertical: compact ? 2.5 : 5,
+      ),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        gradient: LinearGradient(colors: colors),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            vipPlanIcon(resolvedId),
+            size: compact ? 11 : 13,
+            color: Colors.white,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            text,
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: compact ? 9.5 : 11,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.2,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Gradient hero card used on Pages 43 and 45. Reflects the current plan and
 /// subscription state returned by the API (never a hard-coded "VIP" state).
 class VipHeaderCard extends StatelessWidget {

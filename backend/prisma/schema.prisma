@@ -35,6 +35,10 @@ model User {
   passwordHash  String
   emailVerified Boolean        @default(false)
   emailVerifiedAt DateTime?
+  phoneVerified Boolean        @default(false)
+  phoneVerifiedAt DateTime?
+  twoFactorEnabled Boolean     @default(false)
+  twoFactorSecret  String?
   status        AccountStatus  @default(ACTIVE)
   dateOfBirth   DateTime?
   country       String?
@@ -72,6 +76,11 @@ model User {
   coinPurchases    CoinPurchase[]
   vipSubscription  VipSubscription?
   vipPayments      VipPayment[]
+  rankingSnapshots RankingSnapshot[]
+  notifications    Notification[]
+  notificationSettings NotificationSettings?
+  privacySettings  PrivacySettings?
+  supportTickets   SupportTicket[]
 
   @@index([country])
   @@index([lastActiveAt])
@@ -101,6 +110,8 @@ model Profile {
   isPrivate   Boolean  @default(false)
   isVerified  Boolean  @default(false)
   rank        Int      @default(0)
+  profileTheme String?
+  profileFrame String?
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([rank])
@@ -580,4 +591,121 @@ model LiveRoom {
 
   @@index([status, startedAt])
   @@index([hostId, status])
+}
+
+/// Persisted ranking snapshot for a user's ranking history (Module 12, Page 47).
+model RankingSnapshot {
+  id                String   @id @default(cuid())
+  userId            String
+  periodKey         String
+  /// DAILY | WEEKLY | MONTHLY
+  periodType        String   @default("DAILY")
+  rankPosition      Int
+  profileRank       Int
+  tier              String
+  xp                Int
+  followersCount    Int      @default(0)
+  giftCoinsReceived Int      @default(0)
+  createdAt         DateTime @default(now())
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, periodKey])
+  @@index([userId, createdAt])
+}
+
+enum NotificationType {
+  FOLLOW
+  MESSAGE
+  MATCH
+  LIKE
+  COMMENT
+  GIFT
+  CALL
+  SUBSCRIPTION
+  SYSTEM
+}
+
+/// A notification delivered to a single user's notification centre.
+/// `data` carries type-specific context (e.g. followerId, conversationId,
+/// giftSendId) as free-form JSON so callers can enrich the UI payload.
+model Notification {
+  id        String         @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String?
+  data      Json?
+  read      Boolean        @default(false)
+  createdAt DateTime       @default(now())
+  readAt    DateTime?
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, read])
+}
+
+/// Per-user notification preference flags. Defaults opt the user into every
+/// category; flipping a flag to false suppresses that category's push/socket
+/// events and marks incoming items as read-only (no badge, no alert).
+model NotificationSettings {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  messages        Boolean  @default(true)
+  calls           Boolean  @default(true)
+  matches         Boolean  @default(true)
+  social          Boolean  @default(true)
+  promotional     Boolean  @default(true)
+  updatedAt       DateTime @updatedAt
+
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum PrivacyVisibility {
+  PUBLIC
+  FOLLOWERS
+  PRIVATE
+}
+
+enum MessagePermission {
+  EVERYONE
+  FOLLOWERS
+  NOBODY
+}
+
+enum CallPermission {
+  EVERYONE
+  FOLLOWERS
+  NOBODY
+}
+
+/// Per-user privacy preferences (Module 14, Page 51).
+model PrivacySettings {
+  id                      String            @id @default(cuid())
+  userId                  String            @unique
+  profileVisibility       PrivacyVisibility @default(PUBLIC)
+  hideOnlineStatus        Boolean           @default(false)
+  whoCanMessage           MessagePermission @default(EVERYONE)
+  whoCanCall              CallPermission    @default(EVERYONE)
+  showProfileInfo         Boolean           @default(true)
+  showLocation            Boolean           @default(true)
+  updatedAt               DateTime          @updatedAt
+
+  user                    User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Support ticket / complaint / technical issue (Module 15, Page 57).
+model SupportTicket {
+  id          String   @id @default(cuid())
+  userId      String
+  /// COMPLAINT | TECHNICAL_ISSUE | CONTACT_SUPPORT | OTHER
+  type        String   @default("OTHER")
+  subject     String
+  message     String
+  status      String   @default("OPEN")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([status])
 }
