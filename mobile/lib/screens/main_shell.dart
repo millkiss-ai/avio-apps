@@ -9,6 +9,7 @@ import 'feed_screen.dart';
 import 'live_rooms_screen.dart';
 import 'profile_screen.dart';
 import 'video_call_history_screen.dart';
+import 'vip_subscription_screen.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -21,6 +22,25 @@ class _MainShellState extends State<MainShell> {
   static const _titles = ['Pulse', 'Discover', 'Chats', 'Profile'];
 
   int _index = 0;
+  bool _vipCheckoutHandled = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_vipCheckoutHandled) return;
+    // Stripe Checkout returns to /?vip_checkout=success&payment=VIP-... (or
+    // cancelled). Open Subscription Management so the pending payment can be
+    // verified and its real status shown.
+    if (Uri.base.queryParameters.containsKey('vip_checkout')) {
+      _vipCheckoutHandled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const VipSubscriptionScreen()),
+        );
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

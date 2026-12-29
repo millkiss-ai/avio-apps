@@ -5,6 +5,7 @@ import { AuthModule } from './auth/auth.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { SocialModule } from './social/social.module';
 import { WalletModule } from './wallet/wallet.module';
+import { VipModule } from './vip/vip.module';
 import { RealtimeModule } from './realtime/realtime.module';
 import { DiscoveryModule } from './discovery/discovery.module';
 import { ProfileModule } from './profile/profile.module';
@@ -21,6 +22,7 @@ import { LiveModule } from './live/live.module';
     AuthModule,
     SocialModule,
     WalletModule,
+    VipModule,
     RealtimeModule,
     DiscoveryModule,
     ProfileModule,

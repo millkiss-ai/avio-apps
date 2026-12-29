@@ -969,6 +969,63 @@ class PulseApi extends ChangeNotifier {
     return Map<String, dynamic>.from(response.data as Map);
   }
 
+  // --- VIP Membership (Module 11, Pages 43-45) ---
+
+  /// Page 43: Basic, Silver, Gold and Premium plans with the current plan.
+  Future<Map<String, dynamic>> getVipPlans() async {
+    final response = await dio.get('/vip/plans');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Page 44: VIP benefits and which plans include each one.
+  Future<Map<String, dynamic>> getVipBenefits() async {
+    final response = await dio.get('/vip/benefits');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Page 45: current plan, expiry, renewal date, upgrades, cancel and history.
+  Future<Map<String, dynamic>> getVipSubscription() async {
+    final response = await dio.get('/vip/subscription');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Paged VIP payment history.
+  Future<Map<String, dynamic>> getVipPayments({int take = 20, int skip = 0}) async {
+    final response = await dio.get('/vip/payments', queryParameters: {'take': take, 'skip': skip});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Polls one VIP payment by id or reference after Stripe Checkout.
+  Future<Map<String, dynamic>> getVipPayment(String idOrReference) async {
+    final response = await dio.get('/vip/payments/${Uri.encodeComponent(idOrReference)}');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Starts a paid VIP plan through real Stripe Checkout (server returns 503
+  /// when Stripe is not configured — never fakes success).
+  Future<Map<String, dynamic>> subscribeVip(String planId) async {
+    final response = await dio.post('/vip/subscribe', data: {
+      'planId': planId,
+      'provider': 'WEB_GATEWAY',
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Upgrades an active paid VIP membership to a higher plan via Stripe Checkout.
+  Future<Map<String, dynamic>> upgradeVip(String planId) async {
+    final response = await dio.post('/vip/upgrade', data: {
+      'planId': planId,
+      'provider': 'WEB_GATEWAY',
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Cancels a paid membership at period end (keeps access until expiry).
+  Future<Map<String, dynamic>> cancelVip() async {
+    final response = await dio.post('/vip/cancel');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
   // LIVE rooms (Module 10)
   Future<Map<String, dynamic>> getLiveRooms({String status = 'live'}) async {
     final response = await dio.get('/live/rooms', queryParameters: {'status': status});

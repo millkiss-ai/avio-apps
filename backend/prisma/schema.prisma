@@ -70,6 +70,8 @@ model User {
   giftsReceived    GiftSend[]   @relation("giftRecipient")
   liveRoomsHosted  LiveRoom[]   @relation("liveHost")
   coinPurchases    CoinPurchase[]
+  vipSubscription  VipSubscription?
+  vipPayments      VipPayment[]
 
   @@index([country])
   @@index([lastActiveAt])
@@ -499,6 +501,66 @@ model GiftSend {
 enum LiveRoomStatus {
   LIVE
   ENDED
+}
+
+/// One VIP membership per user (Module 11, Pages 43-45). Basic is the implicit
+/// default (no row). Paid plans are activated only after the server verifies
+/// payment (Stripe Checkout + signed webhook), then tracked with expiry and
+/// renewal dates. Cancelling stops renewal at period end; the row becomes
+/// EXPIRED once the paid period ends or Stripe deletes the subscription.
+model VipSubscription {
+  id                   String    @id @default(cuid())
+  userId               String    @unique
+  planId               String
+  /// ACTIVE | CANCELLED | EXPIRED
+  status               String    @default("ACTIVE")
+  startedAt            DateTime  @default(now())
+  currentPeriodStart   DateTime  @default(now())
+  expiresAt            DateTime
+  renewalDate          DateTime?
+  cancelAtPeriodEnd    Boolean   @default(false)
+  cancelledAt          DateTime?
+  stripeSubscriptionId String?   @unique
+  stripeCustomerId     String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payments             VipPayment[]
+
+  @@index([status])
+  @@index([expiresAt])
+}
+
+/// VIP subscription payment history: new subscriptions, upgrades and renewals.
+/// Rows start PENDING for Stripe Checkout and become PAID only from a signed
+/// webhook; pending/failed/cancelled rows are never treated as paid.
+model VipPayment {
+  id             String           @id @default(cuid())
+  userId         String
+  subscriptionId String?
+  planId         String
+  planName       String
+  /// NEW | UPGRADE | RENEWAL
+  kind           String           @default("NEW")
+  amountCents    Int
+  currency       String           @default("USD")
+  provider       PaymentProvider  @default(WEB_GATEWAY)
+  status         PaymentStatus    @default(PENDING)
+  reference      String           @unique
+  providerRef    String?          @unique
+  checkoutUrl    String?
+  failureReason  String?
+  periodStart    DateTime?
+  periodEnd      DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  paidAt         DateTime?
+  refundedAt     DateTime?
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscription   VipSubscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([status])
 }
 
 /// A TikTok-style LIVE room hosted by a user. Viewers join the Socket.IO room

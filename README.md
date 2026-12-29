@@ -589,3 +589,88 @@ flutter build web --release
 
 Local API checks against seeded accounts (`nova` 250 coins, `kai` 100 coins, `test001` 0 coins; password `Pulse!123`) confirm dashboards, packages, payment-method status, transactions filters, 400s, 503s for unconfigured providers, and idempotent reward claims; test reward rows on a throwaway test account should be reverted if you need the seeded balances to stay untouched.
 
+## Module 11 — VIP Membership (Backend + Mobile, Pages 43–45)
+
+VIP subscription plans, benefit catalogue, subscription management and payment history backed by real APIs. Basic is the free default; Silver, Gold and Premium are paid monthly plans started through real Stripe Checkout subscriptions. A paid membership is activated, renewed and expired only from signed Stripe webhooks — the client never fakes payment success or VIP status. With no Stripe credentials configured, paid actions fail honestly with **503** and the server's setup hint.
+
+### Pages & screens
+
+| Page | Screen | Flutter files | What it does |
+| --- | --- | --- | --- |
+| 43 | VIP Membership | `mobile/lib/screens/vip_membership_screen.dart`, `mobile/lib/widgets/vip_widgets.dart` | Loads the Basic, Silver, Gold and Premium plans from `GET /api/vip/plans` with the current plan highlighted (`Current plan`), prices, per-month captions, benefit previews, "MOST POPULAR" marker on Gold and the server note. Current-plan header shows plan, status, expiry and renewal date. Paid plans start a real Stripe subscription checkout; the pending card offers **Open checkout**, **I've paid — check status** and **Copy link**. Paid members can upgrade to higher plans; downgrades are rejected honestly. Not-configured payment methods show the reason + env setup hint. Reachable from Profile → **VIP Membership** and Wallet Dashboard → **VIP membership & benefits**. |
+| 44 | VIP Benefits | `mobile/lib/screens/vip_benefits_screen.dart` | Lists the six VIP benefits from `GET /api/vip/benefits` with a "x of 6 benefits included" summary and progress bar for the current plan. Each benefit tile shows **Included**/**Locked** for the current plan, description, and the plans that unlock it (Silver/Gold/Premium chips), followed by "Plans at a glance" with real prices and benefit counts, plus CTAs to plans and subscription management. |
+| 45 | Subscription Management | `mobile/lib/screens/vip_subscription_screen.dart` | Shows current plan, subscription status, subscription expiry, renewal date, time remaining, member-since and billing from `GET /api/vip/subscription`. **Upgrade membership** lists only higher plans (`subscribe` from Basic, `upgrade` from paid plans) and starts Stripe Checkout. **Cancel membership** confirms first, then cancels at period end: benefits stay active until expiry, renewal stops, and the action is idempotent. **Payment history** shows paid, pending, failed and cancelled attempts with reference, amount, period and failure reason, with **Load more payments** pagination. |
+
+Supporting mobile code:
+
+- `mobile/lib/utils/vip_helpers.dart` — plan names/ranks/colours/icons, benefit icons, subscription status labels, payment kind/status labels, expiry/renewal/days-remaining and payment date/period formatting, pending-checkout URL extraction.
+- `mobile/lib/widgets/vip_widgets.dart` — gradient `VipHeaderCard`, `VipPlanCard`, `VipBenefitTile`, `VipPendingCheckoutCard`, `VipPaymentTile`, detail rows and section headers.
+- `mobile/lib/api/pulse_api.dart` — `getVipPlans`, `getVipBenefits`, `getVipSubscription`, `getVipPayments`, `getVipPayment`, `subscribeVip`, `upgradeVip`, `cancelVip`.
+- `mobile/lib/screens/main_shell.dart` — handles Stripe return URL `/?vip_checkout=success|cancelled&payment=<reference>` by opening Subscription Management so the pending payment can be verified against the server.
+- Reuses wallet UX patterns: `openWalletCheckoutUrl`, `WalletNotice`, `WalletStatusChip`, `WalletErrorState`, `WalletEmptyState`, `formatWalletDate`.
+
+### Plans & benefits (server-owned)
+
+| Plan | Price | Billing | Rank | Benefits | Stripe price data product id |
+| --- | --- | --- | --- | --- | --- |
+| Basic | `$0` | Free forever (default) | 0 | None (standard Pulse access) | — |
+| Silver | `$4.99` / month | Monthly, auto-renewing | 1 | VIP badge, Profile visibility boost, Additional daily matching opportunities | `pulse_vip_silver_monthly` |
+| Gold (most popular) | `$9.99` / month | Monthly, auto-renewing | 2 | Everything in Silver + Advanced discovery filters, Exclusive gifts | `pulse_vip_gold_monthly` |
+| Premium | `$19.99` / month | Monthly, auto-renewing | 3 | All six benefits (adds Additional profile customisation) | `pulse_vip_premium_monthly` |
+
+Benefit keys: `vip_badge`, `visibility_boost`, `advanced_discovery_filters`, `profile_customisation`, `exclusive_gifts`, `daily_matching`. Plan and benefit definitions live in `backend/src/vip/vip.constants.ts`; clients send only a `planId`, and the server decides price, currency (USD), interval, benefits and product id.
+
+### Backend APIs (`/api`)
+
+| Method | Endpoint | Notes |
+| --- | --- | --- |
+| `GET` | `/api/vip/plans` | Page 43: plans with `current`, `benefits`, `benefitKeys`, `priceCaption`, `interval`, `isFree`, `popular`, `rank`, `productId`; benefits with `availableInPlanIds`; `currentPlanId`, `currency`, `note`, `paymentMethod`, `pendingPayment` and the subscription payload. |
+| `GET` | `/api/vip/benefits` | Page 44: `benefits` (key, title, description, `availableIn`, `availableInPlanIds`, `includedInCurrentPlan`), compact `plans`, `currentPlanId`, `note`, `pendingPayment` and the subscription payload. |
+| `GET` | `/api/vip/subscription` | Page 45: subscription payload (`currentPlan`, `subscription`, `isVip`, `lastExpired`), `pendingPayment`, `canUpgrade`, `upgradeAction` (`subscribe`/`upgrade`), `upgradeOptions` (higher plans only, each with `action`), `canCancel`, `paymentMethod`, `paymentHistory` (latest 20), `paymentHistoryTotal`, `note`. |
+| `GET` | `/api/vip/payments?take=&skip=` | Paged VIP payment history `{ items, total, take, skip, hasMore }` (take 1–50, default 20). |
+| `GET` | `/api/vip/payments/:idOrReference` | Payment status polling for Stripe Checkout returns; owner-scoped, 404 for unknown/other users. Includes `checkoutUrl` only while `PENDING`. Returns `{ payment, ...subscriptionPayload }`. |
+| `POST` | `/api/vip/subscribe` | `{ planId, provider: "WEB_GATEWAY" }`. Starts a real Stripe Checkout subscription session (inline `price_data[recurring][interval]=month`) and returns `{ payment, checkoutUrl, planId, kind: "NEW" }`. Basic is rejected (400); native `GOOGLE_PLAY`/`APP_STORE` are rejected honestly (400) until store subscriptions exist; missing Stripe credentials return **503** before creating a payment row. An existing active paid member is rejected (must use upgrade). |
+| `POST` | `/api/vip/upgrade` | `{ planId, provider: "WEB_GATEWAY" }`. Higher paid plans only; downgrades/same plan return 400. Starts Stripe Checkout for the new plan with `kind: "UPGRADE"`; old subscription is cancelled best-effort only after the new payment is verified. |
+| `POST` | `/api/vip/cancel` | Cancels a paid membership at period end (Stripe `cancel_at_period_end` first, then local `status: "CANCELLED"`, `cancelAtPeriodEnd: true`, `renewalDate: null`). Access is retained until expiry; idempotent (`alreadyCancelled: true`); Basic returns 400. If Stripe cancellation fails, local state is not changed. Returns `{ cancelled, alreadyCancelled, ...subscriptionManagement }`. |
+| `POST` | `/api/vip/webhooks/stripe` | Stripe webhook (raw body + `Stripe-Signature`). Source of truth for membership state: `checkout.session.completed` / `checkout.session.async_payment_succeeded` (verifies amount, currency and session id, activates plan, writes/updates `VipPayment` and `VipSubscription`), `invoice.paid` (renewal: extends period and records a `RENEWAL` payment; handles Stripe `parent.subscription_details`), `checkout.session.async_payment_failed` (marks `FAILED`), `checkout.session.expired` (marks `CANCELLED`), `customer.subscription.deleted` (marks `EXPIRED`). Missing secret → 503; bad signature → 400. Fulfilment is idempotent. |
+
+Subscription payload: `currentPlan` (always present; falls back to Basic when expired/cancelled), `subscription` (planId, planName, status `ACTIVE`/`CANCELLED`/`EXPIRED`, isVip, isFree, startedAt, expiresAt, renewalDate, cancelAtPeriodEnd, cancelledAt, autoRenew, daysRemaining), `isVip` and `lastExpired`. Expired paid subscriptions are lazily marked `EXPIRED` on read when `expiresAt <= now`; the effective plan returns to Basic. All dates are ISO strings; monetary values include formatted `amountLabel`/`priceLabel` and cents.
+
+### Provider configuration (`backend/.env`)
+
+| Provider | Variables | Notes |
+| --- | --- | --- |
+| Stripe subscriptions (web) | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `WEB_APP_URL` | Point a Stripe webhook at `POST /api/vip/webhooks/stripe` with `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `invoice.paid`, `customer.subscription.deleted` (the wallet webhook endpoint receives the wallet events; both use the same signing secret). For local testing: `stripe listen --forward-to localhost:3000/api/vip/webhooks/stripe` and put the printed `whsec_...` in `STRIPE_WEBHOOK_SECRET`. `WEB_APP_URL` (default `http://localhost:8080`) builds the return URLs `/?vip_checkout=success&payment=<reference>` and `/?vip_checkout=cancelled&payment=<reference>`. |
+
+Without credentials, plans/benefits and Basic remain fully usable live; subscribe/upgrade/cancel return honest 503/`not_configured` errors with the env setup hint. No secret values are ever returned to the client.
+
+### Schema & migration
+
+- New Prisma models `VipSubscription` (one per user: `planId`, `status` `ACTIVE`/`CANCELLED`/`EXPIRED`, `startedAt`, `currentPeriodStart`, `expiresAt`, `renewalDate`, `cancelAtPeriodEnd`, `cancelledAt`, unique `stripeSubscriptionId`, `stripeCustomerId`) and `VipPayment` (`userId`, optional `subscriptionId`, `planId`, `planName`, `kind` `NEW`/`UPGRADE`/`RENEWAL`, `amountCents`, `currency`, provider, `status` `PENDING`/`PAID`/`FAILED`/`CANCELLED`/`REFUNDED`, unique `reference`, unique `providerRef`, `checkoutUrl`, `failureReason`, `periodStart`, `periodEnd`, `paidAt`, `refundedAt`).
+- Reuses wallet enums `PaymentProvider` and `PaymentStatus`.
+- Migration: `backend/prisma/migrations/20261228090000_vip_membership`. Apply with `npx prisma migrate deploy` (or `prisma migrate dev`) and regenerate the client with `npx prisma generate`.
+- `PaymentGatewaysService` (exported from `WalletModule`) adds `createStripeSubscriptionCheckoutSession`, `setStripeSubscriptionCancelAtPeriodEnd` and `cancelStripeSubscriptionImmediately`.
+
+### Honest limitations
+
+- **No live payment credentials are committed.** With empty Stripe variables, paid subscribe/upgrade/cancel return 503 and the UI shows the real error + setup hint; the live demo shows Basic, all four plans, all six benefits and empty payment history until real payments occur.
+- **VIP benefits are plan entitlements exposed by the API.** They are not yet enforced across discovery ranking, filters, profile customisation, gift access or daily Quick Match limits (those modules currently use their own rules).
+- **Web subscriptions only.** Google Play and App Store subscriptions are rejected with an honest 400; only Stripe Checkout subscription mode is implemented, and billing is USD per month as configured by the server.
+- **Webhook-driven activation and renewal.** Without a reachable `stripe listen`/webhook, payments remain `PENDING` and VIP stays inactive (the UI never activates locally). Cancel is at period end; there is no self-serve immediate refund flow, and downgrades are not supported — an active member upgrades to a higher plan or cancels at period end.
+- **Lazy expiry.** Expired memberships are marked `EXPIRED` when the API is next read for that user (or by `customer.subscription.deleted`), returning the user to Basic; there is no background scheduler.
+
+### Verification
+
+```powershell
+cd backend
+npm test -- --runInBand   # 12 suites, 173 tests (24 VIP tests)
+npm run build
+
+cd ..\mobile
+flutter test              # 120 tests (28 VIP tests in test/vip_smoke_test.dart)
+flutter analyze
+flutter build web --release --no-wasm-dry-run
+```
+
+Live browser verification against a seeded database (`nova` / `Pulse!123`) covers Pages 43–45: Basic default, Silver `$4.99`, Gold `$9.99` (most popular), Premium `$19.99`, all six benefits with included/locked state and plan chips, current plan/expiry/renewal date, upgrade options, disabled cancel for Basic, payment history empty state, and a real `503` error notice with setup hint when subscribing without Stripe credentials.
+

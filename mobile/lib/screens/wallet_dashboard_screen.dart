@@ -7,6 +7,7 @@ import '../widgets/gift_visuals.dart' show formatCoins;
 import '../widgets/wallet_widgets.dart';
 import 'buy_coins_screen.dart';
 import 'payment_methods_screen.dart';
+import 'vip_membership_screen.dart';
 import 'wallet_transactions_screen.dart';
 
 const _bg = Color(0xFFF6F7FB);
@@ -205,6 +206,23 @@ class _WalletDashboardScreenState extends State<WalletDashboardScreen> {
                   ),
                   icon: const Icon(Icons.credit_card_rounded, size: 19),
                   label: const Text('Payment methods'),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  key: const ValueKey('wallet-vip-membership'),
+                  onPressed: () => _open(const VipMembershipScreen()),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 46),
+                    alignment: Alignment.centerLeft,
+                    foregroundColor: const Color(0xFF7A4E00),
+                    side: const BorderSide(color: Color(0xFFF2D49B)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  icon: const Icon(Icons.workspace_premium_rounded, size: 19),
+                  label: const Text('VIP membership & benefits'),
                 ),
               ),
             ],

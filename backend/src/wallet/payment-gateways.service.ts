@@ -314,6 +314,139 @@ export class PaymentGatewaysService {
     return { id: data.id, url: data.url };
   }
 
+  // ---------------------------------------------------------------------------
+  // Stripe Checkout (web subscriptions, Module 11 VIP Membership)
+  // ---------------------------------------------------------------------------
+
+  async createStripeSubscriptionCheckoutSession(
+    payment: {
+      id: string;
+      reference: string;
+      planId: string;
+      planName: string;
+      priceCents: number;
+      currency: string;
+    },
+    urls: { successUrl: string; cancelUrl: string },
+  ): Promise<StripeCheckoutSession> {
+    this.assertStripeReady();
+    const secretKey = envValue('STRIPE_SECRET_KEY');
+    const params = new URLSearchParams();
+    params.set('mode', 'subscription');
+    params.set('success_url', urls.successUrl);
+    params.set('cancel_url', urls.cancelUrl);
+    params.set('client_reference_id', payment.reference);
+    params.set('line_items[0][quantity]', '1');
+    params.set('line_items[0][price_data][currency]', payment.currency.toLowerCase());
+    params.set('line_items[0][price_data][unit_amount]', String(payment.priceCents));
+    params.set('line_items[0][price_data][recurring][interval]', 'month');
+    params.set('line_items[0][price_data][product_data][name]', `Pulse VIP ${payment.planName}`);
+    params.set(
+      'line_items[0][price_data][product_data][description]',
+      `${payment.planName} VIP membership — monthly subscription`,
+    );
+    params.set('metadata[vipPaymentId]', payment.id);
+    params.set('metadata[reference]', payment.reference);
+    params.set('metadata[planId]', payment.planId);
+    params.set('metadata[kind]', 'vip');
+    params.set('subscription_data[metadata][vipPaymentId]', payment.id);
+    params.set('subscription_data[metadata][reference]', payment.reference);
+    params.set('subscription_data[metadata][planId]', payment.planId);
+    params.set('subscription_data[metadata][kind]', 'vip');
+
+    let response: Response;
+    try {
+      response = await fetch('https://api.stripe.com/v1/checkout/sessions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: params.toString(),
+      });
+    } catch (error: any) {
+      throw new BadGatewayException(
+        `Could not reach Stripe Checkout: ${error?.message ?? 'network error'}`,
+      );
+    }
+    const data: any = await response.json().catch(() => null);
+    if (!response.ok) {
+      const detail =
+        typeof data?.error?.message === 'string' && data.error.message.trim()
+          ? data.error.message.trim()
+          : `Stripe returned HTTP ${response.status}`;
+      throw new BadGatewayException(`Stripe Checkout could not be started: ${detail}`);
+    }
+    if (!data || typeof data.id !== 'string' || typeof data.url !== 'string' || !data.url) {
+      throw new BadGatewayException('Stripe Checkout returned an unexpected response.');
+    }
+    return { id: data.id, url: data.url };
+  }
+
+  /** Marks an existing Stripe subscription to stop renewing at period end. */
+  async setStripeSubscriptionCancelAtPeriodEnd(
+    subscriptionId: string,
+  ): Promise<{ id: string; cancelAtPeriodEnd: boolean }> {
+    this.assertStripeReady();
+    const secretKey = envValue('STRIPE_SECRET_KEY');
+    const id = subscriptionId.trim();
+    if (!id) throw new BadRequestException('Stripe subscription id is required');
+    let response: Response;
+    try {
+      response = await fetch(`https://api.stripe.com/v1/subscriptions/${encodeURIComponent(id)}`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({ cancel_at_period_end: 'true' }).toString(),
+      });
+    } catch (error: any) {
+      throw new BadGatewayException(
+        `Could not reach Stripe to cancel the membership: ${error?.message ?? 'network error'}`,
+      );
+    }
+    const data: any = await response.json().catch(() => null);
+    if (!response.ok) {
+      const detail =
+        typeof data?.error?.message === 'string' && data.error.message.trim()
+          ? data.error.message.trim()
+          : `Stripe returned HTTP ${response.status}`;
+      throw new BadGatewayException(`Stripe could not cancel the membership: ${detail}`);
+    }
+    return { id, cancelAtPeriodEnd: true };
+  }
+
+  /** Cancels an existing Stripe subscription immediately (used after an upgrade). */
+  async cancelStripeSubscriptionImmediately(
+    subscriptionId: string,
+  ): Promise<{ id: string; status: string }> {
+    this.assertStripeReady();
+    const secretKey = envValue('STRIPE_SECRET_KEY');
+    const id = subscriptionId.trim();
+    if (!id) throw new BadRequestException('Stripe subscription id is required');
+    let response: Response;
+    try {
+      response = await fetch(`https://api.stripe.com/v1/subscriptions/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${secretKey}` },
+      });
+    } catch (error: any) {
+      throw new BadGatewayException(
+        `Could not reach Stripe to replace the old membership: ${error?.message ?? 'network error'}`,
+      );
+    }
+    const data: any = await response.json().catch(() => null);
+    if (!response.ok) {
+      const detail =
+        typeof data?.error?.message === 'string' && data.error.message.trim()
+          ? data.error.message.trim()
+          : `Stripe returned HTTP ${response.status}`;
+      throw new BadGatewayException(`Stripe could not replace the old membership: ${detail}`);
+    }
+    return { id, status: typeof data?.status === 'string' ? data.status : 'canceled' };
+  }
+
   /** Verifies the `Stripe-Signature` header against the raw request body. */
   verifyStripeWebhook(rawBody: Buffer, signatureHeader: string): StripeEvent {
     const webhookSecret = envValue('STRIPE_WEBHOOK_SECRET');

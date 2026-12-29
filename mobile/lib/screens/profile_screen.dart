@@ -12,6 +12,7 @@ import 'relationship_status_screen.dart';
 import 'gift_store_screen.dart';
 import 'gift_history_screen.dart';
 import 'received_gifts_screen.dart';
+import 'vip_membership_screen.dart';
 import 'wallet_dashboard_screen.dart';
 import 'live_rooms_screen.dart';
 
@@ -464,6 +465,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           icon: const Icon(Icons.account_balance_wallet_outlined),
           label: const Text('Coins & wallet'),
+        ),
+        const SizedBox(height: 10),
+        FilledButton.tonalIcon(
+          key: const ValueKey('profile-vip-membership'),
+          onPressed: () => _open(const VipMembershipScreen()),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            backgroundColor: const Color(0xFFFFF4DC),
+            foregroundColor: const Color(0xFF7A4E00),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          icon: const Icon(Icons.workspace_premium_rounded),
+          label: const Text('VIP Membership', style: TextStyle(fontWeight: FontWeight.w800)),
         ),
         const SizedBox(height: 10),
         Row(
