@@ -141,6 +141,32 @@ export class AuthService {
     };
   }
 
+  async requestPasswordReset(identifier: string) {
+    const user = await this.prisma.user.findFirst({ where: { OR: [{ email: identifier }, { phone: identifier }] } });
+    if (!user) return { ok: true, message: 'If account exists, reset code sent.' };
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const codeHash = await (require('bcrypt')).hash(code, 10);
+    await this.prisma.emailVerificationCode.upsert({
+      where: { userId: user.id },
+      update: { codeHash, expiresAt: new Date(Date.now() + 10 * 60 * 1000), attempts: 0, sentAt: new Date() },
+      create: { userId: user.id, codeHash, expiresAt: new Date(Date.now() + 10 * 60 * 1000) },
+    });
+    // In production, send code via email/SMS. For dev, return code.
+    return { ok: true, message: 'Reset code sent.', devCode: code };
+  }
+
+  async resetPassword(identifier: string, code: string, newPassword: string) {
+    const user = await this.prisma.user.findFirst({ where: { OR: [{ email: identifier }, { phone: identifier }] } });
+    if (!user) throw new (require('@nestjs/common').UnauthorizedException)('Invalid request');
+    const rec = await this.prisma.emailVerificationCode.findUnique({ where: { userId: user.id } });
+    if (!rec || rec.expiresAt < new Date()) throw new (require('@nestjs/common').BadRequestException)('Code expired or invalid');
+    const ok = await (require('bcrypt')).compare(code, rec.codeHash);
+    if (!ok) throw new (require('@nestjs/common').BadRequestException)('Invalid code');
+    const passwordHash = await (require('bcrypt')).hash(newPassword, 12);
+    await this.prisma.user.update({ where: { id: user.id }, data: { passwordHash } });
+    await this.prisma.emailVerificationCode.delete({ where: { userId: user.id } });
+    return { ok: true, message: 'Password reset successful.' };
+  }
   async login(body: { identifier: string; password: string }) {
     const identifier = body.identifier?.trim() ?? '';
     const emailCandidate = normalizeEmail(identifier);
