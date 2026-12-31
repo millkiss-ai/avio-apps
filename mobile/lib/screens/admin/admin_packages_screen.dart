@@ -60,12 +60,15 @@ class _AdminPackagesTabState extends State<AdminPackagesTab> {
       _notice = null;
     });
     try {
-      await context.read<PulseApi>().adminCreatePackage(payload);
+      final data = await context.read<PulseApi>().adminCreatePackage(payload);
       if (!mounted) return;
+      final saved = mapOf(data['package']);
+      final name = stringOrNull(saved['name']) ?? stringOrNull(payload['name']) ?? 'Package';
       setState(() {
         _busyId = null;
-        _notice = 'Package ${payload['id']} created.';
+        _notice = '$name created (${saved['totalCoins'] ?? payload['coins']} coins, ${saved['priceLabel'] ?? ''}).';
       });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$name package created.')));
       await _load();
     } catch (e) {
       if (!mounted) return;
@@ -73,6 +76,9 @@ class _AdminPackagesTabState extends State<AdminPackagesTab> {
         _busyId = null;
         _error = pulseErrorMessage(e, fallback: 'Could not create the package.');
       });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(pulseErrorMessage(e, fallback: 'Could not create the package.'))),
+      );
     }
   }
 
@@ -90,12 +96,17 @@ class _AdminPackagesTabState extends State<AdminPackagesTab> {
     });
     try {
       final update = {...payload}..remove('id');
-      await context.read<PulseApi>().adminUpdatePackage(id, update);
+      final data = await context.read<PulseApi>().adminUpdatePackage(id, update);
       if (!mounted) return;
+      final saved = mapOf(data['package']);
+      final name = stringOrNull(saved['name']) ?? id;
+      final coinsLabel = saved['totalCoins'] ?? update['coins'];
+      final priceLabel = saved['priceLabel'] ?? '';
       setState(() {
         _busyId = null;
-        _notice = 'Package $id updated.';
+        _notice = '$name saved ($coinsLabel coins, $priceLabel).';
       });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$name package saved.')));
       await _load();
     } catch (e) {
       if (!mounted) return;
@@ -103,6 +114,9 @@ class _AdminPackagesTabState extends State<AdminPackagesTab> {
         _busyId = null;
         _error = pulseErrorMessage(e, fallback: 'Could not update the package.');
       });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(pulseErrorMessage(e, fallback: 'Could not update the package.'))),
+      );
     }
   }
 
@@ -353,13 +367,17 @@ class _PackageDialogState extends State<_PackageDialog> {
   }
 
   void _submit() {
+    FocusScope.of(context).unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    final priceCents = (double.parse(_price.text.trim()) * 100).round();
+    final parsedPrice = double.tryParse(_price.text.trim());
+    final parsedCoins = int.tryParse(_coins.text.trim());
+    if (parsedPrice == null || parsedCoins == null) return;
+    final priceCents = (parsedPrice * 100).round();
     final id = _id.text.trim().toLowerCase();
     final payload = <String, dynamic>{
       'id': id,
       'name': _name.text.trim(),
-      'coins': int.parse(_coins.text.trim()),
+      'coins': parsedCoins,
       'bonusCoins': int.tryParse(_bonus.text.trim()) ?? 0,
       'priceCents': priceCents,
       'productId': _productId.text.trim().isEmpty ? 'pulse_coins_$id' : _productId.text.trim(),

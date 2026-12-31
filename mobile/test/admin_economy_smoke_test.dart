@@ -140,7 +140,7 @@ void main() {
       expect(payload['requireKyc'], isTrue);
       expect(payload['payoutMethods'], containsAll(['bank_transfer', 'paypal', 'gcash', 'payoneer', 'usdt']));
 
-      expect(find.text('Economy settings saved. New interactions use these rates immediately.'), findsOneWidget);
+      expect(find.text('Economy settings saved. New chats, calls, gifts and withdrawals use these values immediately.'), findsOneWidget);
       expect(find.text('Economy settings saved.'), findsOneWidget);
       // Values are reloaded from the server after saving.
       expect(_fieldText(tester, 'admin-chat-rate'), '45');
@@ -232,7 +232,7 @@ void main() {
         'active': true,
         'sortOrder': 0,
       });
-      expect(find.text('Package coins_25k created.'), findsOneWidget);
+      expect(find.textContaining('Spark created'), findsOneWidget);
       expect(find.text('Spark'), findsOneWidget);
       expect(find.text('25,000 coins for \$2.99'), findsOneWidget);
 
@@ -256,7 +256,7 @@ void main() {
       expect(changes['coins'], 25000);
       expect(changes['bonusCoins'], 500);
       expect(changes['priceCents'], 349);
-      expect(find.text('Package coins_25k updated.'), findsOneWidget);
+      expect(find.textContaining('Spark Plus saved'), findsOneWidget);
       expect(find.text('Spark Plus'), findsOneWidget);
       expect(find.textContaining('25,500 coins for \$3.49'), findsOneWidget);
       expect(find.textContaining('(25,000 + 500 bonus)'), findsOneWidget);
@@ -302,7 +302,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('package-dialog-save')));
       await settle(tester);
 
-      expect(find.text('Package id already exists'), findsOneWidget);
+      expect(find.text('Package id already exists'), findsWidgets);
       expect(find.text('New coin package'), findsNothing);
     });
   });

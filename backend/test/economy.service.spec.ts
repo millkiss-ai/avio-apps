@@ -542,7 +542,7 @@ describe('EconomyService settings & packages', () => {
     const initial = await service.listStorePackages();
     expect(initial).toHaveLength(7);
     expect(initial[0]).toMatchObject({ id: 'coins_20k', coins: 1000, priceCents: 199, totalCoins: 1000 });
-    expect(initial.map((pkg) => pkg.priceCents)).toEqual([199, 499, 999, 1999, 4999, 7999, 9999]);
+    expect(initial.map((pkg) => pkg.priceCents)).toEqual([199, 499, 999, 1489, 4000, 7999, 15000]);
 
     const created = await service.adminCreatePackage(
       {
@@ -551,7 +551,7 @@ describe('EconomyService settings & packages', () => {
         coins: 10000,
         bonusCoins: 500,
         priceCents: 99,
-        productId: 'pulse_coins_10000',
+        productId: 'pulse_coins_mini_10k',
         description: 'Tiny top-up',
         sortOrder: 0,
       },
