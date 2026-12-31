@@ -1,4 +1,4 @@
-﻿import {
+import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
@@ -541,7 +541,7 @@ describe('EconomyService settings & packages', () => {
     const { service, admin } = setup();
     const initial = await service.listStorePackages();
     expect(initial).toHaveLength(7);
-    expect(initial[0]).toMatchObject({ id: 'coins_20k', coins: 20000, priceCents: 199, totalCoins: 20000 });
+    expect(initial[0]).toMatchObject({ id: 'coins_20k', coins: 1000, priceCents: 199, totalCoins: 1000 });
     expect(initial.map((pkg) => pkg.priceCents)).toEqual([199, 499, 999, 1999, 4999, 7999, 9999]);
 
     const created = await service.adminCreatePackage(

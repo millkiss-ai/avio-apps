@@ -89,18 +89,18 @@ export type CoinPackageSeed = {
 };
 
 /**
- * Default store packages seeded once into CoinPackageConfig. They mirror the
- * publicly listed SOYO MENA denominations and USD prices; the admin dashboard
- * can edit, deactivate or add packages at any time.
+ * Default store packages seeded once into CoinPackageConfig. The admin
+ * dashboard can edit, deactivate or add packages at any time. Default pricing
+ * uses $1.99 = 1,000 coins (same USD price points, scaled coin amounts).
  */
 export const DEFAULT_COIN_PACKAGE_SEEDS: readonly CoinPackageSeed[] = [
-  { id: 'coins_20k', name: 'Starter', coins: 20000, bonusCoins: 0, priceCents: 199, currency: 'USD', productId: 'pulse_coins_20000', description: '20,000 coins — about 666 chat messages or 80 voice minutes.', popular: false, sortOrder: 1, active: true },
-  { id: 'coins_50k', name: 'Popular', coins: 50000, bonusCoins: 0, priceCents: 499, currency: 'USD', productId: 'pulse_coins_50000', description: '50,000 coins — about 1,666 chat messages or 200 voice minutes.', popular: true, sortOrder: 2, active: true },
-  { id: 'coins_100k', name: 'Value', coins: 100000, bonusCoins: 0, priceCents: 999, currency: 'USD', productId: 'pulse_coins_100000', description: '100,000 coins for regular chats, calls and gifts.', popular: false, sortOrder: 3, active: true },
-  { id: 'coins_200k', name: 'Plus', coins: 200000, bonusCoins: 0, priceCents: 1999, currency: 'USD', productId: 'pulse_coins_200000', description: '200,000 coins for heavier calling and gifting.', popular: false, sortOrder: 4, active: true },
-  { id: 'coins_500k', name: 'Pro', coins: 500000, bonusCoins: 0, priceCents: 4999, currency: 'USD', productId: 'pulse_coins_500000', description: '500,000 coins for big gifters.', popular: false, sortOrder: 5, active: true },
-  { id: 'coins_800k', name: 'Elite', coins: 800000, bonusCoins: 0, priceCents: 7999, currency: 'USD', productId: 'pulse_coins_800000', description: '800,000 coins for long video calls.', popular: false, sortOrder: 6, active: true },
-  { id: 'coins_1m', name: 'Mega', coins: 1000000, bonusCoins: 0, priceCents: 9999, currency: 'USD', productId: 'pulse_coins_1000000', description: '1,000,000 coins — the best rate per coin.', popular: false, sortOrder: 7, active: true },
+  { id: 'coins_20k', name: 'Starter', coins: 1000, bonusCoins: 0, priceCents: 199, currency: 'USD', productId: 'pulse_coins_1000', description: '1,000 coins - about 33 chat messages or 4 voice minutes.', popular: false, sortOrder: 1, active: true },
+  { id: 'coins_50k', name: 'Popular', coins: 2500, bonusCoins: 0, priceCents: 499, currency: 'USD', productId: 'pulse_coins_2500', description: '2,500 coins - about 83 chat messages or 10 voice minutes.', popular: true, sortOrder: 2, active: true },
+  { id: 'coins_100k', name: 'Value', coins: 5000, bonusCoins: 0, priceCents: 999, currency: 'USD', productId: 'pulse_coins_5000', description: '5,000 coins for regular chats, calls and gifts.', popular: false, sortOrder: 3, active: true },
+  { id: 'coins_200k', name: 'Plus', coins: 10000, bonusCoins: 0, priceCents: 1999, currency: 'USD', productId: 'pulse_coins_10000', description: '10,000 coins for heavier calling and gifting.', popular: false, sortOrder: 4, active: true },
+  { id: 'coins_500k', name: 'Pro', coins: 25000, bonusCoins: 0, priceCents: 4999, currency: 'USD', productId: 'pulse_coins_25000', description: '25,000 coins for big gifters and longer calls.', popular: false, sortOrder: 5, active: true },
+  { id: 'coins_800k', name: 'Elite', coins: 40000, bonusCoins: 0, priceCents: 7999, currency: 'USD', productId: 'pulse_coins_40000', description: '40,000 coins for long video calls and premium gifting.', popular: false, sortOrder: 6, active: true },
+  { id: 'coins_1m', name: 'Mega', coins: 50000, bonusCoins: 0, priceCents: 9999, currency: 'USD', productId: 'pulse_coins_50000', description: '50,000 coins - the best rate per coin.', popular: false, sortOrder: 7, active: true },
 ];
 
 export const COIN_STORE_NOTE =

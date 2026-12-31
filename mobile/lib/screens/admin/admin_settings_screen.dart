@@ -117,18 +117,25 @@ class _AdminSettingsTabState extends State<AdminSettingsTab> {
 
   Future<void> _save() async {
     if (_saving) return;
+    FocusScope.of(context).unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    final chat = _parseInt(_chat)!;
-    final voice = _parseInt(_voice)!;
-    final video = _parseInt(_video)!;
-    final earnBps = (double.parse(_earnPercent.text.trim()) * 100).round();
-    final perUsd = _parseInt(_perUsd)!;
-    final minWithdraw = _parseInt(_minWithdraw)!;
-    final feeBps = (double.parse(_feePercent.text.trim()) * 100).round();
+    final chat = _parseInt(_chat);
+    final voice = _parseInt(_voice);
+    final video = _parseInt(_video);
+    final perUsd = _parseInt(_perUsd);
+    final minWithdraw = _parseInt(_minWithdraw);
+    final earnPercent = double.tryParse(_earnPercent.text.trim());
+    final feePercent = double.tryParse(_feePercent.text.trim());
+    if (chat == null || voice == null || video == null || perUsd == null || minWithdraw == null || earnPercent == null || feePercent == null) {
+      setState(() => _error = 'Please enter valid numbers in every rate field before saving.');
+      return;
+    }
     if (_payoutMethods.isEmpty) {
       setState(() => _error = 'Select at least one payout method.');
       return;
     }
+    final earnBps = (earnPercent * 100).round().clamp(0, 10000);
+    final feeBps = (feePercent * 100).round().clamp(0, 5000);
     setState(() {
       _saving = true;
       _error = null;
@@ -145,22 +152,19 @@ class _AdminSettingsTabState extends State<AdminSettingsTab> {
         'chatRateCoins': chat,
         'voiceRateCoinsPerMinute': voice,
         'videoRateCoinsPerMinute': video,
-        'diamondEarnBps': earnBps.clamp(0, 10000),
+        'diamondEarnBps': earnBps,
         'diamondsPerUsd': perUsd,
         'minWithdrawalDiamonds': minWithdraw,
-        'withdrawalFeeBps': feeBps.clamp(0, 10000),
+        'withdrawalFeeBps': feeBps,
         'payoutMethods': _payoutMethods.toList(),
         'payoutNote': _payoutNote.text.trim(),
       });
       if (!mounted) return;
+      _apply({...data, 'payoutMethodOptions': _methodOptions, 'researchNote': _researchNote});
       setState(() {
         _saving = false;
         _notice = 'Economy settings saved. New chats, calls, gifts and withdrawals use these values immediately.';
-        _apply({...data, 'payoutMethodOptions': _methodOptions, 'researchNote': _researchNote});
       });
-      await _load();
-      if (!mounted) return;
-      setState(() => _notice = 'Economy settings saved. New interactions use these rates immediately.');
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Economy settings saved.')),
       );
