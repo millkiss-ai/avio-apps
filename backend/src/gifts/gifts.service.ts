@@ -6,6 +6,7 @@
   Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { EconomyService } from '../economy/economy.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import {
@@ -74,6 +75,7 @@ export class GiftsService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly realtime?: RealtimeGateway,
+    @Optional() private readonly economy?: EconomyService,
   ) {}
 
   async catalog(category?: unknown, search?: unknown) {
@@ -194,12 +196,31 @@ export class GiftsService {
       if (!liveRoomId) throw new BadRequestException('Invalid live room');
     }
 
+    const economy = this.economy;
     const recipient = await this.prisma.user.findUnique({
       where: { id: recipientId },
-      select: { id: true, status: true, username: true, fullName: true, profile: { select: { displayName: true, avatarUrl: true } } },
+      select: {
+        id: true,
+        status: true,
+        username: true,
+        fullName: true,
+        profile: { select: { displayName: true, avatarUrl: true } },
+        ...(economy ? { gender: true } : {}),
+      },
     });
     if (!recipient || recipient.status !== 'ACTIVE') {
       throw new NotFoundException('Recipient not found');
+    }
+
+    // Man -> Woman gifts pay diamonds (at the admin-configured earn share).
+    // Every other pair keeps the original coin-credit behaviour.
+    let earningSettings: Awaited<ReturnType<EconomyService['giftEarningContext']>> = null;
+    if (economy) {
+      const senderRow = await this.prisma.user.findUnique({
+        where: { id: senderId },
+        select: { gender: true },
+      });
+      earningSettings = await economy.giftEarningContext((senderRow as any)?.gender, (recipient as any).gender);
     }
 
     if (liveRoomId) {
@@ -219,9 +240,12 @@ export class GiftsService {
       if (!senderWallet) {
         senderWallet = await tx.wallet.create({ data: { userId: senderId, balance: 0n } });
       }
-      let recipientWallet = await tx.wallet.findUnique({ where: { userId: recipient.id } });
-      if (!recipientWallet) {
-        recipientWallet = await tx.wallet.create({ data: { userId: recipient.id, balance: 0n } });
+      let recipientWallet: any = null;
+      if (!earningSettings) {
+        recipientWallet = await tx.wallet.findUnique({ where: { userId: recipient.id } });
+        if (!recipientWallet) {
+          recipientWallet = await tx.wallet.create({ data: { userId: recipient.id, balance: 0n } });
+        }
       }
 
       const price = BigInt(gift.priceCoins);
@@ -230,10 +254,12 @@ export class GiftsService {
       }
 
       const senderBalanceAfter = senderWallet.balance - price;
-      const recipientBalanceAfter = recipientWallet.balance + price;
+      const recipientBalanceAfter = recipientWallet ? recipientWallet.balance + price : null;
 
       await tx.wallet.update({ where: { id: senderWallet.id }, data: { balance: senderBalanceAfter } });
-      await tx.wallet.update({ where: { id: recipientWallet.id }, data: { balance: recipientBalanceAfter } });
+      if (recipientWallet && recipientBalanceAfter !== null) {
+        await tx.wallet.update({ where: { id: recipientWallet.id }, data: { balance: recipientBalanceAfter } });
+      }
 
       const send = await tx.giftSend.create({
         data: {
@@ -261,23 +287,51 @@ export class GiftsService {
           idempotencyKey: `gift:${send.id}:sent`,
         },
       });
-      await tx.ledgerEntry.create({
-        data: {
-          walletId: recipientWallet.id,
-          actorId: senderId,
-          type: 'GIFT_RECEIVED',
-          amount: price,
-          balanceAfter: recipientBalanceAfter,
-          providerRef: send.id,
-          idempotencyKey: `gift:${send.id}:received`,
-        },
-      });
 
-      return { send, senderBalanceAfter, recipientBalanceAfter };
+      let diamondsCredited = 0;
+      let recipientDiamondBalance: number | null = null;
+      if (earningSettings) {
+        const earned = await economy!.creditGiftEarningInTx(tx as any, {
+          giftSendId: send.id,
+          senderId,
+          recipientId: recipient.id,
+          priceCoins: gift.priceCoins,
+          earnBps: earningSettings.diamondEarnBps,
+          giftName: gift.name,
+        });
+        diamondsCredited = earned.diamondsCredited;
+        recipientDiamondBalance = earned.recipientDiamondBalance;
+      } else if (recipientWallet && recipientBalanceAfter !== null) {
+        await tx.ledgerEntry.create({
+          data: {
+            walletId: recipientWallet.id,
+            actorId: senderId,
+            type: 'GIFT_RECEIVED',
+            amount: price,
+            balanceAfter: recipientBalanceAfter,
+            providerRef: send.id,
+            idempotencyKey: `gift:${send.id}:received`,
+          },
+        });
+      }
+
+      return {
+        send,
+        senderBalanceAfter,
+        recipientBalanceAfter,
+        diamondsCredited,
+        recipientDiamondBalance,
+      };
     });
 
     const senderProfile = await this.prisma.user.findUnique({ where: { id: senderId }, select: USER_SELECT });
     const shaped = shapeSend({ ...result.send, sender: senderProfile, recipient });
+    if (economy) {
+      economy.notifyCoinBalance(senderId, Number(result.senderBalanceAfter));
+      if (result.recipientDiamondBalance !== null) {
+        economy.notifyDiamondBalance(recipient.id, result.recipientDiamondBalance);
+      }
+    }
     if (liveRoomId) {
       this.realtime?.emitToLiveRoom(liveRoomId, 'live:gift', {
         roomId: liveRoomId,
@@ -294,6 +348,7 @@ export class GiftsService {
       balance: Number(result.senderBalanceAfter),
       gift,
       send: shaped,
+      diamondsCredited: result.diamondsCredited,
     };
   }
 }

@@ -3,9 +3,11 @@
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { randomBytes } from 'crypto';
+import { EconomyService } from '../economy/economy.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PaymentGatewaysService, StripeEvent } from './payment-gateways.service';
 import {
@@ -126,11 +128,38 @@ export class WalletService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly gateways: PaymentGatewaysService,
+    @Optional() private readonly economy?: EconomyService,
   ) {}
 
   // ---------------------------------------------------------------------------
   // Wallet & store
   // ---------------------------------------------------------------------------
+
+  /**
+   * Live coin packages come from the admin-configured table when the economy
+   * module is present. Without it (isolated legacy unit tests) the historical
+   * constant packages are used.
+   */
+  private async storePackages(): Promise<CoinPackage[]> {
+    if (this.economy) {
+      return this.economy.listStorePackages();
+    }
+    return COIN_PACKAGES.map((pkg) => ({ ...pkg }));
+  }
+
+  /** Billing feature flags + live rates exposed on wallet/store/dashboard payloads. */
+  private featuresSnapshot(): Record<string, unknown> {
+    if (!this.economy) return { callChargesEnabled: CALL_CHARGES_ENABLED };
+    const s = this.economy.cachedSettings();
+    return {
+      callChargesEnabled: s.billingEnabled && s.callBillingEnabled,
+      chatChargesEnabled: s.billingEnabled && s.chatBillingEnabled,
+      chatRateCoins: s.chatRateCoins,
+      voiceRateCoinsPerMinute: s.voiceRateCoinsPerMinute,
+      videoRateCoinsPerMinute: s.videoRateCoinsPerMinute,
+      diamondEarnBps: s.diamondEarnBps,
+    };
+  }
 
   private async ensureWallet(userId: string, client: any = this.prisma) {
     const existing = await client.wallet.findUnique({ where: { userId } });
@@ -146,33 +175,36 @@ export class WalletService {
   }
 
   async packages() {
+    const packages = await this.storePackages();
     return {
-      packages: COIN_PACKAGES.map(publicCoinPackage),
+      packages: packages.map(publicCoinPackage),
       currency: COIN_CURRENCY,
       note: COIN_STORE_NOTE,
       launchCountries: LAUNCH_COUNTRIES,
+      features: this.featuresSnapshot(),
     };
   }
 
   async paymentMethods() {
     return {
       ...this.gateways.paymentMethods(),
-      features: { callChargesEnabled: CALL_CHARGES_ENABLED },
+      features: this.featuresSnapshot(),
     };
   }
 
   async store(userId: string) {
     const wallet = await this.ensureWallet(userId);
     const methods = this.gateways.paymentMethods();
+    const packages = await this.storePackages();
     return {
       balance: Number(wallet.balance),
-      packages: COIN_PACKAGES.map(publicCoinPackage),
+      packages: packages.map(publicCoinPackage),
       currency: COIN_CURRENCY,
       note: COIN_STORE_NOTE,
       paymentMethodsNote: PAYMENT_METHODS_NOTE,
       methods: methods.methods,
       launchCountries: methods.launchCountries,
-      features: { callChargesEnabled: CALL_CHARGES_ENABLED },
+      features: this.featuresSnapshot(),
     };
   }
 
@@ -188,7 +220,7 @@ export class WalletService {
       rewards,
       recentTransactions: recent.items,
       recentTotal: recent.total,
-      features: { callChargesEnabled: CALL_CHARGES_ENABLED },
+      features: this.featuresSnapshot(),
     };
   }
 
@@ -501,7 +533,7 @@ export class WalletService {
       total,
       hasMore: skip + items.length < total,
       filters: [...TRANSACTION_TYPES],
-      features: { callChargesEnabled: CALL_CHARGES_ENABLED },
+      features: this.featuresSnapshot(),
       items,
     };
   }
@@ -510,7 +542,14 @@ export class WalletService {
   // Coin purchases (Pages 40 & 42)
   // ---------------------------------------------------------------------------
 
-  private requirePackage(packageId: unknown): CoinPackage {
+  private async requirePackage(packageId: unknown): Promise<CoinPackage> {
+    if (this.economy) {
+      const id = typeof packageId === 'string' ? packageId.trim().toLowerCase() : '';
+      const packages = await this.economy.listStorePackages();
+      const found = packages.find((pkg) => pkg.id === id);
+      if (!found) throw new BadRequestException('Unknown or inactive coin package');
+      return found;
+    }
     const pkg = findCoinPackage(packageId);
     if (!pkg) throw new BadRequestException('Unknown coin package');
     return pkg;
@@ -600,7 +639,7 @@ export class WalletService {
   }
 
   async createPurchase(userId: string, body: any) {
-    const pkg = this.requirePackage(body?.packageId);
+    const pkg = await this.requirePackage(body?.packageId);
     const provider = typeof body?.provider === 'string' ? body.provider.trim().toUpperCase() : '';
     if (provider === 'GOOGLE_PLAY') {
       return this.completeGooglePlayPurchase(userId, body);
@@ -660,7 +699,7 @@ export class WalletService {
   }
 
   async completeGooglePlayPurchase(userId: string, body: any) {
-    const pkg = this.requirePackage(body?.packageId);
+    const pkg = await this.requirePackage(body?.packageId);
     const purchaseToken =
       typeof body?.purchaseToken === 'string' ? body.purchaseToken.trim() : '';
     if (!purchaseToken) {
@@ -687,7 +726,7 @@ export class WalletService {
   }
 
   async completeAppStorePurchase(userId: string, body: any) {
-    const pkg = this.requirePackage(body?.packageId);
+    const pkg = await this.requirePackage(body?.packageId);
     this.gateways.assertAppleReady();
     const transactionId = this.gateways.resolveAppleTransactionId(
       body?.transactionId,
@@ -1035,3 +1074,5 @@ export class WalletService {
     });
   }
 }
+
+

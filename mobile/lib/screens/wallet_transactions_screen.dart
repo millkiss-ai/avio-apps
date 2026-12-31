@@ -33,6 +33,7 @@ class _WalletTransactionsScreenState extends State<WalletTransactionsScreen> {
   int? _balance;
   bool _hasMore = false;
   bool _callChargesEnabled = false;
+  bool _chatChargesEnabled = false;
 
   @override
   void initState() {
@@ -59,6 +60,7 @@ class _WalletTransactionsScreenState extends State<WalletTransactionsScreen> {
         _balance = (data['balance'] as num?)?.toInt();
         _hasMore = data['hasMore'] == true;
         _callChargesEnabled = features?['callChargesEnabled'] == true;
+        _chatChargesEnabled = features?['chatChargesEnabled'] == true;
         if (rawFilters.isNotEmpty) _filters = rawFilters;
         _loading = false;
       });
@@ -124,7 +126,11 @@ class _WalletTransactionsScreenState extends State<WalletTransactionsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final visibleFilters = visibleWalletFilters(_filters, callChargesEnabled: _callChargesEnabled);
+    final visibleFilters = visibleWalletFilters(
+      _filters,
+      callChargesEnabled: _callChargesEnabled,
+      chatChargesEnabled: _chatChargesEnabled,
+    );
     return Scaffold(
       backgroundColor: _bg,
       appBar: AppBar(

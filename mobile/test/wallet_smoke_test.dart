@@ -458,6 +458,36 @@ class _FakeWalletApi extends PulseApi {
   }
 
   @override
+  Future<Map<String, dynamic>> getDiamondDashboard() async {
+    return {
+      'wallet': {'balance': 0, 'pending': 0, 'lifetimeEarned': 0, 'lifetimeWithdrawn': 0},
+      'conversion': {
+        'diamondsPerUsd': 5000,
+        'minWithdrawalDiamonds': 5000,
+        'minWithdrawalUsdCents': 100,
+        'withdrawalFeeBps': 0,
+        'balanceUsdCents': 0,
+      },
+      'eligibility': {'isWoman': false, 'canEarn': false, 'canWithdraw': false},
+      'rules': {
+        'withdrawalsEnabled': true,
+        'requireKyc': true,
+        'payoutMethods': <Map<String, dynamic>>[],
+        'payoutNote': '',
+        'chatRateCoins': 30,
+        'voiceRateCoinsPerMinute': 250,
+        'videoRateCoinsPerMinute': 1000,
+        'diamondEarnBps': 5000,
+        'diamondEarnPercent': 50,
+        'billingEnabled': true,
+      },
+      'kyc': null,
+      'withdrawals': <Map<String, dynamic>>[],
+      'recentTransactions': <Map<String, dynamic>>[],
+    };
+  }
+
+  @override
   Future<Map<String, dynamic>> getWalletStore() async {
     storeCalls++;
     if (storeError != null) throw storeError!;

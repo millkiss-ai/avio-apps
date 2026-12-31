@@ -3,8 +3,10 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { EconomyService } from '../economy/economy.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { ONLINE_WINDOW_MS } from '../discovery/discovery.service';
@@ -78,6 +80,7 @@ export class ChatService {
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimeGateway,
     private readonly translations: TranslationService,
+    @Optional() private readonly economy?: EconomyService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -919,17 +922,55 @@ export class ChatService {
       data.replyToId = target.id;
     }
 
-    const created = await this.prisma.message.create({ data: data as any });
+    // Paid private chat: when a Man messages a Woman, the message creation and
+    // the coin charge + diamond credit are one database transaction. If the
+    // sender cannot pay, the 402 rolls the message back (never a free message).
+    const billingCtx = this.economy
+      ? await this.economy.chatBillingContext(userId, otherMember.userId)
+      : null;
+    let billing: any = null;
+    let created: any;
+    if (billingCtx) {
+      created = await this.prisma.$transaction(async (tx: any) => {
+        const row = await tx.message.create({ data: data as any });
+        billing = await this.economy!.chargeChatMessageInTx(tx, {
+          messageId: row.id,
+          senderId: userId,
+          recipientId: otherMember.userId,
+          senderGender: billingCtx.senderGender,
+          recipientGender: billingCtx.recipientGender,
+        });
+        const ts = new Date(row.createdAt);
+        await tx.conversation.update({
+          where: { id: conversationId },
+          data: { lastMessageAt: ts },
+        });
+        await tx.conversationMember.update({
+          where: { conversationId_userId: { conversationId, userId } },
+          data: { lastReadAt: ts, deletedAt: null },
+        });
+        return row;
+      });
+    } else {
+      created = await this.prisma.message.create({ data: data as any });
+      const ts = new Date(created.createdAt);
+      await this.prisma.conversation.update({
+        where: { id: conversationId },
+        data: { lastMessageAt: ts },
+      });
+      // Sending marks the conversation read and restores it for the sender.
+      await this.prisma.conversationMember.update({
+        where: { conversationId_userId: { conversationId, userId } },
+        data: { lastReadAt: ts, deletedAt: null },
+      });
+    }
     const now = new Date(created.createdAt);
-    await this.prisma.conversation.update({
-      where: { id: conversationId },
-      data: { lastMessageAt: now },
-    });
-    // Sending marks the conversation read and restores it for the sender.
-    await this.prisma.conversationMember.update({
-      where: { conversationId_userId: { conversationId, userId } },
-      data: { lastReadAt: now, deletedAt: null },
-    });
+    if (billing) {
+      this.economy?.notifyCoinBalance(userId, billing.coinBalance);
+      if (billing.recipientDiamondBalance !== null) {
+        this.economy?.notifyDiamondBalance(otherMember.userId, billing.recipientDiamondBalance);
+      }
+    }
     const raw = await this.prisma.message.findUnique({ where: { id: created.id }, include: MESSAGE_INCLUDE });
 
     let senderMessage: any = null;
@@ -953,7 +994,19 @@ export class ChatService {
         conversation: built.summary,
       });
     }
-    return { message: senderMessage, conversation: senderSummary };
+    return {
+      message: senderMessage,
+      conversation: senderSummary,
+      ...(billing
+        ? {
+            billing: {
+              coinsCharged: billing.chargedCoins,
+              diamondsCredited: billing.diamondsCredited,
+              coinBalance: billing.coinBalance,
+            },
+          }
+        : {}),
+    };
   }
 
   async updateConversationSettings(userId: string, conversationId: string, body: any) {

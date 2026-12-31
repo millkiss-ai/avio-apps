@@ -36,6 +36,11 @@ class ChatRealtime extends ChangeNotifier {
   final _liveViewers = StreamController<Map<String, dynamic>>.broadcast();
   final _liveEnded = StreamController<Map<String, dynamic>>.broadcast();
   final _notifications = StreamController<Map<String, dynamic>>.broadcast();
+  final _walletUpdates = StreamController<Map<String, dynamic>>.broadcast();
+  final _diamondUpdates = StreamController<Map<String, dynamic>>.broadcast();
+  final _withdrawalUpdates = StreamController<Map<String, dynamic>>.broadcast();
+  int? _latestCoinBalance;
+  int? _latestDiamondBalance;
 
   /// Live rooms this client wants to stay joined to (rejoined on reconnect).
   final Set<String> _joinedLiveRooms = {};
@@ -93,6 +98,21 @@ class ChatRealtime extends ChangeNotifier {
 
   /// New notification events: `{id, type, title, body, data, read, createdAt}`.
   Stream<Map<String, dynamic>> get notifications => _notifications.stream;
+
+  /// Live coin balance updates pushed after paid chat messages, call minutes
+  /// and gifts: `{balance}`. Always authoritative values from the server.
+  Stream<Map<String, dynamic>> get walletUpdates => _walletUpdates.stream;
+
+  /// Live diamond balance updates for women after paid interactions and
+  /// withdrawal holds/refunds: `{balance}`.
+  Stream<Map<String, dynamic>> get diamondUpdates => _diamondUpdates.stream;
+
+  /// Status changes on the signed-in user's own withdrawal requests:
+  /// `{withdrawal: {...}}`.
+  Stream<Map<String, dynamic>> get withdrawalUpdates => _withdrawalUpdates.stream;
+
+  int? get latestCoinBalance => _latestCoinBalance;
+  int? get latestDiamondBalance => _latestDiamondBalance;
 
   int get notificationUnreadCount => _notificationUnread;
 
@@ -228,6 +248,25 @@ class ChatRealtime extends ChangeNotifier {
         _emit(_notifications, Map<String, dynamic>.from(data));
         _notify();
       }
+    });
+    socket.on('wallet:updated', (data) {
+      if (data is! Map) return;
+      final payload = Map<String, dynamic>.from(data);
+      final balance = payload['balance'];
+      if (balance is num) _latestCoinBalance = balance.toInt();
+      _emit(_walletUpdates, payload);
+      _notify();
+    });
+    socket.on('diamonds:updated', (data) {
+      if (data is! Map) return;
+      final payload = Map<String, dynamic>.from(data);
+      final balance = payload['balance'];
+      if (balance is num) _latestDiamondBalance = balance.toInt();
+      _emit(_diamondUpdates, payload);
+      _notify();
+    });
+    socket.on('withdrawal:updated', (data) {
+      if (data is Map) _emit(_withdrawalUpdates, Map<String, dynamic>.from(data));
     });
     _notify();
   }
@@ -411,6 +450,8 @@ class ChatRealtime extends ChangeNotifier {
     _notificationUnread = 0;
     _joinedConversationId = null;
     _joinedLiveRooms.clear();
+    _latestCoinBalance = null;
+    _latestDiamondBalance = null;
     _notify();
   }
 
@@ -452,6 +493,9 @@ class ChatRealtime extends ChangeNotifier {
     _liveViewers.close();
     _liveEnded.close();
     _notifications.close();
+    _walletUpdates.close();
+    _diamondUpdates.close();
+    _withdrawalUpdates.close();
     super.dispose();
   }
 }

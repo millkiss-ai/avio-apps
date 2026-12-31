@@ -14,11 +14,17 @@ enum AccountStatus {
   DELETED
 }
 
+enum UserRole {
+  USER
+  ADMIN
+}
+
 enum TransactionType {
   COIN_PURCHASE
   GIFT_SENT
   GIFT_RECEIVED
   CALL_CHARGE
+  CHAT_CHARGE
   REWARD
   WITHDRAWAL
   REFUND
@@ -26,61 +32,68 @@ enum TransactionType {
 }
 
 model User {
-  id            String         @id @default(cuid())
-  fullName      String?
-  gender        String?
-  email         String?        @unique
-  phone         String?        @unique
-  username      String         @unique
-  passwordHash  String
-  emailVerified Boolean        @default(false)
-  emailVerifiedAt DateTime?
-  phoneVerified Boolean        @default(false)
-  phoneVerifiedAt DateTime?
-  twoFactorEnabled Boolean     @default(false)
-  twoFactorSecret  String?
-  status        AccountStatus  @default(ACTIVE)
-  dateOfBirth   DateTime?
-  country       String?
-  language      String         @default("en")
-  lastActiveAt  DateTime?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  profile       Profile?
-  wallet        Wallet?
-  refreshTokens RefreshToken[]
+  id                    String                 @id @default(cuid())
+  fullName              String?
+  gender                String?
+  email                 String?                @unique
+  phone                 String?                @unique
+  username              String                 @unique
+  passwordHash          String
+  emailVerified         Boolean                @default(false)
+  emailVerifiedAt       DateTime?
+  phoneVerified         Boolean                @default(false)
+  phoneVerifiedAt       DateTime?
+  twoFactorEnabled      Boolean                @default(false)
+  twoFactorSecret       String?
+  role                  UserRole               @default(USER)
+  status                AccountStatus          @default(ACTIVE)
+  dateOfBirth           DateTime?
+  country               String?
+  language              String                 @default("en")
+  lastActiveAt          DateTime?
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  profile               Profile?
+  wallet                Wallet?
+  refreshTokens         RefreshToken[]
   emailVerificationCode EmailVerificationCode?
-  posts         Post[]
-  comments      Comment[]
-  commentLikes  CommentLike[]
-  postSaves     PostSave[]
-  sentFollows   Follow[]       @relation("sentFollows")
-  receivedFollows Follow[]     @relation("receivedFollows")
-  conversations ConversationMember[]
-  messages      Message[]
-  sentLedger    LedgerEntry[]  @relation("ledgerActor")
-  galleryItems  GalleryItem[]
-  profileViewsReceived ProfileView[] @relation("profileViewed")
-  profileViewsGiven    ProfileView[] @relation("profileViewer")
-  messageReactions MessageReaction[]
-  messageDeletions MessageDeletion[]
-  sentBlocks       Block[]      @relation("blocker")
-  receivedBlocks   Block[]      @relation("blocked")
-  sentReports      Report[]     @relation("reportReporter")
-  receivedReports  Report[]     @relation("reportReported")
-  callsStarted     Call[]       @relation("callCaller")
-  callsReceived    Call[]       @relation("callCallee")
-  giftsSent        GiftSend[]   @relation("giftSender")
-  giftsReceived    GiftSend[]   @relation("giftRecipient")
-  liveRoomsHosted  LiveRoom[]   @relation("liveHost")
-  coinPurchases    CoinPurchase[]
-  vipSubscription  VipSubscription?
-  vipPayments      VipPayment[]
-  rankingSnapshots RankingSnapshot[]
-  notifications    Notification[]
-  notificationSettings NotificationSettings?
-  privacySettings  PrivacySettings?
-  supportTickets   SupportTicket[]
+  posts                 Post[]
+  comments              Comment[]
+  commentLikes          CommentLike[]
+  postSaves             PostSave[]
+  sentFollows           Follow[]               @relation("sentFollows")
+  receivedFollows       Follow[]               @relation("receivedFollows")
+  conversations         ConversationMember[]
+  messages              Message[]
+  sentLedger            LedgerEntry[]          @relation("ledgerActor")
+  galleryItems          GalleryItem[]
+  profileViewsReceived  ProfileView[]          @relation("profileViewed")
+  profileViewsGiven     ProfileView[]          @relation("profileViewer")
+  messageReactions      MessageReaction[]
+  messageDeletions      MessageDeletion[]
+  sentBlocks            Block[]                @relation("blocker")
+  receivedBlocks        Block[]                @relation("blocked")
+  sentReports           Report[]               @relation("reportReporter")
+  receivedReports       Report[]               @relation("reportReported")
+  callsStarted          Call[]                 @relation("callCaller")
+  callsReceived         Call[]                 @relation("callCallee")
+  giftsSent             GiftSend[]             @relation("giftSender")
+  giftsReceived         GiftSend[]             @relation("giftRecipient")
+  liveRoomsHosted       LiveRoom[]             @relation("liveHost")
+  coinPurchases         CoinPurchase[]
+  vipSubscription       VipSubscription?
+  vipPayments           VipPayment[]
+  rankingSnapshots      RankingSnapshot[]
+  notifications         Notification[]
+  notificationSettings  NotificationSettings?
+  privacySettings       PrivacySettings?
+  supportTickets        SupportTicket[]
+  diamondWallet         DiamondWallet?
+  diamondEntries        DiamondLedgerEntry[]   @relation("diamondEntries")
+  kycProfile            KycProfile?
+  withdrawalRequests    WithdrawalRequest[]    @relation("withdrawalUser")
+  processedWithdrawals  WithdrawalRequest[]    @relation("withdrawalProcessor")
+  economyAuditLogs      EconomyAuditLog[]      @relation("economyAdmin")
 
   @@index([country])
   @@index([lastActiveAt])
@@ -88,31 +101,31 @@ model User {
 }
 
 model Profile {
-  id          String   @id @default(cuid())
-  userId      String   @unique
-  displayName String
-  uniqueId    String   @default("420957910")
-  biography   String   @default("")
-  avatarUrl   String?
-  coverUrl    String?
-  interests   String[]
-  age         Int?
-  distanceKm  Int?
-  relationshipStatus String @default("Single")
-  relationshipIntent String?
-  relationshipStatusVisible Boolean @default(true)
-  relationshipIntentVisible Boolean @default(true)
-  galleryVisibility  String   @default("PUBLIC")
-  preferredLanguage  String?
-  translationEnabled Boolean  @default(true)
-  translateOutgoing  Boolean  @default(false)
-  location           String?
-  isPrivate   Boolean  @default(false)
-  isVerified  Boolean  @default(false)
-  rank        Int      @default(0)
-  profileTheme String?
-  profileFrame String?
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                        String   @id @default(cuid())
+  userId                    String   @unique
+  displayName               String
+  uniqueId                  String   @default("420957910")
+  biography                 String   @default("")
+  avatarUrl                 String?
+  coverUrl                  String?
+  interests                 String[]
+  age                       Int?
+  distanceKm                Int?
+  relationshipStatus        String   @default("Single")
+  relationshipIntent        String?
+  relationshipStatusVisible Boolean  @default(true)
+  relationshipIntentVisible Boolean  @default(true)
+  galleryVisibility         String   @default("PUBLIC")
+  preferredLanguage         String?
+  translationEnabled        Boolean  @default(true)
+  translateOutgoing         Boolean  @default(false)
+  location                  String?
+  isPrivate                 Boolean  @default(false)
+  isVerified                Boolean  @default(false)
+  rank                      Int      @default(0)
+  profileTheme              String?
+  profileFrame              String?
+  user                      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([rank])
   @@index([age])
@@ -145,13 +158,13 @@ model ProfileView {
 }
 
 model RefreshToken {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   userId    String
-  tokenHash String   @unique
+  tokenHash String    @unique
   expiresAt DateTime
   revokedAt DateTime?
-  createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model EmailVerificationCode {
@@ -172,6 +185,7 @@ model Follow {
   createdAt   DateTime @default(now())
   follower    User     @relation("sentFollows", fields: [followerId], references: [id], onDelete: Cascade)
   following   User     @relation("receivedFollows", fields: [followingId], references: [id], onDelete: Cascade)
+
   @@unique([followerId, followingId])
 }
 
@@ -264,20 +278,22 @@ model Like {
   userId    String
   createdAt DateTime @default(now())
   post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
   @@unique([postId, userId])
 }
 
 model Conversation {
-  id             String               @id @default(cuid())
-  createdAt      DateTime             @default(now())
-  updatedAt      DateTime             @default(now()) @updatedAt
-  lastMessageAt  DateTime?
+  id            String               @id @default(cuid())
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @default(now()) @updatedAt
+  lastMessageAt DateTime?
   /// PENDING | ACCEPTED | DECLINED. New 1:1 conversations start as PENDING
   /// message requests and need the recipient's acceptance before both sides can chat.
-  requestStatus  String               @default("ACCEPTED")
-  requestedById  String?
-  members        ConversationMember[]
-  messages       Message[]
+  requestStatus String               @default("ACCEPTED")
+  requestedById String?
+  members       ConversationMember[]
+  messages      Message[]
+
   @@index([lastMessageAt])
   @@index([requestStatus])
 }
@@ -285,22 +301,23 @@ model Conversation {
 model ConversationMember {
   conversationId String
   userId         String
-  joinedAt       DateTime  @default(now())
+  joinedAt       DateTime     @default(now())
   lastReadAt     DateTime?
-  muted          Boolean   @default(false)
+  muted          Boolean      @default(false)
   deletedAt      DateTime?
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@id([conversationId, userId])
   @@index([userId, deletedAt])
 }
 
 model Message {
-  id               String       @id @default(cuid())
+  id               String               @id @default(cuid())
   conversationId   String
   senderId         String
-  type             String       @default("TEXT")
-  text             String       @default("")
+  type             String               @default("TEXT")
+  text             String               @default("")
   detectedLanguage String?
   mediaUrl         String?
   mediaMime        String?
@@ -309,16 +326,17 @@ model Message {
   durationMs       Int?
   stickerId        String?
   replyToId        String?
-  createdAt        DateTime     @default(now())
+  createdAt        DateTime             @default(now())
   editedAt         DateTime?
   deletedAt        DateTime?
-  conversation     Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  sender           User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
-  replyTo          Message?     @relation("messageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
-  replies          Message[]    @relation("messageReplies")
+  conversation     Conversation         @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender           User                 @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  replyTo          Message?             @relation("messageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies          Message[]            @relation("messageReplies")
   reactions        MessageReaction[]
   translations     MessageTranslation[]
   hiddenFor        MessageDeletion[]
+
   @@index([conversationId, createdAt])
   @@index([conversationId, deletedAt])
 }
@@ -332,6 +350,7 @@ model MessageDeletion {
   createdAt DateTime @default(now())
   message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@id([messageId, userId])
   @@index([userId])
 }
@@ -344,6 +363,7 @@ model MessageReaction {
   createdAt DateTime @default(now())
   message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@unique([messageId, userId])
   @@index([messageId])
 }
@@ -356,6 +376,7 @@ model MessageTranslation {
   provider       String
   createdAt      DateTime @default(now())
   message        Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
   @@unique([messageId, language])
   @@index([messageId])
 }
@@ -367,6 +388,7 @@ model Block {
   createdAt DateTime @default(now())
   blocker   User     @relation("blocker", fields: [blockerId], references: [id], onDelete: Cascade)
   blocked   User     @relation("blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
   @@unique([blockerId, blockedId])
   @@index([blockedId])
 }
@@ -395,22 +417,23 @@ model Report {
 /// live through Socket.IO; SDP is kept only while the call is active so both
 /// parties can reload it, and is cleared when the call reaches a terminal state.
 model Call {
-  id              String    @id @default(cuid())
+  id              String        @id @default(cuid())
   callerId        String
   calleeId        String
   /// VOICE | VIDEO
-  kind            String    @default("VOICE")
+  kind            String        @default("VOICE")
   /// RINGING | ONGOING | ENDED | MISSED | REJECTED | CANCELLED | FAILED
-  status          String    @default("RINGING")
+  status          String        @default("RINGING")
   offerSdp        String?
   answerSdp       String?
-  createdAt       DateTime  @default(now())
+  createdAt       DateTime      @default(now())
   answeredAt      DateTime?
   endedAt         DateTime?
   endedById       String?
-  durationSeconds Int       @default(0)
-  caller          User      @relation("callCaller", fields: [callerId], references: [id], onDelete: Cascade)
-  callee          User      @relation("callCallee", fields: [calleeId], references: [id], onDelete: Cascade)
+  durationSeconds Int           @default(0)
+  caller          User          @relation("callCaller", fields: [callerId], references: [id], onDelete: Cascade)
+  callee          User          @relation("callCallee", fields: [calleeId], references: [id], onDelete: Cascade)
+  billings        CallBilling[]
 
   @@index([callerId, createdAt])
   @@index([calleeId, createdAt])
@@ -473,22 +496,23 @@ model CoinPurchase {
 }
 
 model LedgerEntry {
-  id            String          @id @default(cuid())
-  walletId      String
-  actorId       String?
-  type          TransactionType
-  amount        BigInt
-  balanceAfter  BigInt
-  providerRef   String?
-  idempotencyKey String         @unique
-  createdAt     DateTime        @default(now())
-  wallet        Wallet          @relation(fields: [walletId], references: [id])
-  actor         User?           @relation("ledgerActor", fields: [actorId], references: [id])
+  id             String          @id @default(cuid())
+  walletId       String
+  actorId        String?
+  type           TransactionType
+  amount         BigInt
+  balanceAfter   BigInt
+  providerRef    String?
+  idempotencyKey String          @unique
+  createdAt      DateTime        @default(now())
+  wallet         Wallet          @relation(fields: [walletId], references: [id])
+  actor          User?           @relation("ledgerActor", fields: [actorId], references: [id])
 }
+
 /// A virtual gift sent from one user to another. Coins move atomically:
 /// sender debited (GIFT_SENT) and recipient credited (GIFT_RECEIVED).
 model GiftSend {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   senderId    String
   recipientId String
   giftCode    String
@@ -496,11 +520,11 @@ model GiftSend {
   category    String
   emoji       String
   priceCoins  Int
-  animated    Boolean  @default(false)
+  animated    Boolean   @default(false)
   liveRoomId  String?
-  createdAt   DateTime @default(now())
-  sender      User     @relation("giftSender", fields: [senderId], references: [id], onDelete: Cascade)
-  recipient   User     @relation("giftRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+  sender      User      @relation("giftSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient   User      @relation("giftRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
   liveRoom    LiveRoom? @relation(fields: [liveRoomId], references: [id], onDelete: SetNull)
 
   @@index([recipientId, createdAt])
@@ -520,22 +544,22 @@ enum LiveRoomStatus {
 /// renewal dates. Cancelling stops renewal at period end; the row becomes
 /// EXPIRED once the paid period ends or Stripe deletes the subscription.
 model VipSubscription {
-  id                   String    @id @default(cuid())
-  userId               String    @unique
+  id                   String       @id @default(cuid())
+  userId               String       @unique
   planId               String
   /// ACTIVE | CANCELLED | EXPIRED
-  status               String    @default("ACTIVE")
-  startedAt            DateTime  @default(now())
-  currentPeriodStart   DateTime  @default(now())
+  status               String       @default("ACTIVE")
+  startedAt            DateTime     @default(now())
+  currentPeriodStart   DateTime     @default(now())
   expiresAt            DateTime
   renewalDate          DateTime?
-  cancelAtPeriodEnd    Boolean   @default(false)
+  cancelAtPeriodEnd    Boolean      @default(false)
   cancelledAt          DateTime?
-  stripeSubscriptionId String?   @unique
+  stripeSubscriptionId String?      @unique
   stripeCustomerId     String?
-  createdAt            DateTime  @default(now())
-  updatedAt            DateTime  @updatedAt
-  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+  user                 User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   payments             VipPayment[]
 
   @@index([status])
@@ -629,16 +653,16 @@ enum NotificationType {
 /// `data` carries type-specific context (e.g. followerId, conversationId,
 /// giftSendId) as free-form JSON so callers can enrich the UI payload.
 model Notification {
-  id        String         @id @default(cuid())
+  id        String           @id @default(cuid())
   userId    String
   type      NotificationType
   title     String
   body      String?
   data      Json?
-  read      Boolean        @default(false)
-  createdAt DateTime       @default(now())
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
   readAt    DateTime?
-  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
   @@index([userId, read])
@@ -648,16 +672,16 @@ model Notification {
 /// category; flipping a flag to false suppresses that category's push/socket
 /// events and marks incoming items as read-only (no badge, no alert).
 model NotificationSettings {
-  id              String   @id @default(cuid())
-  userId          String   @unique
-  messages        Boolean  @default(true)
-  calls           Boolean  @default(true)
-  matches         Boolean  @default(true)
-  social          Boolean  @default(true)
-  promotional     Boolean  @default(true)
-  updatedAt       DateTime @updatedAt
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  messages    Boolean  @default(true)
+  calls       Boolean  @default(true)
+  matches     Boolean  @default(true)
+  social      Boolean  @default(true)
+  promotional Boolean  @default(true)
+  updatedAt   DateTime @updatedAt
 
-  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 enum PrivacyVisibility {
@@ -680,32 +704,226 @@ enum CallPermission {
 
 /// Per-user privacy preferences (Module 14, Page 51).
 model PrivacySettings {
-  id                      String            @id @default(cuid())
-  userId                  String            @unique
-  profileVisibility       PrivacyVisibility @default(PUBLIC)
-  hideOnlineStatus        Boolean           @default(false)
-  whoCanMessage           MessagePermission @default(EVERYONE)
-  whoCanCall              CallPermission    @default(EVERYONE)
-  showProfileInfo         Boolean           @default(true)
-  showLocation            Boolean           @default(true)
-  updatedAt               DateTime          @updatedAt
+  id                String            @id @default(cuid())
+  userId            String            @unique
+  profileVisibility PrivacyVisibility @default(PUBLIC)
+  hideOnlineStatus  Boolean           @default(false)
+  whoCanMessage     MessagePermission @default(EVERYONE)
+  whoCanCall        CallPermission    @default(EVERYONE)
+  showProfileInfo   Boolean           @default(true)
+  showLocation      Boolean           @default(true)
+  updatedAt         DateTime          @updatedAt
 
-  user                    User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 /// Support ticket / complaint / technical issue (Module 15, Page 57).
 model SupportTicket {
-  id          String   @id @default(cuid())
-  userId      String
+  id        String   @id @default(cuid())
+  userId    String
   /// COMPLAINT | TECHNICAL_ISSUE | CONTACT_SUPPORT | OTHER
-  type        String   @default("OTHER")
-  subject     String
-  message     String
-  status      String   @default("OPEN")
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String   @default("OTHER")
+  subject   String
+  message   String
+  status    String   @default("OPEN")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
   @@index([status])
+}
+
+// ===========================================================================
+// Coin -> Diamond economy (calls, paid chat, gifts, earnings & withdrawals)
+// ===========================================================================
+
+enum DiamondTransactionType {
+  EARNING
+  GIFT_EARNING
+  WITHDRAWAL
+  WITHDRAWAL_REFUND
+  ADJUSTMENT
+}
+
+/// One wallet per user holding withdrawable diamonds. `balance` is available
+/// diamonds; `pending` is reserved by withdrawal requests that are still
+/// PENDING or APPROVED. Every change is written with a DiamondLedgerEntry in
+/// the same database transaction.
+model DiamondWallet {
+  id                String               @id @default(cuid())
+  userId            String               @unique
+  balance           BigInt               @default(0)
+  pending           BigInt               @default(0)
+  lifetimeEarned    BigInt               @default(0)
+  lifetimeWithdrawn BigInt               @default(0)
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  user              User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entries           DiamondLedgerEntry[]
+}
+
+model DiamondLedgerEntry {
+  id              String                 @id @default(cuid())
+  diamondWalletId String
+  userId          String
+  type            DiamondTransactionType
+  amount          BigInt
+  balanceAfter    BigInt
+  pendingAfter    BigInt                 @default(0)
+  /// CHAT | VOICE_CALL | VIDEO_CALL | GIFT | WITHDRAWAL | KYC | ADMIN
+  sourceType      String?
+  sourceId        String?
+  counterpartyId  String?
+  description     String?
+  idempotencyKey  String                 @unique
+  createdAt       DateTime               @default(now())
+  wallet          DiamondWallet          @relation(fields: [diamondWalletId], references: [id], onDelete: Cascade)
+  user            User                   @relation("diamondEntries", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([type])
+  @@index([sourceType, sourceId])
+}
+
+/// Singleton row (`id = "default"`) with every admin-configurable knob of the
+/// coin/diamond economy. Values are snapshotted onto billing/withdrawal rows so
+/// changing them later never rewrites history.
+model EconomySettings {
+  id                      String   @id @default("default")
+  billingEnabled          Boolean  @default(true)
+  chatBillingEnabled      Boolean  @default(true)
+  callBillingEnabled      Boolean  @default(true)
+  giftEarningEnabled      Boolean  @default(true)
+  chatRateCoins           Int      @default(30)
+  voiceRateCoinsPerMinute Int      @default(250)
+  videoRateCoinsPerMinute Int      @default(1000)
+  /// Share of spent coins that becomes diamonds, in basis points (5000 = 50%).
+  diamondEarnBps          Int      @default(5000)
+  withdrawalsEnabled      Boolean  @default(true)
+  requireKyc              Boolean  @default(true)
+  /// 5000 diamonds = 1 USD by default (admin-configurable).
+  diamondsPerUsd          Int      @default(5000)
+  minWithdrawalDiamonds   Int      @default(5000)
+  /// Withdrawal fee in basis points (250 = 2.5%).
+  withdrawalFeeBps        Int      @default(0)
+  payoutMethods           String[] @default(["bank_transfer", "paypal", "gcash", "payoneer"])
+  payoutNote              String   @default("Manual payout after admin review. Processing usually takes 1-3 business days.")
+  updatedById             String?
+  updatedAt               DateTime @updatedAt
+  createdAt               DateTime @default(now())
+}
+
+/// Admin-configurable coin package shown in the store. Snapshotted onto every
+/// CoinPurchase at checkout so later edits never change an existing order.
+model CoinPackageConfig {
+  id          String   @id
+  name        String
+  coins       Int
+  bonusCoins  Int      @default(0)
+  priceCents  Int
+  currency    String   @default("USD")
+  productId   String   @unique
+  description String   @default("")
+  popular     Boolean  @default(false)
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+/// One billed minute of an eligible (Man caller -> Woman callee) call. The
+/// unique (callId, minuteIndex) key makes duplicate billing impossible even if
+/// the live ticker and the hang-up handler race.
+model CallBilling {
+  id               String   @id @default(cuid())
+  callId           String
+  minuteIndex      Int
+  callerId         String
+  calleeId         String
+  kind             String
+  coinsCharged     Int
+  diamondsCredited Int
+  earnBps          Int
+  createdAt        DateTime @default(now())
+  call             Call     @relation(fields: [callId], references: [id], onDelete: Cascade)
+
+  @@unique([callId, minuteIndex])
+  @@index([callerId, createdAt])
+  @@index([calleeId, createdAt])
+}
+
+/// Identity verification submitted by a woman before withdrawing diamonds.
+model KycProfile {
+  id           String    @id @default(cuid())
+  userId       String    @unique
+  legalName    String
+  country      String?
+  phone        String?
+  /// PASSPORT | NATIONAL_ID | DRIVERS_LICENSE
+  idType       String
+  idNumber     String
+  /// PENDING | VERIFIED | REJECTED
+  status       String    @default("PENDING")
+  note         String?
+  submittedAt  DateTime  @default(now())
+  reviewedAt   DateTime?
+  reviewedById String?
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+}
+
+/// A woman's cash-out request in diamonds. Diamonds are reserved atomically on
+/// submission, paid out manually by an admin, and refunded on rejection or
+/// cancellation. The rate and fee are snapshotted at request time.
+model WithdrawalRequest {
+  id              String    @id @default(cuid())
+  reference       String    @unique
+  userId          String
+  diamonds        Int
+  feeDiamonds     Int       @default(0)
+  netDiamonds     Int
+  diamondsPerUsd  Int
+  feeBps          Int       @default(0)
+  payoutUsdCents  Int
+  currency        String    @default("USD")
+  /// bank_transfer | paypal | gcash | payoneer | ...
+  method          String
+  accountName     String
+  accountNumber   String
+  bankName        String?
+  note            String?
+  /// PENDING | APPROVED | PAID | REJECTED | CANCELLED
+  status          String    @default("PENDING")
+  idempotencyKey  String    @unique
+  adminNote       String?
+  payoutReference String?
+  processedById   String?
+  submittedAt     DateTime  @default(now())
+  reviewedAt      DateTime?
+  paidAt          DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  user            User      @relation("withdrawalUser", fields: [userId], references: [id], onDelete: Cascade)
+  processedBy     User?     @relation("withdrawalProcessor", fields: [processedById], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+/// Append-only trail of admin actions on economy settings, packages, KYC and
+/// withdrawals.
+model EconomyAuditLog {
+  id         String   @id @default(cuid())
+  adminId    String
+  action     String
+  targetType String
+  targetId   String?
+  details    Json?
+  createdAt  DateTime @default(now())
+  admin      User     @relation("economyAdmin", fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId, createdAt])
+  @@index([targetType, targetId])
 }

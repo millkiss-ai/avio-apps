@@ -9,6 +9,8 @@ import 'follow_list_screen.dart';
 import 'profile_gallery_screen.dart';
 import 'relationship_status_screen.dart';
 
+import 'admin/admin_dashboard_screen.dart';
+import 'diamond_wallet_screen.dart';
 import 'gift_store_screen.dart';
 import 'gift_history_screen.dart';
 import 'received_gifts_screen.dart';
@@ -481,6 +483,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
           icon: const Icon(Icons.account_balance_wallet_outlined),
           label: const Text('Coins & wallet'),
         ),
+        const SizedBox(height: 10),
+        FilledButton.tonalIcon(
+          key: const ValueKey('profile-diamond-wallet'),
+          onPressed: () => _open(const DiamondWalletScreen()),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            backgroundColor: const Color(0xFFFFF8E1),
+            foregroundColor: const Color(0xFF6B4A00),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          icon: const Icon(Icons.diamond_outlined),
+          label: const Text('Diamonds & earnings', style: TextStyle(fontWeight: FontWeight.w800)),
+        ),
+        if (context.read<PulseApi>().currentUser?['role'] == 'ADMIN') ...[
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            key: const ValueKey('profile-admin-dashboard'),
+            onPressed: () => _open(const AdminDashboardScreen()),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              backgroundColor: const Color(0xFFFFE600),
+              foregroundColor: const Color(0xFF142133),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            icon: const Icon(Icons.admin_panel_settings_outlined),
+            label: const Text('Economy admin dashboard', style: TextStyle(fontWeight: FontWeight.w900)),
+          ),
+        ],
         const SizedBox(height: 10),
         FilledButton.tonalIcon(
           key: const ValueKey('profile-vip-membership'),

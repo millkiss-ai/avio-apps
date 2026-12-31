@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../api/chat_socket.dart';
 import '../api/pulse_api.dart';
+import '../utils/economy_helpers.dart';
 import '../utils/wallet_helpers.dart';
 import '../widgets/gift_visuals.dart' show formatCoins;
 import '../widgets/wallet_widgets.dart';
 import 'buy_coins_screen.dart';
+import 'diamond_wallet_screen.dart';
 import 'payment_methods_screen.dart';
 import 'vip_membership_screen.dart';
 import 'wallet_transactions_screen.dart';
@@ -35,11 +40,44 @@ class _WalletDashboardScreenState extends State<WalletDashboardScreen> {
   int _recentTotal = 0;
   bool _callChargesEnabled = false;
   String? _claimingId;
+  Map<String, dynamic>? _diamond;
+  String? _diamondError;
+  ChatRealtime? _realtime;
+  StreamSubscription<Map<String, dynamic>>? _walletSub;
+  StreamSubscription<Map<String, dynamic>>? _diamondSub;
 
   @override
   void initState() {
     super.initState();
     _load(initial: true);
+    _bindRealtime();
+  }
+
+  void _bindRealtime() {
+    try {
+      _realtime = context.read<ChatRealtime?>();
+    } catch (_) {
+      _realtime = null;
+    }
+    _walletSub = _realtime?.walletUpdates.listen((payload) {
+      final balance = (payload['balance'] as num?)?.toInt();
+      if (balance != null && mounted) setState(() => _balance = balance);
+    });
+    _diamondSub = _realtime?.diamondUpdates.listen((payload) {
+      final balance = (payload['balance'] as num?)?.toInt();
+      if (balance != null && mounted && _diamond != null) {
+        final wallet = Map<String, dynamic>.from(mapOf(_diamond!['wallet']));
+        wallet['balance'] = balance;
+        setState(() => _diamond = {..._diamond!, 'wallet': wallet});
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _walletSub?.cancel();
+    _diamondSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _load({bool initial = false}) async {
@@ -50,7 +88,15 @@ class _WalletDashboardScreenState extends State<WalletDashboardScreen> {
       });
     }
     try {
-      final data = await context.read<PulseApi>().getWalletDashboard();
+      final api = context.read<PulseApi>();
+      final data = await api.getWalletDashboard();
+      Map<String, dynamic>? diamond;
+      String? diamondError;
+      try {
+        diamond = await api.getDiamondDashboard();
+      } catch (e) {
+        diamondError = pulseErrorMessage(e, fallback: 'Could not load diamond balance.');
+      }
       if (!mounted) return;
       final rewardsMap = walletAsMap(data['rewards']) ?? const <String, dynamic>{};
       final rewards = walletAsMapList(rewardsMap['items']);
@@ -58,6 +104,8 @@ class _WalletDashboardScreenState extends State<WalletDashboardScreen> {
       final features = walletAsMap(data['features']);
       setState(() {
         _balance = (data['balance'] as num?)?.toInt() ?? 0;
+        _diamond = diamond;
+        _diamondError = diamondError;
         _rewards = rewards;
         _availableRewards =
             (rewardsMap['availableCount'] as num?)?.toInt() ?? rewards.where((r) => r['claimable'] == true).length;
@@ -153,6 +201,118 @@ class _WalletDashboardScreenState extends State<WalletDashboardScreen> {
     );
   }
 
+  Widget _buildDiamondCard() {
+    if (_diamond == null) {
+      if (_diamondError == null) return const SizedBox.shrink();
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF6E5),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFF0D9A8)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.diamond_outlined, color: Color(0xFFB26A00), size: 20),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                _diamondError!,
+                style: const TextStyle(color: Color(0xFF8A5200), fontWeight: FontWeight.w700, fontSize: 12.5),
+              ),
+            ),
+            TextButton(onPressed: _load, child: const Text('Retry')),
+          ],
+        ),
+      );
+    }
+    final wallet = mapOf(_diamond!['wallet']);
+    final conversion = mapOf(_diamond!['conversion']);
+    final eligibility = mapOf(_diamond!['eligibility']);
+    final balance = intOf(wallet['balance']);
+    final pending = intOf(wallet['pending']);
+    final usdCents = intOf(conversion['balanceUsdCents']);
+    final isWoman = boolOf(eligibility['isWoman']);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFFFF8E1), Color(0xFFFFE9A8)],
+        ),
+        border: Border.all(color: const Color(0xFFF2D68B)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.7),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const Icon(Icons.diamond_rounded, color: Color(0xFFD99700)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Diamond wallet',
+                      style: TextStyle(color: Color(0xFF7A5410), fontWeight: FontWeight.w800, fontSize: 12.5),
+                    ),
+                    const SizedBox(height: 1),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '${formatDiamonds(balance)} diamonds',
+                        style: const TextStyle(color: Color(0xFF3D2B05), fontWeight: FontWeight.w900, fontSize: 22, height: 1.1),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '\u2248 ${formatUsdCents(usdCents)} cash-out value'
+            '${pending > 0 ? ' \u2022 ${formatDiamonds(pending)} pending' : ''}'
+            '${isWoman ? '' : ' \u2022 women earn diamonds from paid chats, calls and gifts'}',
+            style: const TextStyle(color: Color(0xFF6B4E12), fontSize: 12, fontWeight: FontWeight.w700, height: 1.35),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            key: const ValueKey('wallet-diamond-wallet'),
+            onPressed: () => _open(const DiamondWalletScreen()),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(42),
+              backgroundColor: Colors.white.withValues(alpha: 0.75),
+              foregroundColor: const Color(0xFF5C4108),
+              side: const BorderSide(color: Color(0xFFE2C16A)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+            ),
+            icon: const Icon(Icons.diamond_outlined, size: 18),
+            label: Text(
+              isWoman ? 'Diamonds, KYC & withdrawals' : 'View diamond wallet & rates',
+              style: const TextStyle(fontWeight: FontWeight.w900),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildBody() {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) {
@@ -172,6 +332,8 @@ class _WalletDashboardScreenState extends State<WalletDashboardScreen> {
             caption: rewardCaption,
             onBuyCoins: () => _open(const BuyCoinsScreen()),
           ),
+          const SizedBox(height: 12),
+          _buildDiamondCard(),
           const SizedBox(height: 12),
           if (_actionError != null)
             WalletNotice(

@@ -157,6 +157,8 @@ String walletFilterLabel(String filter) {
       return 'Refunds';
     case 'CALL_CHARGE':
       return 'Call charges';
+    case 'CHAT_CHARGE':
+      return 'Chat charges';
     case 'WITHDRAWAL':
       return 'Withdrawals';
     case 'SUBSCRIPTION':
@@ -166,13 +168,19 @@ String walletFilterLabel(String filter) {
   }
 }
 
-/// Filters returned by the API, hiding call charges unless the feature is enabled.
-List<String> visibleWalletFilters(List<dynamic> filters, {required bool callChargesEnabled}) {
+/// Filters returned by the API, hiding call/chat charges unless the matching
+/// billing feature is enabled.
+List<String> visibleWalletFilters(
+  List<dynamic> filters, {
+  required bool callChargesEnabled,
+  bool chatChargesEnabled = false,
+}) {
   final result = <String>[];
   for (final raw in filters) {
     if (raw is! String || raw.trim().isEmpty) continue;
     final filter = raw.trim().toUpperCase();
     if (filter == 'CALL_CHARGE' && !callChargesEnabled) continue;
+    if (filter == 'CHAT_CHARGE' && !chatChargesEnabled) continue;
     if (!result.contains(filter)) result.add(filter);
   }
   if (result.isEmpty) result.add('ALL');
@@ -245,6 +253,8 @@ String walletTransactionTitle(Map<String, dynamic> item) {
       return 'Coin purchase refund';
     case 'CALL_CHARGE':
       return 'Call charge';
+    case 'CHAT_CHARGE':
+      return 'Chat message charge';
     case 'WITHDRAWAL':
       return 'Withdrawal';
     case 'SUBSCRIPTION':
@@ -312,6 +322,8 @@ IconData walletTransactionIcon(Map<String, dynamic> item) {
       return Icons.undo_rounded;
     case 'CALL_CHARGE':
       return Icons.call_rounded;
+    case 'CHAT_CHARGE':
+      return Icons.chat_bubble_rounded;
     default:
       return Icons.receipt_long_rounded;
   }
@@ -331,6 +343,8 @@ Color walletTransactionColor(Map<String, dynamic> item) {
       return const Color(0xFF2563EB);
     case 'CALL_CHARGE':
       return const Color(0xFF0F766E);
+    case 'CHAT_CHARGE':
+      return const Color(0xFF2AA4E8);
     default:
       return const Color(0xFF777C86);
   }

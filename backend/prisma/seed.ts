@@ -6,6 +6,11 @@ import {
   RELATIONSHIP_STATUSES,
 } from '../src/profile/profile.constants';
 import { ageFromBirthday } from '../src/profile/profile.utils';
+import {
+  DEFAULT_COIN_PACKAGE_SEEDS,
+  DEFAULT_ECONOMY_SETTINGS,
+  ECONOMY_SETTINGS_ID,
+} from '../src/economy/economy.constants';
 import { gradientPhotoDataUrl } from './seed-media';
 
 const prisma = new PrismaClient();
@@ -268,7 +273,97 @@ async function main() {
     });
   }
 
-  console.log(`Seeded 500 Pulse test accounts (Nova, Kai, and 498 test profiles).`);
+  // --- Admin account for the economy dashboard -------------------------------
+  // Local default password is Pulse!123 (same as demo accounts). Set
+  // ADMIN_SEED_PASSWORD before seeding a shared or production database.
+  const adminSeedPassword = process.env.ADMIN_SEED_PASSWORD?.trim() || 'Pulse!123';
+  const adminPasswordHash =
+    adminSeedPassword === 'Pulse!123' ? passwordHash : await bcrypt.hash(adminSeedPassword, 12);
+  await prisma.user.upsert({
+    where: { username: 'pulseadmin' },
+    update: {
+      role: 'ADMIN',
+      status: 'ACTIVE',
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
+    },
+    create: {
+      email: 'admin@pulse.local',
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
+      username: 'pulseadmin',
+      passwordHash: adminPasswordHash,
+      role: 'ADMIN',
+      gender: 'Man',
+      country: 'NG',
+      dateOfBirth: new Date(Date.UTC(1992, 0, 1)),
+      lastActiveAt: new Date(now),
+      profile: {
+        create: {
+          displayName: 'Pulse Admin',
+          biography: 'Pulse economy administrator.',
+          interests: ['Operations'],
+          age: 34,
+          location: 'Lagos',
+          isVerified: true,
+        },
+      },
+      wallet: { create: { balance: 0 } },
+    },
+  });
+
+  // --- Coin/diamond economy defaults (admin-editable afterwards) ------------
+  await prisma.economySettings.upsert({
+    where: { id: ECONOMY_SETTINGS_ID },
+    update: {},
+    create: { id: ECONOMY_SETTINGS_ID, ...DEFAULT_ECONOMY_SETTINGS },
+  });
+  for (const seed of DEFAULT_COIN_PACKAGE_SEEDS) {
+    await prisma.coinPackageConfig.upsert({
+      where: { id: seed.id },
+      update: {},
+      create: seed,
+    });
+  }
+
+  // --- Nova demo diamond balance (for local withdrawal testing) --------------
+  // This is a clearly labelled ADJUSTMENT, never an EARNING: it does not count
+  // as lifetime earnings and exists only so the withdrawal flow can be tried.
+  const seededNovaDiamonds = 6_500n;
+  const novaDiamondWallet = await prisma.diamondWallet.upsert({
+    where: { userId: nova.id },
+    update: {},
+    create: {
+      userId: nova.id,
+      balance: seededNovaDiamonds,
+      pending: 0n,
+      lifetimeEarned: 0n,
+      lifetimeWithdrawn: 0n,
+    },
+  });
+  const seedEntryKey = `seed:nova:diamonds:${nova.id}`;
+  const existingSeedEntry = await prisma.diamondLedgerEntry.findUnique({
+    where: { idempotencyKey: seedEntryKey },
+  });
+  if (!existingSeedEntry) {
+    await prisma.diamondLedgerEntry.create({
+      data: {
+        diamondWalletId: novaDiamondWallet.id,
+        userId: nova.id,
+        type: 'ADJUSTMENT',
+        amount: seededNovaDiamonds,
+        balanceAfter: novaDiamondWallet.balance,
+        pendingAfter: novaDiamondWallet.pending,
+        sourceType: 'SEED',
+        description: 'Seeded demo diamond balance for local testing (not earned from payments)',
+        idempotencyKey: seedEntryKey,
+      },
+    });
+  }
+
+  console.log(
+    `Seeded 500 Pulse test accounts (Nova, Kai, 498 test profiles) + Pulse admin (pulseadmin) + economy defaults.`,
+  );
 }
 
 main()

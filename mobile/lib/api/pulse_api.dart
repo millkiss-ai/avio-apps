@@ -969,6 +969,205 @@ class PulseApi extends ChangeNotifier {
     return Map<String, dynamic>.from(response.data as Map);
   }
 
+  // --- Coin & Diamond Economy (rates, diamonds, KYC, withdrawals, admin) ---
+
+  /// Live economy rates and whether the signed-in viewer can earn/withdraw.
+  Future<Map<String, dynamic>> getEconomyRates() async {
+    final response = await dio.get('/economy/rates');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Diamond balance, USD conversion, eligibility, KYC state and recent activity.
+  Future<Map<String, dynamic>> getDiamondDashboard() async {
+    final response = await dio.get('/economy/diamonds');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Paged diamond ledger (earnings, gifts, withdrawal holds and refunds).
+  Future<Map<String, dynamic>> getDiamondTransactions({
+    String type = 'ALL',
+    int take = 30,
+    int skip = 0,
+  }) async {
+    final response = await dio.get('/economy/diamonds/transactions', queryParameters: {
+      'type': type,
+      'take': take,
+      'skip': skip,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Current user's KYC submission (masked ID number).
+  Future<Map<String, dynamic>> getKyc() async {
+    final response = await dio.get('/economy/kyc');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Submits or resubmits identity verification for diamond withdrawals.
+  Future<Map<String, dynamic>> submitKyc({
+    required String legalName,
+    required String idType,
+    required String idNumber,
+    String? country,
+    String? phone,
+  }) async {
+    final response = await dio.post('/economy/kyc', data: {
+      'legalName': legalName,
+      'idType': idType,
+      'idNumber': idNumber,
+      if (country != null && country.trim().isNotEmpty) 'country': country.trim(),
+      if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Current user's paged withdrawal requests.
+  Future<Map<String, dynamic>> getMyWithdrawals({int take = 20, int skip = 0}) async {
+    final response = await dio.get('/economy/withdrawals', queryParameters: {'take': take, 'skip': skip});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Requests a diamond withdrawal. [idempotencyKey] must stay the same when
+  /// retrying the same request so it is never reserved twice.
+  Future<Map<String, dynamic>> submitWithdrawal({
+    required String idempotencyKey,
+    required String method,
+    required String accountName,
+    required String accountNumber,
+    int? diamonds,
+    String? bankName,
+    String? note,
+  }) async {
+    final response = await dio.post('/economy/withdrawals', data: {
+      'idempotencyKey': idempotencyKey,
+      'method': method,
+      'accountName': accountName,
+      'accountNumber': accountNumber,
+      if (diamonds != null) 'diamonds': diamonds,
+      if (bankName != null && bankName.trim().isNotEmpty) 'bankName': bankName.trim(),
+      if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Cancels a PENDING withdrawal and returns its diamonds to the balance.
+  Future<Map<String, dynamic>> cancelWithdrawal(String withdrawalId) async {
+    final response = await dio.post('/economy/withdrawals/${Uri.encodeComponent(withdrawalId)}/cancel');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  // --- Economy admin dashboard ---
+
+  Future<Map<String, dynamic>> adminOverview() async {
+    final response = await dio.get('/admin/overview');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminGetSettings() async {
+    final response = await dio.get('/admin/settings');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminUpdateSettings(Map<String, dynamic> changes) async {
+    final response = await dio.patch('/admin/settings', data: changes);
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminListPackages() async {
+    final response = await dio.get('/admin/packages');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminCreatePackage(Map<String, dynamic> package) async {
+    final response = await dio.post('/admin/packages', data: package);
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminUpdatePackage(String id, Map<String, dynamic> changes) async {
+    final response = await dio.patch('/admin/packages/${Uri.encodeComponent(id)}', data: changes);
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminDeactivatePackage(String id) async {
+    final response = await dio.delete('/admin/packages/${Uri.encodeComponent(id)}');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminListWithdrawals({
+    String status = 'ALL',
+    String search = '',
+    int take = 30,
+    int skip = 0,
+  }) async {
+    final response = await dio.get('/admin/withdrawals', queryParameters: {
+      'status': status,
+      if (search.trim().isNotEmpty) 'search': search.trim(),
+      'take': take,
+      'skip': skip,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminApproveWithdrawal(String id, {String? adminNote}) async {
+    final response = await dio.post('/admin/withdrawals/${Uri.encodeComponent(id)}/approve', data: {
+      if (adminNote != null && adminNote.trim().isNotEmpty) 'adminNote': adminNote.trim(),
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminMarkWithdrawalPaid(
+    String id, {
+    required String payoutReference,
+    String? adminNote,
+  }) async {
+    final response = await dio.post('/admin/withdrawals/${Uri.encodeComponent(id)}/paid', data: {
+      'payoutReference': payoutReference.trim(),
+      if (adminNote != null && adminNote.trim().isNotEmpty) 'adminNote': adminNote.trim(),
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminRejectWithdrawal(String id, {required String adminNote}) async {
+    final response = await dio.post('/admin/withdrawals/${Uri.encodeComponent(id)}/reject', data: {
+      'adminNote': adminNote.trim(),
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminListKyc({String status = 'ALL', int take = 30, int skip = 0}) async {
+    final response = await dio.get('/admin/kyc', queryParameters: {
+      'status': status,
+      'take': take,
+      'skip': skip,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminReviewKyc(
+    String kycId, {
+    required String status,
+    String? note,
+  }) async {
+    final response = await dio.post('/admin/kyc/${Uri.encodeComponent(kycId)}/review', data: {
+      'status': status,
+      if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminUsers({String q = '', int take = 25}) async {
+    final response = await dio.get('/admin/users', queryParameters: {
+      if (q.trim().isNotEmpty) 'q': q.trim(),
+      'take': take,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminAuditLogs({int take = 40}) async {
+    final response = await dio.get('/admin/audit', queryParameters: {'take': take});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
   // --- VIP Membership (Module 11, Pages 43-45) ---
 
   /// Page 43: Basic, Silver, Gold and Premium plans with the current plan.

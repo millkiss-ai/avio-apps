@@ -2,12 +2,15 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
   Injectable,
   Logger,
   NotFoundException,
   OnModuleDestroy,
   OnModuleInit,
+  Optional,
 } from '@nestjs/common';
+import { EconomyService } from '../economy/economy.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { ONLINE_WINDOW_MS } from '../discovery/discovery.service';
@@ -40,6 +43,7 @@ const CALL_USER_SELECT = {
   username: true,
   fullName: true,
   country: true,
+  gender: true,
   lastActiveAt: true,
   profile: {
     select: {
@@ -68,10 +72,12 @@ export class CallsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(CallsService.name);
   private readonly ringTimers = new Map<string, NodeJS.Timeout>();
   private unsubscribeOffline?: () => void;
+  private billingTimer?: NodeJS.Timeout;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimeGateway,
+    @Optional() private readonly economy?: EconomyService,
   ) {}
 
   onModuleInit() {
@@ -82,13 +88,49 @@ export class CallsService implements OnModuleInit, OnModuleDestroy {
         this.logger.warn(`Could not finalize calls for offline user ${userId}: ${error}`),
       );
     });
+    // Per-minute call billing: bills each started minute while a call is live
+    // and ends the call if the male caller runs out of coins.
+    if (this.economy) {
+      this.billingTimer = setInterval(() => {
+        this.billActiveCalls().catch((error) =>
+          this.logger.warn(`Call billing tick failed: ${error}`),
+        );
+      }, 15_000);
+      this.billingTimer.unref?.();
+    }
   }
 
   onModuleDestroy() {
     this.unsubscribeOffline?.();
     this.unsubscribeOffline = undefined;
+    if (this.billingTimer) {
+      clearInterval(this.billingTimer);
+      this.billingTimer = undefined;
+    }
     for (const timer of this.ringTimers.values()) clearTimeout(timer);
     this.ringTimers.clear();
+  }
+
+  /** Bills every started minute for ongoing calls; ends calls whose caller cannot pay. */
+  async billActiveCalls(now: Date = new Date()) {
+    if (!this.economy) return;
+    const active = await this.prisma.call.findMany({
+      where: { status: 'ONGOING' },
+      include: CALL_INCLUDE,
+      take: 100,
+    });
+    for (const call of active as any[]) {
+      try {
+        const elapsed = callDurationSeconds(call.answeredAt, now);
+        const minutes = Math.max(1, Math.ceil(elapsed / 60));
+        const summary = await this.economy.billCallUpTo(call, minutes);
+        if (summary.billable && summary.insufficient) {
+          await this.finishCall(call, 'ENDED', null, 'insufficient_balance', { skipBilling: true });
+        }
+      } catch (error) {
+        this.logger.warn(`Could not bill active call ${call.id}: ${error}`);
+      }
+    }
   }
 
   /** Ends any ringing or ongoing call involving a user who just went offline. */
@@ -261,6 +303,7 @@ export class CallsService implements OnModuleInit, OnModuleDestroy {
     status: string,
     endedById: string | null,
     reason: string,
+    options: { skipBilling?: boolean } = {},
   ): Promise<any> {
     const now = new Date();
     this.clearRingTimer(call.id);
@@ -268,6 +311,27 @@ export class CallsService implements OnModuleInit, OnModuleDestroy {
       status === 'ENDED' || call.status === 'ONGOING'
         ? callDurationSeconds(call.answeredAt, now)
         : 0;
+    let finalReason = reason;
+    let billingSummary: any = null;
+    // Bill every started minute of an answered call exactly once. Minute 1 is
+    // normally already billed on accept; this catches the final partial minute
+    // and any minutes missed while the ticker was busy.
+    if (
+      this.economy &&
+      !options.skipBilling &&
+      (status === 'ENDED' || call.status === 'ONGOING') &&
+      call.answeredAt
+    ) {
+      try {
+        const target = Math.max(1, Math.ceil(durationSeconds / 60));
+        billingSummary = await this.economy.billCallUpTo(call, target);
+        if (billingSummary.billable && billingSummary.insufficient) {
+          finalReason = 'insufficient_balance';
+        }
+      } catch (error) {
+        this.logger.warn(`Could not bill call ${call.id} on finish: ${error}`);
+      }
+    }
     const data = {
       status,
       endedAt: now,
@@ -285,8 +349,9 @@ export class CallsService implements OnModuleInit, OnModuleDestroy {
     for (const participantId of [call.callerId, call.calleeId]) {
       this.realtime.emitToUser(participantId, 'call:ended', {
         call: this.shapeCall(merged, participantId),
-        reason,
+        reason: finalReason,
         status,
+        ...(billingSummary ? { billing: billingSummary } : {}),
       });
     }
     return merged;
@@ -336,11 +401,26 @@ export class CallsService implements OnModuleInit, OnModuleDestroy {
 
     const callee = await this.prisma.user.findUnique({
       where: { id: calleeId },
-      select: CALL_USER_WITH_STATUS_SELECT,
+      select: { ...CALL_USER_WITH_STATUS_SELECT, gender: true },
     });
     if (!callee || callee.status !== 'ACTIVE') throw new NotFoundException('User not found');
     if (await this.hasBlockBetween(userId, calleeId)) {
       throw new ForbiddenException('You cannot call this user');
+    }
+
+    // Paid calls (Man caller -> Woman callee) require enough coins for minute 1
+    // before the phone even rings, so a woman is never called without payment.
+    if (this.economy) {
+      const caller = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { gender: true },
+      });
+      await this.economy.assertCallerCanPay(
+        userId,
+        kind,
+        (caller as any)?.gender,
+        (callee as any).gender,
+      );
     }
 
     const calleeName = this.displayName(callee);
@@ -406,6 +486,24 @@ export class CallsService implements OnModuleInit, OnModuleDestroy {
       include: CALL_INCLUDE,
     });
     const merged = { ...call, ...updated };
+
+    // The call is answered: immediately charge minute 1 (and credit the
+    // woman's diamond wallet). If the caller's balance changed since ringing
+    // and cannot cover minute 1, end the call instead of connecting it.
+    if (this.economy) {
+      const summary = await this.economy.billCallUpTo(merged, 1);
+      if (summary.insufficient) {
+        await this.finishCall(merged, 'ENDED', null, 'insufficient_balance', { skipBilling: true });
+        throw new HttpException(
+          {
+            statusCode: 402,
+            code: 'CALLER_INSUFFICIENT_COINS',
+            message: 'The caller does not have enough coins to continue this call.',
+          },
+          402,
+        );
+      }
+    }
 
     this.realtime.emitToUser(call.callerId, 'call:accepted', {
       call: this.shapeCall(merged, call.callerId),

@@ -37,10 +37,12 @@ New registrations send a real email verification code, so fill in the SMTP setti
 
 ## Test accounts
 
-The seed creates 500 accounts:
+The seed creates 501 accounts:
 
-- Main account: `nova@pulse.local` / `Pulse!123`
-- Test accounts: `test001@pulse.test` through `test498@pulse.test`
+- Main account: `nova@pulse.local` / `Pulse!123` (Woman; 250 coins and 6,500 diamonds seeded as an `ADJUSTMENT` diamond ledger entry that is explicitly not earnings)
+- Second demo account: `kai@pulse.local` / `Pulse!123` (Man; 100 coins, 0 diamonds)
+- Test accounts: `test001@pulse.test` through `test498@pulse.test` (shared password `Pulse!123`; `test001` has 0 coins)
+- Economy admin account: `pulseadmin` / `Pulse!123` by default (`ADMIN_SEED_PASSWORD` overrides the password **before** seeding). It has `role = ADMIN` and unlocks **Profile → Economy admin dashboard**. Change `ADMIN_SEED_PASSWORD` (or the password) before using any shared or production database.
 - Shared test password: `Pulse!123`
 - Seeded accounts are marked email-verified, so they can sign in without SMTP configured. New registrations require SMTP credentials (see Email Verification below).
 
@@ -775,3 +777,209 @@ Live browser verification was performed at `http://localhost:8080` (320px viewpo
 7. No console errors were reported during these flows.
 
 Seeded balances were restored after verification (`nova` = 250 coins, `kai` = 100 coins; test accounts keep 0). `backend/.env` remains untracked, the `pulse` database and the separate `C:\Users\USER\Documents\avio-apps` checkout were not modified.
+
+## Module 16 — Coin & Diamond Economy (SOYO-style earning & withdrawals)
+
+Pulse separates **coins** (bought by everyone, spent by men) from **diamonds** (earned by women and cashed out). Men buy coin packages and pay for eligible private interactions; women automatically earn diamonds from those paid interactions and can request a withdrawal once their identity is verified. Every rate, package, conversion and payout rule is stored in the database and editable from the **Economy admin dashboard**, and every charge, earning, KYC review, withdrawal transition and settings/package change is written to an append-only ledger plus an admin audit log. Nothing is credited client-side and no payment success is faked.
+
+### SOYO research: verified vs. unverified
+
+What the public sources actually support (captured during research):
+
+| Item | Finding | Status |
+| --- | --- | --- |
+| Charges | 30 coins per message, 250 coins per voice minute, 1,000 coins per video minute | Publicly reported (Dating App Report hands-on check) — used as defaults |
+| Package denominations | Public MENA reseller listings: 20,000 coins / `$1.99`, 50,000 / `$4.99`, 100,000 / `$9.99`, 200,000 / `$19.99`, 500,000 / `$49.99`, 800,000 / `$79.99`, 1,000,000 / `$99.99` | Public reseller listings — seeded as editable defaults; current in-app prices are not officially published |
+| Coin vs. diamond roles | Coins are spendable only; diamonds are the cash-out currency | Publicly reported |
+| Withdrawal review | Manual review (commonly 1–3+ business days), payout method/account must be verified and in good standing; methods/minimums vary by region | Publicly reported |
+| Other | First-purchase offer (2,200 coins + 7-day cosmetics for `$1.99`); VIP points 1 per coin (VIP1 = 1,000 … VIP7 = 3,000,000) | Publicly reported; not part of this module |
+| **Diamond earning share** | SOYO does not publish what share of spent coins becomes diamonds | **Not publicly confirmed** — implemented as configurable `diamondEarnBps = 5000` (50%) Pulse default, clearly labelled as such in API and UI |
+| **Diamonds → USD rate** | Public payout reports conflict (e.g. 250,000 diamonds ≈ `$56` implies ≈ 4,464 diamonds/USD) | **Not officially confirmed** — implemented as requested `diamondsPerUsd = 5000` (5,000 diamonds = `$1`) |
+| **Minimum withdrawal** | Region-dependent, no official global figure | **Not officially confirmed** — implemented as requested `minWithdrawalDiamonds = 5000` |
+| **Withdrawal fees / deductions** | No official public schedule discovered | Configurable `withdrawalFeeBps = 0` (0%); when > 0 the fee is deducted from the requested diamonds before USD conversion |
+
+The same caveats are returned by `GET /api/economy/rates` (`researchNote`) and `GET/PATCH /api/admin/settings` (`researchNote`), and shown on the Diamond earnings and Admin Settings screens. If you have SOYO's real earning share, conversion or fee schedule, change them in **Admin → Settings**; no code change is needed.
+
+### Configurable defaults (`EconomySettings`, row `default`)
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `billingEnabled` | `true` | Master switch for chat, call and gift economy billing |
+| `chatBillingEnabled` | `true` | Charge private chat messages from an eligible man to a woman |
+| `callBillingEnabled` | `true` | Charge voice/video calls from an eligible man to a woman per started minute |
+| `giftEarningEnabled` | `true` | Eligible gifts from a man to a woman credit diamonds instead of coins |
+| `chatRateCoins` | `30` | Coins per message (1–1,000,000) |
+| `voiceRateCoinsPerMinute` | `250` | Coins per started voice minute |
+| `videoRateCoinsPerMinute` | `1000` | Coins per started video minute |
+| `diamondEarnBps` | `5000` | Share of spent coins credited as diamonds, in basis points (0–10,000; 5000 = 50%) |
+| `withdrawalsEnabled` | `true` | Allow women to request withdrawals |
+| `requireKyc` | `true` | Require admin-verified KYC before a withdrawal request is accepted |
+| `diamondsPerUsd` | `5000` | Diamonds per `$1.00` USD |
+| `minWithdrawalDiamonds` | `5000` | Minimum diamonds per withdrawal request |
+| `withdrawalFeeBps` | `0` | Fee deducted from requested diamonds (basis points; 0 = no fee) |
+| `payoutMethods` | `bank_transfer`, `paypal`, `gcash`, `payoneer` | Enabled payout methods (`usdt` is implemented but not enabled by default) |
+| `payoutNote` | `Manual payout after admin review. Processing usually takes 1-3 business days.` | Shown on the withdrawal screen |
+
+**Formula:** `diamondsForCoins(coins) = floor(floor(coins) * diamondEarnBps / 10000)`. Example at defaults: a 30-coin message charges the man 30 coins and credits the woman `floor(30 * 0.5) = 15` diamonds; a 250-coin voice minute credits 125 diamonds; a 1,000-coin video minute credits 500 diamonds. Values are snapshotted onto `CallBilling`, `DiamondLedgerEntry` and `WithdrawalRequest` rows so later rate changes never rewrite history.
+
+**Eligible pair:** only `Man` payer → `Woman` earner is billed/credited by the economy module. All other pairs keep their legacy behavior (no chat/call charge; gifts still credit the recipient's coin wallet as before). Women message and call free; men never earn diamonds. Diamond earnings and withdrawals are women-only: men receive `403 "Diamond earnings and withdrawals are available to women accounts only"`.
+
+### Coin packages (`CoinPackageConfig`)
+
+Seeded packages mirror the public SOYO MENA denominations above (ids `coins_20k`, `coins_50k`, `coins_100k`, `coins_200k`, `coins_500k`, `coins_800k`, `coins_1m`; `Popular` flagged). Each row stores name, coins, bonus coins, price in cents, currency, product id, description, popular flag, sort order and active flag. These rows now drive `GET /api/wallet/packages`, `GET /api/wallet/store`, `GET /api/wallet/dashboard` and `POST /api/wallet/purchases*`, so admin package edits take effect immediately without redeploying. Package ids, coins, bonus, price and currency are validated and snapshotted onto `CoinPurchase` at checkout. Purchases still require real provider credentials: with none configured, `WEB_GATEWAY` and `GOOGLE_PLAY`/`APP_STORE` return **503** with the exact env variable names (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, …) before any order is created. Coin packages only affect purchases — existing wallet reward definitions (`daily` 10, `weekly` 50) are unchanged.
+
+### Automatic billing rules
+
+| Interaction | Payer | Earner | Behavior |
+| --- | --- | --- | --- |
+| **Private chat message** (`POST /api/chat/conversations/:id/messages`) | Eligible man | Woman recipient | Charge is inside the message-creation transaction: debit man `CHAT_CHARGE`, credit woman `EARNING` diamonds. With insufficient coins → `402 { code: "INSUFFICIENT_COINS" }` and the transaction rolls back so **no free message is created**. Successful response includes `billing: { coinsCharged, diamondsCredited, coinBalance }`. Request status restrictions still apply (e.g. blocked / declined). |
+| **Voice / video call** (`/api/calls/*`) | Eligible man | Woman callee | Per started minute: minute 1 is billed when the woman **accepts** (`POST /api/calls/:id/accept`), further minutes via a 15s ticker while connected, and `POST /api/calls/:id/end` bills the final started minute (`ceil(durationSeconds / 60)`). `CallBilling` has a unique `(callId, minuteIndex)` constraint and ledger entries use idempotency keys so a minute can never be charged twice. If the man cannot afford minute 1 at start, `POST /api/calls` returns `402 { code: "INSUFFICIENT_COINS" }`; if a later minute fails, the call ends with reason `insufficient_balance`. Ringing is free. Calls require realtime presence (both sides online over Socket.IO) as before. |
+| **Gift** (`POST /api/gifts/send`) | Eligible man | Woman recipient | Debits sender's coins (exact catalogue price, never negative), credits recipient `GIFT_EARNING` diamonds (`floor(price * earnBps / 10000)`) when `giftEarningEnabled`, and records the gift in history. Response includes `diamondsCredited` and the sender's new coin balance. Non-eligible pairs keep the legacy coin credit. Insufficient coins is rejected with the existing error and no balance change. |
+| **Coin purchase** | Buyer | — | Admin-managed package pricing; coins credited only by verified payment/webhook as before. `CHAT_CHARGE` was added to the wallet transaction filters and `features.chatChargesEnabled` / `chatRateCoins` / call rates are exposed by wallet endpoints. |
+
+All mutations use `prisma.$transaction` with conditional `updateMany` guards (`balance >= amount`) and unique idempotency keys on ledger rows, so concurrent requests, retries or duplicate webhooks cannot double-charge or double-credit.
+
+### Identity verification (KYC) & withdrawals
+
+Diamonds are visible on **Profile → Diamonds & earnings** for every account; earning/withdrawal actions are women-only.
+
+1. **KYC** (`GET/POST /api/economy/kyc`): a woman submits `{ legalName, idType: PASSPORT | NATIONAL_ID | DRIVERS_LICENSE, idNumber, country?, phone? }`. The record starts `PENDING`; an admin reviews it with `POST /api/admin/kyc/:id/review { status: "VERIFIED" | "REJECTED", note }` (`note` required for rejection). Rejected users can resubmit (record returns to `PENDING`). Responses mask the ID number and show only the last characters to the user; the admin sees the submitted details. Only metadata is stored — **no ID document images are uploaded or stored** in this module.
+2. **Withdrawal request** (`POST /api/economy/withdrawals`): body `{ diamonds, method, accountName, accountNumber, bankName?, note?, idempotencyKey }`. Validations: woman-only; `withdrawalsEnabled`; KYC `VERIFIED` when `requireKyc` (distinct `403` messages for missing/pending/rejected KYC); method enabled by admin; account name/number lengths (bank name required for bank transfer); `diamonds >= minWithdrawalDiamonds`; `diamonds <= available`; converted payout at least `$0.01`; `idempotencyKey` 8–120 characters. On success, diamonds are **reserved atomically** in the same transaction: `DiamondWallet.balance -= diamonds`, `pending += diamonds`, and a `WITHDRAWAL` hold entry (`-diamonds`) is written. The row snapshots conversion (`diamondsPerUsd`, `feeBps`, gross/net/fee USD cents) and the payout account details. Replaying the same `idempotencyKey` returns the same request with `alreadyProcessed: true` and never double-reserves.
+3. **Admin review**: queue at `GET /api/admin/withdrawals` (filter `status`, `search`, pagination) with user, KYC status and full payout details.
+   - `POST /api/admin/withdrawals/:id/approve` → `APPROVED` (still reserved).
+   - `POST /api/admin/withdrawals/:id/paid` with `{ payoutReference }` (2–120 characters) → `PAID`: `pending -= diamonds`, `lifetimeWithdrawn += diamonds`; the admin must enter the **real** payout/transaction reference. Missing/invalid reference returns `400`.
+   - `POST /api/admin/withdrawals/:id/reject` with `{ adminNote }` (2+ characters) → `REJECTED`: reserved diamonds are refunded (`balance += diamonds`, `pending -= diamonds`) with a `WITHDRAWAL_REFUND` ledger entry.
+   - Each transition uses a conditional `updateMany` on the current status; repeating an already-applied transition returns `alreadyProcessed: true` without side effects. Only `PENDING` requests can move to `APPROVED` or `REJECTED`; only `APPROVED` can move to `PAID`.
+   - User cancel: `POST /api/economy/withdrawals/:id/cancel` is allowed only while `PENDING`, releases the reservation back to `balance`, marks `CANCELLED`, and is idempotent for an already `CANCELLED` request (returns `alreadyProcessed: true`, no second refund); cancelling an `APPROVED`/`PAID`/`REJECTED` request returns `409`.
+4. **My withdrawals** (`GET /api/economy/withdrawals`): paged list of the signed-in woman's requests with status, diamonds, USD payout, payout reference (when paid), admin note (when rejected) and timestamps. Payout account numbers are masked.
+
+**Diamond ledger types** (`DiamondTransactionType`): `EARNING`, `GIFT_EARNING`, `WITHDRAWAL`, `WITHDRAWAL_REFUND`, `ADJUSTMENT` (used for the seeded `nova` balance, explicitly labelled "Seeded demo diamond balance for local testing (not earned from payments)"). Transaction history (`GET /api/economy/diamonds/transactions?type=&take=&skip=`) is paged, filterable and shows counterparty, amount, balance after and timestamps.
+
+### Admin dashboard & role
+
+- `User.role` (`USER` default, `ADMIN`) plus `AdminGuard` (runs after `JwtAuthGuard` and re-reads role/status from the database, so revoking admin access or suspending an account takes effect immediately even with an unexpired token). Non-admins receive `403 "Admin access required"`; unauthenticated requests remain `401`.
+- Seeded admin `pulseadmin` (see Test accounts). Set `ADMIN_SEED_PASSWORD` before `npm run prisma:seed` to override the default password. **Change it before sharing or deploying the database.**
+- The **Economy admin dashboard** opens from Profile → **Economy admin dashboard** (the entry is only shown to users with `role = ADMIN`, sourced from the profile API / `/api/economy/rates` viewer flags). Six tabs:
+  - **Overview** — live users/gender counts, circulating coins, coins spent, circulating/pending diamonds, lifetime earned/withdrawn, paid coin revenue and purchases, withdrawal counts and USD by status, KYC counts, pending queues, recent audit trail and the SOYO research note.
+  - **Settings** — edit all `EconomySettings` fields (toggles, rates, earn share %, diamonds per `$1`, minimum withdrawal, fee %, payout methods, payout note) with validation and live save.
+  - **Packages** — list, create, edit, deactivate/reactivate coin packages (price, coins, bonus, product id, description, popular flag, sort order).
+  - **Payouts** — withdrawal queue with status filter/search, approve, mark paid with real reference, reject with admin note, and full account details for payout execution.
+  - **KYC** — pending/all KYC submissions, verify or reject with note.
+  - **Users** — search users by username/name/email and view coin balance, diamond balance/pending, KYC status, lifetime earned/withdrawn and withdrawal counts.
+
+### API summary (all require `Authorization: Bearer <accessToken>`, `/api` prefix)
+
+**User economy endpoints**
+
+| Method | Endpoint | Notes |
+| --- | --- | --- |
+| `GET` | `/api/economy/rates` | Effective billing rates, diamond earn percent, conversion, minimum withdrawal, enabled payout methods with labels, payout note, `researchNote`, and `viewer: { isWoman, isAdmin, canEarnDiamonds, canWithdrawDiamonds }` |
+| `GET` | `/api/economy/diamonds` | Diamond dashboard: `wallet` (`balance`, `pending`, `available`, `lifetimeEarned`, `lifetimeWithdrawn`), `conversion` (rate, min withdrawal USD, fee, `balanceUsdCents`, summary), `eligibility`, `rules`, `kyc`, recent `transactions`, recent `withdrawals` |
+| `GET` | `/api/economy/diamonds/transactions?type=&take=&skip=` | Paged diamond history; `type` = `ALL`, `EARNING`, `GIFT_EARNING`, `WITHDRAWAL`, `WITHDRAWAL_REFUND`, `ADJUSTMENT`; returns `items`, `total`, `hasMore`, `wallet`, `filters` |
+| `GET` / `POST` | `/api/economy/kyc` | Get own KYC status (masked) / submit or resubmit KYC (women only) |
+| `GET` / `POST` | `/api/economy/withdrawals` | List own withdrawal requests / create a request (`201`, reserves diamonds atomically; `alreadyProcessed: true` on idempotent replay) |
+| `POST` | `/api/economy/withdrawals/:id/cancel` | Cancel a `PENDING` request and release reserved diamonds (idempotent) |
+
+**Admin endpoints** (`AdminGuard`: `ADMIN` role + active account; `403` otherwise)
+
+| Method | Endpoint | Notes |
+| --- | --- | --- |
+| `GET` | `/api/admin/overview` | Live stats, pending withdrawals/KYC, counts, recent audit, `settings`, `researchNote` |
+| `GET` / `PATCH` | `/api/admin/settings` | Read / update `EconomySettings` (validated: integer rate ranges, `diamondEarnBps` 0–10,000, `diamondsPerUsd` 1–10,000,000, `minWithdrawalDiamonds` ≥ 1, `withdrawalFeeBps` 0–5,000, non-empty subset of supported payout methods) |
+| `GET` / `POST` | `/api/admin/packages` | List all packages / create a package (`409` on duplicate id) |
+| `PATCH` / `DELETE` | `/api/admin/packages/:id` | Update a package / deactivate it (soft delete: `active = false`; seeded default packages can be re-activated/edited) |
+| `GET` | `/api/admin/withdrawals?status=&search=&take=&skip=` | Withdrawal queue with user, KYC state, full payout account details, counts and `total` |
+| `POST` | `/api/admin/withdrawals/:id/approve` | `PENDING → APPROVED` (idempotent: `alreadyProcessed`) |
+| `POST` | `/api/admin/withdrawals/:id/paid` | `APPROVED → PAID` with `{ payoutReference }` (required, real reference; idempotent) |
+| `POST` | `/api/admin/withdrawals/:id/reject` | `PENDING/APPROVED → REJECTED` with `{ adminNote }` (required); refunds reserved diamonds (idempotent) |
+| `GET` | `/api/admin/kyc?status=&take=&skip=` | KYC submissions with counts |
+| `POST` | `/api/admin/kyc/:id/review` | `{ status: "VERIFIED" \| "REJECTED", note }`; note required when rejecting |
+| `GET` | `/api/admin/users?q=&take=&skip=` | Search users with coin/diamond balances, KYC status, lifetime earned/withdrawn, withdrawal count |
+| `GET` | `/api/admin/audit?take=&skip=` | Admin audit log entries (`action`, `targetType`, `targetId`, `details`, admin, timestamp) |
+
+Audit actions recorded: `ECONOMY_SETTINGS_UPDATED`, `COIN_PACKAGE_CREATED`, `COIN_PACKAGE_UPDATED`, `COIN_PACKAGE_DEACTIVATED`, `KYC_VERIFIED`, `KYC_REJECTED`, `WITHDRAWAL_APPROVED`, `WITHDRAWAL_PAID`, `WITHDRAWAL_REJECTED`.
+
+**Changes to existing endpoints**
+
+- `POST /api/chat/conversations/:id/messages` — optional `billing` in the response for eligible charged messages; `402 INSUFFICIENT_COINS` rolls back message creation.
+- `POST /api/gifts/send` — returns `diamondsCredited` and debits/credits for eligible pairs (legacy behavior otherwise).
+- `POST /api/calls`, `/accept`, `/end` — billing notes above (`402 INSUFFICIENT_COINS`, `insufficient_balance` end reason, `billing` fields on call payloads).
+- `GET /api/wallet/transactions` — accepts `CHAT_CHARGE` in addition to previous filters; `features` now includes `callChargesEnabled` (now driven by the economy settings, `true` by default), `chatChargesEnabled`, `chatRateCoins`, `voiceRateCoinsPerMinute`, `videoRateCoinsPerMinute`; `GET /api/wallet/dashboard` reflects the same features.
+- `GET /api/wallet/packages`, `GET /api/wallet/store`, `POST /api/wallet/purchases*` — read active packages from `CoinPackageConfig`; 503 setup messages still list the missing env variables.
+
+### Mobile screens
+
+| Screen | Flutter file | What it does |
+| --- | --- | --- |
+| Diamond earnings | `mobile/lib/screens/diamond_wallet_screen.dart` | Women's (and visible to all with honest eligibility notice) diamond balance, USD value, pending/lifetime figures, KYC status, conversion & minimum-withdrawal summary from live rates, rate card for chat/voice/video with earn share, research note, recent transactions and quick actions **Diamond transactions**, **Request withdrawal**, **Verify identity (KYC)**. Reachable from Profile → **Diamonds & earnings** and the Wallet dashboard diamond card. |
+| Diamond transactions | `mobile/lib/screens/diamond_transactions_screen.dart` | Paged, filterable diamond ledger with `DiamondTransactionTile` (type label/colour/icon, signed amount, balance after, counterparty, date, reference), loading/error/empty states and load-more. |
+| KYC | `mobile/lib/screens/kyc_screen.dart` | Legal name, ID type, ID number, optional country/phone; shows current status (`NONE`, `PENDING`, `VERIFIED`, `REJECTED` with reviewer note), allows resubmission for `PENDING`/`REJECTED`, explains masking and that no document image is uploaded. |
+| Withdraw | `mobile/lib/screens/withdraw_screen.dart` | Shows available diamonds and USD estimate, validates against the live minimum and payout methods, collects method, account name/number, bank name (when required) and note, generates an idempotency key per submission so double taps never double-reserve, and lists recent requests with status, payout reference / admin note and **Cancel** for `PENDING` rows. |
+| Wallet dashboard | `mobile/lib/screens/wallet_dashboard_screen.dart` | Adds a real diamond card (balance, USD value, eligibility) and links to Diamond earnings/transactions; coin purchase packages now come from the admin-managed catalogue. |
+| Wallet transactions | `mobile/lib/screens/wallet_transactions_screen.dart` + `mobile/lib/utils/wallet_helpers.dart` | Adds `CHAT_CHARGE` (Chat charges filter, chat-bubble icon, honest labels) and hides it unless `features.chatChargesEnabled`; call charges filter follows the live `callChargesEnabled` flag. |
+| Economy admin | `mobile/lib/screens/admin/admin_dashboard_screen.dart` (tabs: `admin_overview_tab.dart`, `admin_settings_screen.dart`, `admin_packages_screen.dart`, `admin_payouts_screen.dart`, `admin_kyc_screen.dart`, `admin_users_screen.dart`) | Six-tab admin dashboard described above; every mutation calls the real admin API, shows server errors inline, and refreshes data after success. |
+| Profile entries | `mobile/lib/screens/profile_screen.dart` | **Diamonds & earnings** for all users; **Economy admin dashboard** only when the profile payload reports `role == ADMIN` (server-enforced regardless of UI). |
+| Shared helpers | `mobile/lib/utils/economy_helpers.dart`, `mobile/lib/widgets/diamond_transaction_tile.dart`, `mobile/lib/api/pulse_api.dart`, `mobile/lib/api/chat_socket.dart` | Formatting/validation helpers (rates, USD conversion, diamond amounts, statuses, labels), transaction tile widget, `PulseApi` economy/admin methods and realtime `chat:ready` / presence hooks used for online call eligibility tests. |
+
+### Schema & migration
+
+- Migration `backend/prisma/migrations/20261229020000_coin_diamond_economy` adds:
+  - `User.role` (`UserRole`: `USER`, `ADMIN`) and relation fields for the models below.
+  - `DiamondWallet` (1:1 per user: `balance`, `pending`, `lifetimeEarned`, `lifetimeWithdrawn`) and `DiamondLedgerEntry` (`EARNING`, `GIFT_EARNING`, `WITHDRAWAL`, `WITHDRAWAL_REFUND`, `ADJUSTMENT`; amount, balanceAfter, counterparty, snapshot `earnBps`, idempotency key, metadata) — appends only, unique idempotency keys prevent duplicates.
+  - `EconomySettings` (single `default` row with all rates/flags/fees), `CoinPackageConfig` (admin-managed packages), `CallBilling` (per call + `minuteIndex` unique, coins, diamonds, timestamps), `KycProfile` (per user, status `PENDING`/`VERIFIED`/`REJECTED`), `WithdrawalRequest` (reference, idempotency key, diamonds, USD math snapshot, status `PENDING`/`APPROVED`/`PAID`/`REJECTED`/`CANCELLED`, payout method/account snapshot, payout reference, admin note, timestamps) and `EconomyAuditLog`.
+  - `TransactionType` gains `CHAT_CHARGE`.
+- Seeder updates: `pulseadmin` (`ADMIN`, password `ADMIN_SEED_PASSWORD ?? 'Pulse!123'`), default `EconomySettings`, 7 default packages, and `nova`'s 6,500 diamonds as a logged `ADJUSTMENT` (not `EARNING`). `nova` keeps 250 coins, `kai` keeps 100 coins / 0 diamonds.
+
+### Configuration (`backend/.env`)
+
+| Variable | Purpose |
+| --- | --- |
+| `ADMIN_SEED_PASSWORD` | Optional seed-time override for the `pulseadmin` password. If unset the seed uses `Pulse!123`; **change it before seeding or change the password afterwards**. |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `WEB_APP_URL` | Real web checkout for admin-priced coin packages. Without them, `POST /api/wallet/purchases` returns `503` and names the missing variables. |
+| `GOOGLE_PLAY_PACKAGE_NAME`, `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Real Google Play Billing verification for the package product ids (default `pulse_coins_20000` … `pulse_coins_1000000`; update product ids if you change packages). Missing credentials → `503`. |
+| `APPLE_BUNDLE_ID`, `APPLE_ISSUER_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_IAP_ENVIRONMENT` | Real App Store verification for the same product ids. Missing credentials → `503`. |
+
+No secrets are committed; `backend/.env` stays untracked.
+
+### Honest limitations
+
+- **SOYO's diamond earning share, official diamonds→USD conversion, global minimum withdrawal and fee schedule are not publicly confirmed.** The shipped values are configurable defaults (50% earn share, 5,000 diamonds = `$1`, 5,000 diamond minimum, 0% fee), surfaced as such in the API/UI. Change them in Admin → Settings if you have official figures.
+- **No live payment credentials are configured in this environment**, so paid coin purchases cannot complete live; checkout returns honest `503` messages with setup hints. Package pricing, coin balances, chat/call/gift billing, diamonds, KYC and manual payouts all run live without payment credentials.
+- **Payouts are manual.** `mark paid` requires the admin to enter the real transaction reference from the bank/PayPal/GCash/Payoneer/USDT payout; Pulse does not call a payout API or pretend a payout succeeded. No automatic fee withholding or tax handling is implemented beyond the configurable `withdrawalFeeBps`.
+- **KYC is metadata review only** (legal name, ID type/number, optional country/phone). No ID image upload, OCR or third-party verification provider is integrated; an admin verifies or rejects each submission.
+- **Diamond earning/withdrawals are women-only**, as specified; non-binary and other gender values are not eligible and keep legacy behavior.
+- **No self-referral or fake-earning paths**: earnings only come from eligible man→woman charges committed inside the billing transactions; seeded diamonds are an explicit `ADJUSTMENT` marked "not earned from payments".
+
+### Verification
+
+```powershell
+# Backend
+cd backend
+npm run build
+npm test -- --runInBand        # 14 suites, 194 tests passing (economy.service.spec.ts has 17 tests)
+
+# Mobile
+cd ../mobile
+C:\src\flutter\bin\flutter.bat analyze                 # 0 errors (6 pre-existing warnings in unrelated screens)
+C:\src\flutter\bin\flutter.bat test                    # 172 tests passing
+C:\src\flutter\bin\flutter.bat build web --release --no-wasm-dry-run
+```
+
+Live verification performed against the seeded database, live backend (`http://localhost:3000`) and Flutter web build (`http://localhost:8080`):
+
+- **API E2E harness (90/90 checks passed)** using throwaway `e2e_man`, `e2e_poor`, `e2e_woman`, `e2e_woman2` accounts and both raw Socket.IO connections for online call tests:
+  - Seeded state: `nova` Woman 250 coins / 6,500 diamonds / no KYC; `kai` Man 100 coins / 0 diamonds; `pulseadmin` role `ADMIN`; non-admins get `403` on `/api/admin/overview`, `/api/admin/settings`, `/api/admin/users`.
+  - Admin overview/settings/package create-update-deactivate/audit; invalid settings (`chatRateCoins=0`, empty payout methods) rejected `400`; duplicate package id `409`.
+  - Purchases: `WEB_GATEWAY` and `GOOGLE_PLAY` return honest `503` with env hints and no balance change; store packages show the 7 admin-managed packages.
+  - Chat: man→woman message charged 30 coins / +15 diamonds, ledger filter `CHAT_CHARGE` works; poor man (100 coins) charged for 3 messages (balance 10), 4th message → `402 INSUFFICIENT_COINS`, balance unchanged, message count grew only by the paid message.
+  - Gifts: man→woman 30-coin `doughnut` gift → +15 diamonds; poor man with 10 coins rejected with no balance change.
+  - Calls: voice call accepted and billed per started minute (250 coins / +125 diamonds), `CallBilling` unique per minute; poor man with 10 coins → `402 INSUFFICIENT_COINS` at start.
+  - KYC: reject requires note; resubmit → `PENDING`; verify → `VERIFIED`; admin KYC queue/counts.
+  - Withdrawals: below-minimum (`4,999` → `400`), unsupported method `400`, above-balance `400`; request reserves 5,000; idempotency replay returns same request (`alreadyProcessed`); hold ledger `-5000`; cancel refunds; idempotent cancel; kyc/approval-state guards; admin queue shows user/KYC/account; approve → paid without reference `400`; paid with real reference; repeated transitions `alreadyProcessed`; second request paid, third rejected with note and refunded; final wallet balance `B - 5000` (`7,200` = 12,200 − 5,000), `pending 0`, `lifetimeWithdrawn 5000`, `lifetimeEarned 200`; stats `PAID=1`, `REJECTED=1`.
+  - Admin users search, overview stats, audit log contains settings/package/KYC/withdrawal actions.
+  - Fixture cleanup removed all `e2e_*` users, ledger rows, audit rows and packages; economy settings were restored (`chatRateCoins=30`, billing enabled) and seeded state verified (`nova` 250/6,500, `kai` 100/0, 7 packages).
+- **Flutter tests** (`economy_helpers_test.dart`, `economy_smoke_test.dart`, `admin_economy_smoke_test.dart`, wallet helper tests + existing 124+ tests) — 172 passed.
+- **Live browser verification** at `http://localhost:8080` with the rebuilt web bundle:
+  - Logged in as `pulseadmin` → Profile shows **Economy admin dashboard** → Overview tab renders live stats (501 users, 239 women, coins in wallets, 6,500 diamonds, pending queues empty, audit) from `/api/admin/overview`; Settings tab renders all editable inputs (chat 30, voice 250, video 1,000, earn share, diamonds per `$1`, minimum withdrawal, fee) with live values.
+  - Logged in as `nova` → Profile shows **Diamonds & earnings** (no admin dashboard entry) → renders `6,500 diamonds ≈ $1.30`, lifetime earned 0, withdrawn 0, live conversion/minimum note, rate card, **Request withdrawal** / **Verify identity (KYC)** buttons and the seeded `ADJUSTMENT` ledger row labelled as not earned from payments.
+- Seed balances were never spent during verification; throwaway accounts were used for all mutations and deleted afterwards.

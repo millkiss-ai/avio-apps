@@ -181,6 +181,24 @@ void main() {
       expect(shown, server);
     });
 
+    test('CHAT_CHARGE has honest labels and is only shown when chat billing is enabled', () {
+      expect(walletFilterLabel('CHAT_CHARGE'), 'Chat charges');
+      expect(walletTransactionTitle({'type': 'CHAT_CHARGE'}), 'Chat message charge');
+      const server = ['ALL', 'COIN_PURCHASE', 'CALL_CHARGE', 'CHAT_CHARGE'];
+      expect(
+        visibleWalletFilters(server, callChargesEnabled: false),
+        ['ALL', 'COIN_PURCHASE'],
+      );
+      expect(
+        visibleWalletFilters(server, callChargesEnabled: false, chatChargesEnabled: true),
+        ['ALL', 'COIN_PURCHASE', 'CHAT_CHARGE'],
+      );
+      expect(
+        visibleWalletFilters(server, callChargesEnabled: true, chatChargesEnabled: true),
+        server,
+      );
+    });
+
     test('visibleWalletFilters normalizes, de-duplicates, adds ALL and tolerates junk', () {
       expect(visibleWalletFilters(const [], callChargesEnabled: false), ['ALL']);
       expect(

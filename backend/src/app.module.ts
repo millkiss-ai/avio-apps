@@ -17,6 +17,7 @@ import { RankingsModule } from './rankings/rankings.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PrivacyModule } from './privacy/privacy.module';
 import { SettingsModule } from './settings/settings.module';
+import { EconomyModule } from './economy/economy.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { SettingsModule } from './settings/settings.module';
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
     PrismaModule,
     AuthModule,
+    EconomyModule,
     SocialModule,
     WalletModule,
     VipModule,
