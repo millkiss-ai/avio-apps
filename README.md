@@ -788,7 +788,7 @@ What the public sources actually support (captured during research):
 
 | Item | Finding | Status |
 | --- | --- | --- |
-| Charges | 30 coins per message, 250 coins per voice minute, 1,000 coins per video minute | Publicly reported (Dating App Report hands-on check) — used as defaults |
+| Charges | Publicly reported SOYO: 30 coins/message, 250 coins/voice minute, 1,000 coins/video minute. **Pulse defaults are owner-configured: 20 coins/message, 400 coins/voice minute, 600 coins/video minute** (editable in Admin Settings). | Publicly reported SOYO rates (Dating App Report hands-on check); **Pulse defaults are configurable and not SOYO-official** |
 | Package denominations / price points | Public MENA reseller listings list much larger coin bundles (e.g. 20,000 coins / `$1.99` up to 1,000,000 / `$99.99`). **Pulse defaults are owner-configured (not SOYO-official):** 1,000/$1.99, 2,500/$4.99, 5,000/$9.99, 10,000/$14.89, 25,000/$40.00, 50,000/$79.99, 100,000/$150.00. | Public reseller listings; **Pulse coin amounts/prices are configurable defaults (not SOYO-official)**. Current in-app SOYO prices not officially published. |
 | Coin vs. diamond roles | Coins are spendable only; diamonds are the cash-out currency | Publicly reported |
 | Withdrawal review | Manual review (commonly 1–3+ business days), payout method/account must be verified and in good standing; methods/minimums vary by region | Publicly reported |
@@ -808,9 +808,9 @@ The same caveats are returned by `GET /api/economy/rates` (`researchNote`) and `
 | `chatBillingEnabled` | `true` | Charge private chat messages from an eligible man to a woman |
 | `callBillingEnabled` | `true` | Charge voice/video calls from an eligible man to a woman per started minute |
 | `giftEarningEnabled` | `true` | Eligible gifts from a man to a woman credit diamonds instead of coins |
-| `chatRateCoins` | `30` | Coins per message (1–1,000,000) |
-| `voiceRateCoinsPerMinute` | `250` | Coins per started voice minute |
-| `videoRateCoinsPerMinute` | `1000` | Coins per started video minute |
+| `chatRateCoins` | `20` | Coins per message (1–1,000,000) |
+| `voiceRateCoinsPerMinute` | `400` | Coins per started voice minute |
+| `videoRateCoinsPerMinute` | `600` | Coins per started video minute |
 | `diamondEarnBps` | `5000` | Share of spent coins credited as diamonds, in basis points (0–10,000; 5000 = 50%) |
 | `withdrawalsEnabled` | `true` | Allow women to request withdrawals |
 | `requireKyc` | `true` | Require admin-verified KYC before a withdrawal request is accepted |
@@ -820,7 +820,7 @@ The same caveats are returned by `GET /api/economy/rates` (`researchNote`) and `
 | `payoutMethods` | `bank_transfer`, `paypal`, `gcash`, `payoneer` | Enabled payout methods (`usdt` is implemented but not enabled by default) |
 | `payoutNote` | `Manual payout after admin review. Processing usually takes 1-3 business days.` | Shown on the withdrawal screen |
 
-**Formula:** `diamondsForCoins(coins) = floor(floor(coins) * diamondEarnBps / 10000)`. Example at defaults: a 30-coin message charges the man 30 coins and credits the woman `floor(30 * 0.5) = 15` diamonds; a 250-coin voice minute credits 125 diamonds; a 1,000-coin video minute credits 500 diamonds. Values are snapshotted onto `CallBilling`, `DiamondLedgerEntry` and `WithdrawalRequest` rows so later rate changes never rewrite history.
+**Formula:** `diamondsForCoins(coins) = floor(floor(coins) * diamondEarnBps / 10000)`. Example at defaults: a 20-coin message charges the man 20 coins and credits the woman `floor(20 * 0.5) = 10` diamonds; a 400-coin voice minute credits 200 diamonds; a 600-coin video minute credits 300 diamonds. Values are snapshotted onto `CallBilling`, `DiamondLedgerEntry` and `WithdrawalRequest` rows so later rate changes never rewrite history.
 
 **Eligible pair:** only `Man` payer → `Woman` earner is billed/credited by the economy module. All other pairs keep their legacy behavior (no chat/call charge; gifts still credit the recipient's coin wallet as before). Women message and call free; men never earn diamonds. Diamond earnings and withdrawals are women-only: men receive `403 "Diamond earnings and withdrawals are available to women accounts only"`.
 

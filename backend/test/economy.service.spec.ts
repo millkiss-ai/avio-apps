@@ -449,11 +449,11 @@ function setup() {
 }
 
 describe('economy helpers and defaults', () => {
-  it('uses the publicly reported SOYO rates and configurable Pulse earning defaults', () => {
+  it('uses the Pulse default rates and configurable earning defaults', () => {
     expect(DEFAULT_ECONOMY_SETTINGS).toMatchObject({
-      chatRateCoins: 30,
-      voiceRateCoinsPerMinute: 250,
-      videoRateCoinsPerMinute: 1000,
+      chatRateCoins: 20,
+      voiceRateCoinsPerMinute: 400,
+      videoRateCoinsPerMinute: 600,
       diamondsPerUsd: 5000,
       minWithdrawalDiamonds: 5000,
     });
@@ -573,14 +573,14 @@ describe('EconomyService settings & packages', () => {
 });
 
 describe('EconomyService chat / call / gift billing', () => {
-  it('charges a man 30 coins and credits the woman 15 diamonds for a private message; women message free', async () => {
+  it('charges a man 20 coins and credits the woman 10 diamonds for a private message; women message free', async () => {
     const { service, state, realtime, addUser, seedCoins, prisma } = setup();
     const man = addUser({ id: 'm1', username: 'kai', gender: 'Man' });
     const woman = addUser({ id: 'w1', username: 'nova', gender: 'Woman' });
     seedCoins(man.id, 100);
 
     const ctx = await service.chatBillingContext(man.id, woman.id);
-    expect(ctx).toMatchObject({ rateCoins: 30, earnBps: 5000, senderGender: 'Man', recipientGender: 'Woman' });
+    expect(ctx).toMatchObject({ rateCoins: 20, earnBps: 5000, senderGender: 'Man', recipientGender: 'Woman' });
 
     const billing = await service.chargeChatMessageInTx(prisma, {
       messageId: 'msg1',
@@ -589,26 +589,26 @@ describe('EconomyService chat / call / gift billing', () => {
       senderGender: 'Man',
       recipientGender: 'Woman',
     });
-    expect(billing).toMatchObject({ chargedCoins: 30, diamondsCredited: 15, coinBalance: 70 });
-    expect(state.wallets.find((w) => w.userId === man.id).balance).toBe(70n);
-    expect(state.diamondWallets.find((w) => w.userId === woman.id).balance).toBe(15n);
+    expect(billing).toMatchObject({ chargedCoins: 20, diamondsCredited: 10, coinBalance: 80 });
+    expect(state.wallets.find((w) => w.userId === man.id).balance).toBe(80n);
+    expect(state.diamondWallets.find((w) => w.userId === woman.id).balance).toBe(10n);
     expect(state.ledger[0]).toMatchObject({
       type: 'CHAT_CHARGE',
-      amount: -30n,
-      balanceAfter: 70n,
+      amount: -20n,
+      balanceAfter: 80n,
       idempotencyKey: 'chat:msg1:charge',
     });
     expect(state.diamondLedger[0]).toMatchObject({
       type: 'EARNING',
-      amount: 15n,
+      amount: 10n,
       sourceType: 'CHAT',
       idempotencyKey: 'chat:msg1:earn',
     });
 
-    service.notifyCoinBalance(man.id, 70);
-    service.notifyDiamondBalance(woman.id, 15);
-    expect(realtime.emitToUser).toHaveBeenCalledWith(man.id, 'wallet:updated', { balance: 70 });
-    expect(realtime.emitToUser).toHaveBeenCalledWith(woman.id, 'diamonds:updated', { balance: 15 });
+    service.notifyCoinBalance(man.id, 80);
+    service.notifyDiamondBalance(woman.id, 10);
+    expect(realtime.emitToUser).toHaveBeenCalledWith(man.id, 'wallet:updated', { balance: 80 });
+    expect(realtime.emitToUser).toHaveBeenCalledWith(woman.id, 'diamonds:updated', { balance: 10 });
 
     // A woman messaging a man, or man->man, is not billed.
     expect(await service.chatBillingContext(woman.id, man.id)).toBeNull();
@@ -621,14 +621,14 @@ describe('EconomyService chat / call / gift billing', () => {
         recipientGender: 'Man',
       }),
     ).toBeNull();
-    expect(state.wallets.find((w) => w.userId === man.id).balance).toBe(70n);
+    expect(state.wallets.find((w) => w.userId === man.id).balance).toBe(80n);
   });
 
   it('rejects a paid chat message with 402 INSUFFICIENT_COINS and never credits diamonds', async () => {
     const { service, state, addUser, seedCoins, prisma } = setup();
     const man = addUser({ id: 'm2', username: 'low', gender: 'Man' });
     const woman = addUser({ id: 'w2', username: 'earner', gender: 'Woman' });
-    seedCoins(man.id, 20);
+    seedCoins(man.id, 10);
 
     let caught: any;
     try {
@@ -646,10 +646,10 @@ describe('EconomyService chat / call / gift billing', () => {
     expect(caught.getStatus()).toBe(402);
     expect(caught.getResponse()).toMatchObject({
       code: 'INSUFFICIENT_COINS',
-      required: 30,
-      balance: 20,
+      required: 20,
+      balance: 10,
     });
-    expect(state.wallets.find((w) => w.userId === man.id).balance).toBe(20n);
+    expect(state.wallets.find((w) => w.userId === man.id).balance).toBe(10n);
     expect(state.diamondWallets).toHaveLength(0);
     expect(state.diamondLedger).toHaveLength(0);
   });
@@ -658,7 +658,7 @@ describe('EconomyService chat / call / gift billing', () => {
     const { service, state, addUser, seedCoins, prisma } = setup();
     const man = addUser({ id: 'm3', username: 'caller', gender: 'Man' });
     const woman = addUser({ id: 'w3', username: 'callee', gender: 'Woman' });
-    seedCoins(man.id, 600);
+    seedCoins(man.id, 1000);
     const call = {
       id: 'call1',
       callerId: man.id,
@@ -673,26 +673,26 @@ describe('EconomyService chat / call / gift billing', () => {
     expect(first).toMatchObject({
       billable: true,
       minutesBilled: 2,
-      coinsCharged: 500,
-      diamondsCredited: 250,
+      coinsCharged: 800,
+      diamondsCredited: 400,
       insufficient: false,
-      ratePerMinute: 250,
+      ratePerMinute: 400,
     });
     // Calling again for the same minutes never double-charges.
     const repeat = await service.billCallUpTo(call, 2);
-    expect(repeat).toMatchObject({ minutesBilled: 2, coinsCharged: 500, diamondsCredited: 250 });
+    expect(repeat).toMatchObject({ minutesBilled: 2, coinsCharged: 800, diamondsCredited: 400 });
     expect(state.callBillings).toHaveLength(2);
     expect(state.ledger.filter((e) => e.type === 'CALL_CHARGE')).toHaveLength(2);
     expect(state.diamondLedger.filter((e) => e.type === 'EARNING')).toHaveLength(2);
-    expect(state.wallets.find((w) => w.userId === man.id).balance).toBe(100n);
-    expect(state.diamondWallets.find((w) => w.userId === woman.id).balance).toBe(250n);
+    expect(state.wallets.find((w) => w.userId === man.id).balance).toBe(200n);
+    expect(state.diamondWallets.find((w) => w.userId === woman.id).balance).toBe(400n);
 
-    // Only 100 coins left: minute 3 cannot be charged.
+    // Only 200 coins left: minute 3 cannot be charged.
     const third = await service.billCallUpTo(call, 3);
-    expect(third).toMatchObject({ minutesBilled: 2, coinsCharged: 500, insufficient: true });
+    expect(third).toMatchObject({ minutesBilled: 2, coinsCharged: 800, insufficient: true });
     expect(state.callBillings).toHaveLength(2);
-    expect(state.wallets.find((w) => w.userId === man.id).balance).toBe(100n);
-    expect(state.diamondWallets.find((w) => w.userId === woman.id).balance).toBe(250n);
+    expect(state.wallets.find((w) => w.userId === man.id).balance).toBe(200n);
+    expect(state.diamondWallets.find((w) => w.userId === woman.id).balance).toBe(400n);
 
     await expect(service.assertCallerCanPay(man.id, 'VOICE', 'Man', 'Woman')).rejects.toThrow(HttpException);
   });
@@ -701,10 +701,10 @@ describe('EconomyService chat / call / gift billing', () => {
     const { service, state, addUser, seedCoins, prisma } = setup();
     const man = addUser({ id: 'm4', username: 'video', gender: 'Man' });
     const woman = addUser({ id: 'w4', username: 'star', gender: 'Woman' });
-    seedCoins(man.id, 1200);
+    seedCoins(man.id, 1000);
 
     expect(await service.assertCallerCanPay(man.id, 'VIDEO', 'Man', 'Woman')).toMatchObject({
-      ratePerMinute: 1000,
+      ratePerMinute: 600,
       kind: 'VIDEO',
     });
     const call = {
@@ -716,10 +716,10 @@ describe('EconomyService chat / call / gift billing', () => {
       callee: { gender: 'Woman' },
     };
     const one = await service.billCallUpTo(call, 1);
-    expect(one).toMatchObject({ coinsCharged: 1000, diamondsCredited: 500, minutesBilled: 1 });
+    expect(one).toMatchObject({ coinsCharged: 600, diamondsCredited: 300, minutesBilled: 1 });
     const two = await service.billCallUpTo(call, 2);
-    expect(two).toMatchObject({ coinsCharged: 1000, diamondsCredited: 500, insufficient: true });
-    expect(state.wallets.find((w) => w.userId === man.id).balance).toBe(200n);
+    expect(two).toMatchObject({ coinsCharged: 600, diamondsCredited: 300, insufficient: true });
+    expect(state.wallets.find((w) => w.userId === man.id).balance).toBe(400n);
 
     // Woman calling a man is not a paid call.
     const freeCall = { ...call, id: 'call-free', callerId: woman.id, calleeId: man.id, caller: { gender: 'Woman' }, callee: { gender: 'Man' } };
@@ -1070,7 +1070,7 @@ describe('EconomyService admin overview & guard', () => {
     expect(stats.kyc.pending).toBe(0);
 
     const overview = await fake.service.adminGetSettings();
-    expect(overview.settings.chatRateCoins).toBe(30);
+    expect(overview.settings.chatRateCoins).toBe(20);
     expect(overview.payoutMethodOptions.length).toBeGreaterThanOrEqual(4);
     expect(overview.researchNote).toContain('SOYO');
   });

@@ -5,7 +5,9 @@
  * --------------------
  * - Public SOYO charge settings reported by Dating App Report's hands-on check
  *   (Android, US, Sep 2026): 30 coins per message, 250 coins per voice minute,
- *   1,000 coins per video minute. Those three numbers are the default rates.
+ *   1,000 coins per video minute. Pulse owner-configured defaults are 20 coins
+ *   per message, 400 per voice minute and 600 per video minute; every rate is
+ *   editable in the admin dashboard.
  * - Public SOYO reseller listings (MENA) list packages such as 20,000 coins for
  *   $1.99, 50,000 for $4.99, 100,000 for $9.99, 200,000 for $19.99, 500,000 for
  *   $49.99, 800,000 for $79.99 and 1,000,000 for $99.99. Those are the default
@@ -45,9 +47,9 @@ export const DEFAULT_ECONOMY_SETTINGS: EconomySettingsValues = {
   chatBillingEnabled: true,
   callBillingEnabled: true,
   giftEarningEnabled: true,
-  chatRateCoins: 30,
-  voiceRateCoinsPerMinute: 250,
-  videoRateCoinsPerMinute: 1000,
+  chatRateCoins: 20,
+  voiceRateCoinsPerMinute: 400,
+  videoRateCoinsPerMinute: 600,
   diamondEarnBps: 5000,
   withdrawalsEnabled: true,
   requireKyc: true,
@@ -72,7 +74,7 @@ export const PAYOUT_METHODS: ReadonlyArray<{ id: string; label: string; accountL
 ];
 
 export const ECONOMY_RESEARCH_NOTE =
-  'Default call and chat rates follow publicly reported SOYO charge settings (30 coins/message, 250 coins/voice minute, 1,000 coins/video minute). SOYO does not publish its diamond earning share, so the 50% default is a configurable Pulse setting, not a SOYO figure. The 5,000 diamonds = $1 rate and 5,000 diamond minimum withdrawal are the requested Pulse defaults; public payout reports vary by region and are not official.';
+  'Pulse owner-configured defaults are 20 coins/message, 400 coins/voice minute and 600 coins/video minute (publicly reported SOYO charge settings are 30/250/1,000; all rates are editable here). SOYO does not publish its diamond earning share, so the 50% default is a configurable Pulse setting, not a SOYO figure. The 5,000 diamonds = $1 rate and 5,000 diamond minimum withdrawal are the requested Pulse defaults; public payout reports vary by region and are not official.';
 
 export type CoinPackageSeed = {
   id: string;
