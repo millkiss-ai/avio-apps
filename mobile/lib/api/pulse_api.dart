@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// True when [value] looks like a deliverable email address.
 bool isEmailAddress(String value) {
@@ -22,25 +23,34 @@ class PulseApi extends ChangeNotifier {
   static String get _baseUrl {
     const configuredUrl = String.fromEnvironment('API_BASE_URL');
     if (configuredUrl.isNotEmpty) return configuredUrl;
-    return kIsWeb ? 'http://localhost:3000/api' : 'http://10.0.2.2:3000/api';
+    if (kIsWeb) {
+      // When opened from another device on the same Wi-Fi (e.g. a phone),
+      // use the host the page was loaded from instead of localhost.
+      final host = Uri.base.host;
+      if (host.isNotEmpty && host != 'localhost' && host != '127.0.0.1') {
+        return 'http://$host:3000/api';
+      }
+      return 'http://localhost:3000/api';
+    }
+    return 'http://10.0.2.2:3000/api';
   }
 
   /// Socket.IO origin (the API base URL without the trailing `/api`).
   static String get socketBaseUrl => _baseUrl.replaceFirst(RegExp(r'/api/?$'), '');
 
   /// Reads the stored access token (used by the realtime socket handshake).
-  Future<String?> readAccessToken() => _storage.read(key: 'accessToken');
+  Future<String?> readAccessToken() => _storage.read('accessToken');
 
   final Dio dio = Dio(BaseOptions(
     baseUrl: _baseUrl,
   ));
-  final FlutterSecureStorage _storage = const FlutterSecureStorage();
+  final _PulseTokenStore _storage = const _PulseTokenStore();
   Map<String, dynamic>? currentUser;
 
   PulseApi() {
     dio.interceptors.add(InterceptorsWrapper(
       onRequest: (options, handler) async {
-        final token = await _storage.read(key: 'accessToken');
+        final token = await _storage.read('accessToken');
         if (token != null) options.headers['Authorization'] = 'Bearer $token';
         handler.next(options);
       },
@@ -54,7 +64,7 @@ class PulseApi extends ChangeNotifier {
   }
 
   Future<void> restoreSession() async {
-    final token = await _storage.read(key: 'accessToken');
+    final token = await _storage.read('accessToken');
     if (token == null) return;
     final response = await dio.get('/auth/me');
     currentUser = response.data as Map<String, dynamic>;
@@ -115,8 +125,8 @@ class PulseApi extends ChangeNotifier {
   }
 
   Future<void> _saveSession(Map<String, dynamic> data) async {
-    await _storage.write(key: 'accessToken', value: data['accessToken']);
-    await _storage.write(key: 'refreshToken', value: data['refreshToken']);
+    await _storage.write('accessToken', data['accessToken'] as String);
+    await _storage.write('refreshToken', data['refreshToken'] as String);
     await restoreSession();
   }
 
@@ -1484,4 +1494,39 @@ String pulseErrorMessage(Object error, {String fallback = 'Something went wrong.
     }
   }
   return fallback;
+}
+
+/// Stores session tokens securely on mobile devices. On web, flutter_secure_storage
+/// needs Web Crypto (HTTPS/localhost only), so plain HTTP LAN testing would fail
+/// to persist the session. SharedPreferences (localStorage) keeps LAN web usable;
+/// serve over HTTPS for any shared or production web deployment.
+class _PulseTokenStore {
+  const _PulseTokenStore();
+
+  static const FlutterSecureStorage _secure = FlutterSecureStorage();
+  static const List<String> _webKeys = ['accessToken', 'refreshToken'];
+
+  Future<String?> read(String key) async {
+    if (kIsWeb) return (await SharedPreferences.getInstance()).getString(key);
+    return _secure.read(key: key);
+  }
+
+  Future<void> write(String key, String value) async {
+    if (kIsWeb) {
+      await (await SharedPreferences.getInstance()).setString(key, value);
+      return;
+    }
+    await _secure.write(key: key, value: value);
+  }
+
+  Future<void> deleteAll() async {
+    if (kIsWeb) {
+      final prefs = await SharedPreferences.getInstance();
+      for (final key in _webKeys) {
+        await prefs.remove(key);
+      }
+      return;
+    }
+    await _secure.deleteAll();
+  }
 }
