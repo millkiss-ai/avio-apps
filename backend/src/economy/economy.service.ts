@@ -9,7 +9,7 @@
   Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { randomBytes } from 'crypto';
+import { randomBytes, randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import {
@@ -1807,8 +1807,27 @@ export class EconomyService implements OnModuleInit {
       };
     }
     const coinsSpent = Math.abs(Number(spendAgg?._sum?.amount ?? 0));
+    const safeCount = async (delegate: any, args: any) => {
+      try {
+        return delegate?.count ? Number(await delegate.count(args)) : 0;
+      } catch {
+        return 0;
+      }
+    };
+    const [openReports, openSupportTickets, suspendedUsers, bannedUsers, activeLiveRooms, totalPosts] =
+      await Promise.all([
+        safeCount((this.prisma as any).report, { where: { status: 'OPEN' } }),
+        safeCount((this.prisma as any).supportTicket, { where: { status: 'OPEN' } }),
+        safeCount((this.prisma as any).user, { where: { status: 'SUSPENDED' } }),
+        safeCount((this.prisma as any).user, { where: { status: 'BANNED' } }),
+        safeCount((this.prisma as any).liveRoom, { where: { status: 'LIVE' } }),
+        safeCount((this.prisma as any).post, {}),
+      ]);
     return {
       users: { total: totalUsers, women },
+      moderation: { openReports, openSupportTickets, suspendedUsers, bannedUsers },
+      live: { activeRooms: activeLiveRooms },
+      posts: { total: totalPosts },
       coins: {
         circulating: Number(coinSum?._sum?.balance ?? 0),
         spentOnChatCallsGifts: coinsSpent,
@@ -1830,10 +1849,12 @@ export class EconomyService implements OnModuleInit {
     };
   }
 
-  async adminUsers(query: { q?: unknown; take?: unknown } = {}) {
+  async adminUsers(query: { q?: unknown; take?: unknown; role?: unknown; status?: unknown } = {}) {
     const rawTake = Number(query?.take);
     const take = Number.isFinite(rawTake) ? Math.max(1, Math.min(Math.floor(rawTake), 50)) : 25;
     const q = typeof query?.q === 'string' ? query.q.trim() : '';
+    const roleFilter = typeof query?.role === 'string' ? query.role.trim().toUpperCase() : '';
+    const statusFilter = typeof query?.status === 'string' ? query.status.trim().toUpperCase() : '';
     const where: any = q
       ? {
           OR: [
@@ -1843,6 +1864,10 @@ export class EconomyService implements OnModuleInit {
           ],
         }
       : {};
+    if (roleFilter === 'ADMIN' || roleFilter === 'USER') where.role = roleFilter;
+    if (statusFilter === 'ACTIVE' || statusFilter === 'SUSPENDED' || statusFilter === 'BANNED') {
+      where.status = statusFilter;
+    }
     const rows = await this.prisma.user.findMany({
       where,
       orderBy: [{ createdAt: 'desc' }],
@@ -1867,6 +1892,8 @@ export class EconomyService implements OnModuleInit {
     });
     return {
       q,
+      role: roleFilter || null,
+      status: statusFilter || null,
       take,
       count: rows.length,
       items: rows.map((row: any) => ({
@@ -1921,6 +1948,965 @@ export class EconomyService implements OnModuleInit {
         },
       })),
     };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Admin operations: user management, moderation, support, ledger, analytics
+  // ---------------------------------------------------------------------------
+
+  private adminUserIdSelect() {
+    return { id: true, username: true, email: true, profile: { select: { displayName: true, avatarUrl: true } } };
+  }
+
+  private shapeAdminUserRef(user: any) {
+    if (!user) return null;
+    return {
+      id: user.id,
+      username: user.username,
+      displayName: user.profile?.displayName || user.fullName || user.username,
+      avatarUrl: user.profile?.avatarUrl ?? null,
+    };
+  }
+
+  /** Admin: full profile, balances, KYC, recent ledger entries and withdrawals of one user. */
+  async adminUserDetail(userId: string) {
+    const prisma = this.prisma as any;
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        username: true,
+        email: true,
+        phone: true,
+        fullName: true,
+        role: true,
+        status: true,
+        gender: true,
+        country: true,
+        language: true,
+        dateOfBirth: true,
+        emailVerified: true,
+        phoneVerified: true,
+        twoFactorEnabled: true,
+        createdAt: true,
+        lastActiveAt: true,
+        profile: { select: { displayName: true, avatarUrl: true, biography: true, location: true, isVerified: true } },
+        wallet: { select: { balance: true } },
+        diamondWallet: { select: { balance: true, pending: true, lifetimeEarned: true, lifetimeWithdrawn: true } },
+        kycProfile: {
+          select: {
+            id: true,
+            legalName: true,
+            idType: true,
+            idNumber: true,
+            status: true,
+            note: true,
+            submittedAt: true,
+            reviewedAt: true,
+          },
+        },
+        _count: { select: { withdrawalRequests: true, posts: true, receivedReports: true, sentReports: true, coinPurchases: true } },
+      },
+    });
+    if (!user) throw new NotFoundException('User not found');
+
+    const [coinEntries, diamondEntries, withdrawals] = await Promise.all([
+      prisma.ledgerEntry.findMany({
+        where: { wallet: { userId } },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 15,
+        include: { actor: { select: { id: true, username: true, profile: { select: { displayName: true } } } } },
+      }),
+      prisma.diamondLedgerEntry.findMany({
+        where: { userId },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 15,
+      }),
+      prisma.withdrawalRequest.findMany({
+        where: { userId },
+        orderBy: [{ createdAt: 'desc' }],
+        take: 10,
+        select: {
+          id: true,
+          reference: true,
+          diamonds: true,
+          netDiamonds: true,
+          payoutUsdCents: true,
+          currency: true,
+          method: true,
+          status: true,
+          payoutReference: true,
+          adminNote: true,
+          submittedAt: true,
+          paidAt: true,
+          createdAt: true,
+        },
+      }),
+    ]);
+
+    return {
+      user: {
+        id: user.id,
+        username: user.username,
+        email: user.email ?? null,
+        phone: user.phone ?? null,
+        fullName: user.fullName ?? null,
+        displayName: user.profile?.displayName || user.fullName || user.username,
+        avatarUrl: user.profile?.avatarUrl ?? null,
+        biography: user.profile?.biography ?? null,
+        location: user.profile?.location ?? null,
+        profileVerified: !!user.profile?.isVerified,
+        role: user.role,
+        status: user.status,
+        gender: user.gender ?? null,
+        country: user.country ?? null,
+        language: user.language ?? null,
+        dateOfBirth: user.dateOfBirth ?? null,
+        emailVerified: !!user.emailVerified,
+        phoneVerified: !!user.phoneVerified,
+        twoFactorEnabled: !!user.twoFactorEnabled,
+        createdAt: user.createdAt,
+        lastActiveAt: user.lastActiveAt ?? null,
+        coinBalance: Number(user.wallet?.balance ?? 0),
+        diamondBalance: Number(user.diamondWallet?.balance ?? 0),
+        diamondPending: Number(user.diamondWallet?.pending ?? 0),
+        lifetimeEarned: Number(user.diamondWallet?.lifetimeEarned ?? 0),
+        lifetimeWithdrawn: Number(user.diamondWallet?.lifetimeWithdrawn ?? 0),
+        kycStatus: user.kycProfile?.status ?? null,
+        withdrawals: user._count?.withdrawalRequests ?? 0,
+        posts: user._count?.posts ?? 0,
+        reportsReceived: user._count?.receivedReports ?? 0,
+        reportsSent: user._count?.sentReports ?? 0,
+        purchases: user._count?.coinPurchases ?? 0,
+      },
+      kyc: user.kycProfile
+        ? {
+            id: user.kycProfile.id,
+            legalName: user.kycProfile.legalName,
+            idType: user.kycProfile.idType,
+            idNumber: user.kycProfile.idNumber,
+            status: user.kycProfile.status,
+            note: user.kycProfile.note ?? null,
+            submittedAt: user.kycProfile.submittedAt,
+            reviewedAt: user.kycProfile.reviewedAt ?? null,
+          }
+        : null,
+      recentCoinTransactions: (coinEntries ?? []).map((entry: any) => ({
+        id: entry.id,
+        type: entry.type,
+        amount: Number(entry.amount),
+        balanceAfter: Number(entry.balanceAfter),
+        createdAt: entry.createdAt,
+        reference: entry.providerRef ?? entry.id,
+        actor: entry.actor
+          ? {
+              id: entry.actor.id,
+              username: entry.actor.username,
+              displayName: entry.actor.profile?.displayName || entry.actor.username,
+            }
+          : null,
+      })),
+      recentDiamondTransactions: (diamondEntries ?? []).map((entry: any) => shapeDiamondTransactionEntry(entry)),
+      withdrawals: (withdrawals ?? []).map((w: any) => ({
+        id: w.id,
+        reference: w.reference,
+        diamonds: w.diamonds,
+        netDiamonds: w.netDiamonds,
+        payoutUsdCents: w.payoutUsdCents,
+        payoutUsdLabel: formatUsdCents(w.payoutUsdCents),
+        currency: w.currency ?? 'USD',
+        method: w.method,
+        status: w.status,
+        payoutReference: w.payoutReference ?? null,
+        adminNote: w.adminNote ?? null,
+        submittedAt: w.submittedAt,
+        paidAt: w.paidAt ?? null,
+        createdAt: w.createdAt ?? w.submittedAt,
+      })),
+    };
+  }
+
+  /** Admin: manually credit or debit coins/diamonds with a required reason and audit trail. */
+  async adminAdjustUserBalance(userId: string, adminId: string, input: any) {
+    const prisma = this.prisma as any;
+    const body = input && typeof input === 'object' ? input : {};
+    const currency = String(body.currency ?? '').trim().toUpperCase();
+    if (!['COINS', 'DIAMONDS'].includes(currency)) {
+      throw new BadRequestException('currency must be COINS or DIAMONDS');
+    }
+    const amount = Number(body.amount);
+    if (!Number.isFinite(amount) || !Number.isInteger(amount) || amount === 0) {
+      throw new BadRequestException('amount must be a non-zero whole number');
+    }
+    if (Math.abs(amount) > 100_000_000) {
+      throw new BadRequestException('amount must be between -100,000,000 and 100,000,000');
+    }
+    const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+    if (reason.length < 2) throw new BadRequestException('A reason is required for manual balance adjustments');
+    if (reason.length > 300) throw new BadRequestException('reason cannot be longer than 300 characters');
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, username: true, status: true },
+    });
+    if (!user) throw new NotFoundException('User not found');
+    if (user.status === 'DELETED') throw new BadRequestException('Cannot adjust a deleted account');
+
+    const key = `admin-adjust:${currency.toLowerCase()}:${randomUUID()}`;
+    const result = await prisma.$transaction(async (tx: any) => {
+      if (currency === 'COINS') {
+        let wallet = await tx.wallet.findUnique({ where: { userId } });
+        if (!wallet) wallet = await tx.wallet.create({ data: { userId, balance: 0n } });
+        const before = Number(wallet.balance ?? 0n);
+        const after = before + amount;
+        if (after < 0) {
+          throw new BadRequestException(`Insufficient coin balance (${before} coins) for this deduction`);
+        }
+        await tx.wallet.update({ where: { id: wallet.id }, data: { balance: BigInt(after) } });
+        const ledger = await tx.ledgerEntry.create({
+          data: {
+            walletId: wallet.id,
+            actorId: adminId,
+            type: 'ADJUSTMENT',
+            amount: BigInt(amount),
+            balanceAfter: BigInt(after),
+            providerRef: `admin:${adminId}`,
+            idempotencyKey: key,
+          },
+        });
+        return { balanceBefore: before, balanceAfter: after, ledgerId: ledger.id };
+      }
+      const wallet = await this.ensureDiamondWallet(userId, tx);
+      const before = Number(wallet.balance ?? 0n);
+      const after = before + amount;
+      if (after < 0) {
+        throw new BadRequestException(`Insufficient diamond balance (${before} diamonds) for this deduction`);
+      }
+      const pendingAfter = Number(wallet.pending ?? 0n);
+      await tx.diamondWallet.update({ where: { id: wallet.id }, data: { balance: BigInt(after) } });
+      const entry = await tx.diamondLedgerEntry.create({
+        data: {
+          diamondWalletId: wallet.id,
+          userId,
+          type: 'ADJUSTMENT',
+          amount: BigInt(amount),
+          balanceAfter: BigInt(after),
+          pendingAfter: BigInt(pendingAfter),
+          sourceType: 'ADMIN',
+          sourceId: adminId,
+          description: reason,
+          idempotencyKey: key,
+        },
+      });
+      return { balanceBefore: before, balanceAfter: after, ledgerId: entry.id };
+    });
+
+    await this.audit(adminId, currency === 'COINS' ? 'COINS_ADJUSTED' : 'DIAMONDS_ADJUSTED', 'User', userId, {
+      amount,
+      reason,
+      balanceBefore: result.balanceBefore,
+      balanceAfter: result.balanceAfter,
+      ledgerId: result.ledgerId,
+    });
+    if (currency === 'COINS') this.notifyCoinBalance(userId, result.balanceAfter);
+    else this.notifyDiamondBalance(userId, result.balanceAfter);
+
+    const [walletRow, diamondRow] = await Promise.all([
+      prisma.wallet.findUnique({ where: { userId }, select: { balance: true } }),
+      prisma.diamondWallet.findUnique({ where: { userId }, select: { balance: true, pending: true } }),
+    ]);
+    return {
+      adjustment: {
+        id: result.ledgerId,
+        currency,
+        amount,
+        reason,
+        balanceBefore: result.balanceBefore,
+        balanceAfter: result.balanceAfter,
+      },
+      user: {
+        id: user.id,
+        username: user.username,
+        coinBalance: Number(walletRow?.balance ?? 0),
+        diamondBalance: Number(diamondRow?.balance ?? 0),
+        diamondPending: Number(diamondRow?.pending ?? 0),
+      },
+    };
+  }
+
+  /** Admin: suspend, ban or reactivate a user account. */
+  async adminUpdateUserStatus(userId: string, adminId: string, input: any) {
+    const prisma = this.prisma as any;
+    const body = input && typeof input === 'object' ? input : {};
+    const status = String(body.status ?? '').trim().toUpperCase();
+    const allowed = ['ACTIVE', 'SUSPENDED', 'BANNED'];
+    if (!allowed.includes(status)) throw new BadRequestException(`status must be one of ${allowed.join(', ')}`);
+    if (userId === adminId) {
+      throw new BadRequestException('You cannot change the status of your own admin account');
+    }
+    const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+    if (status !== 'ACTIVE' && reason.length < 2) {
+      throw new BadRequestException('A reason is required to suspend or ban an account');
+    }
+    if (reason.length > 300) throw new BadRequestException('reason cannot be longer than 300 characters');
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, username: true, status: true },
+    });
+    if (!user) throw new NotFoundException('User not found');
+    if (user.status === 'DELETED') throw new BadRequestException('Deleted accounts cannot be changed');
+    if (user.status === status) {
+      return { alreadyProcessed: true, user: { id: user.id, username: user.username, status } };
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: { status },
+      select: { id: true, username: true, status: true },
+    });
+    if (status !== 'ACTIVE' && prisma.refreshToken?.deleteMany) {
+      await prisma.refreshToken.deleteMany({ where: { userId } }).catch(() => undefined);
+    }
+    await this.audit(adminId, 'USER_STATUS_UPDATED', 'User', userId, {
+      from: user.status,
+      to: status,
+      reason: reason || null,
+    });
+    return { alreadyProcessed: false, user: updated, previousStatus: user.status };
+  }
+
+  /** Admin: promote a user to admin or demote an admin (never the last active admin). */
+  async adminUpdateUserRole(userId: string, adminId: string, input: any) {
+    const prisma = this.prisma as any;
+    const body = input && typeof input === 'object' ? input : {};
+    const role = String(body.role ?? '').trim().toUpperCase();
+    if (!['USER', 'ADMIN'].includes(role)) throw new BadRequestException('role must be USER or ADMIN');
+    if (userId === adminId) throw new BadRequestException('You cannot change your own admin role');
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, username: true, role: true, status: true },
+    });
+    if (!user) throw new NotFoundException('User not found');
+    if (user.status === 'DELETED') throw new BadRequestException('Deleted accounts cannot be changed');
+    if (user.role === role) {
+      return { alreadyProcessed: true, user: { id: user.id, username: user.username, role } };
+    }
+    if (role === 'USER' && user.role === 'ADMIN') {
+      const remaining = await prisma.user.count({
+        where: { role: 'ADMIN', status: 'ACTIVE', id: { not: userId } },
+      });
+      if (!remaining) throw new BadRequestException('At least one active admin is required');
+    }
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: { role },
+      select: { id: true, username: true, role: true },
+    });
+    await this.audit(adminId, 'USER_ROLE_UPDATED', 'User', userId, { from: user.role, to: role });
+    return { alreadyProcessed: false, user: updated, previousRole: user.role };
+  }
+
+  /** Admin: moderation queue of user/post/message reports. */
+  async adminListReports(query: { status?: unknown; take?: unknown; skip?: unknown } = {}) {
+    const prisma = this.prisma as any;
+    const rawStatus = typeof query?.status === 'string' ? query.status.trim().toUpperCase() : 'OPEN';
+    const status = ['OPEN', 'RESOLVED', 'DISMISSED', 'ALL'].includes(rawStatus) ? rawStatus : 'OPEN';
+    const { take, skip } = parsePaging(query ?? {}, 30);
+    const where = status === 'ALL' ? {} : { status };
+    const [rows, total, grouped] = await Promise.all([
+      prisma.report.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take,
+        skip,
+        include: {
+          reporter: { select: this.adminUserIdSelect() },
+          reportedUser: {
+            select: {
+              id: true,
+              username: true,
+              status: true,
+              profile: { select: { displayName: true, avatarUrl: true } },
+            },
+          },
+          post: { select: { id: true, text: true, createdAt: true, authorId: true } },
+        },
+      }),
+      prisma.report.count({ where }),
+      prisma.report.groupBy({ by: ['status'], _count: { _all: true } }),
+    ]);
+    const counts: Record<string, number> = { OPEN: 0, RESOLVED: 0, DISMISSED: 0 };
+    for (const group of grouped ?? []) counts[group.status] = group._count?._all ?? 0;
+    counts.ALL = counts.OPEN + counts.RESOLVED + counts.DISMISSED;
+    return {
+      status,
+      take,
+      skip,
+      total,
+      hasMore: skip + rows.length < total,
+      counts,
+      statuses: ['ALL', 'OPEN', 'RESOLVED', 'DISMISSED'],
+      items: rows.map((row: any) => ({
+        id: row.id,
+        reason: row.reason,
+        details: row.details ?? null,
+        status: row.status,
+        createdAt: row.createdAt,
+        conversationId: row.conversationId ?? null,
+        messageId: row.messageId ?? null,
+        postId: row.postId ?? null,
+        reporter: row.reporter
+          ? {
+              id: row.reporter.id,
+              username: row.reporter.username,
+              displayName: row.reporter.profile?.displayName || row.reporter.username,
+              avatarUrl: row.reporter.profile?.avatarUrl ?? null,
+            }
+          : null,
+        reportedUser: row.reportedUser
+          ? {
+              id: row.reportedUser.id,
+              username: row.reportedUser.username,
+              displayName: row.reportedUser.profile?.displayName || row.reportedUser.username,
+              avatarUrl: row.reportedUser.profile?.avatarUrl ?? null,
+              status: row.reportedUser.status,
+            }
+          : null,
+        post: row.post
+          ? {
+              id: row.post.id,
+              text: row.post.text,
+              createdAt: row.post.createdAt,
+              authorId: row.post.authorId,
+            }
+          : null,
+      })),
+    };
+  }
+
+  /** Admin: dismiss a report, warn, remove the reported post, or suspend/ban the user. */
+  async adminResolveReport(reportId: string, adminId: string, input: any) {
+    const prisma = this.prisma as any;
+    const body = input && typeof input === 'object' ? input : {};
+    const action = String(body.action ?? '').trim().toUpperCase();
+    const actions = ['DISMISS', 'WARN', 'REMOVE_POST', 'SUSPEND_USER', 'BAN_USER'];
+    if (!actions.includes(action)) throw new BadRequestException(`action must be one of ${actions.join(', ')}`);
+    const note = typeof body.note === 'string' ? body.note.trim() : '';
+    if (note.length > 300) throw new BadRequestException('note cannot be longer than 300 characters');
+
+    const report = await prisma.report.findUnique({
+      where: { id: reportId },
+      include: { reportedUser: { select: { id: true, username: true, status: true } } },
+    });
+    if (!report) throw new NotFoundException('Report not found');
+    if (report.status !== 'OPEN') {
+      return { alreadyProcessed: true, action: null, report: { id: report.id, status: report.status } };
+    }
+    if ((action === 'SUSPEND_USER' || action === 'BAN_USER') && !report.reportedUser) {
+      throw new BadRequestException('This report has no reported user');
+    }
+    if (
+      (action === 'SUSPEND_USER' || action === 'BAN_USER') &&
+      report.reportedUser?.id === adminId
+    ) {
+      throw new BadRequestException('You cannot action your own admin account');
+    }
+    if (action === 'REMOVE_POST' && !report.postId) {
+      throw new BadRequestException('This report is not linked to a post');
+    }
+
+    if (action === 'REMOVE_POST') {
+      const post = await prisma.post.findUnique({
+        where: { id: report.postId },
+        select: { id: true, authorId: true },
+      });
+      if (post) {
+        // Deleting the post cascades its reports, so audit the outcome here.
+        await prisma.post.delete({ where: { id: post.id } });
+        await this.audit(adminId, 'REPORT_REMOVE_POST', 'Report', reportId, {
+          note: note || null,
+          postId: post.id,
+          authorId: post.authorId,
+          reportedUserId: report.reportedUser?.id ?? null,
+          reason: report.reason,
+        });
+        return {
+          alreadyProcessed: false,
+          action,
+          removedPostId: post.id,
+          report: { id: report.id, status: 'RESOLVED' },
+        };
+      }
+    }
+
+    if (action === 'SUSPEND_USER' || action === 'BAN_USER') {
+      const targetStatus = action === 'BAN_USER' ? 'BANNED' : 'SUSPENDED';
+      if (report.reportedUser.status !== 'DELETED') {
+        await prisma.user.update({
+          where: { id: report.reportedUser.id },
+          data: { status: targetStatus },
+        });
+        if (prisma.refreshToken?.deleteMany) {
+          await prisma.refreshToken.deleteMany({ where: { userId: report.reportedUser.id } }).catch(() => undefined);
+        }
+      }
+    }
+
+    const finalStatus = action === 'DISMISS' ? 'DISMISSED' : 'RESOLVED';
+    const updated = await prisma.report.update({ where: { id: reportId }, data: { status: finalStatus } });
+    await this.audit(adminId, `REPORT_${action}`, 'Report', reportId, {
+      note: note || null,
+      reportedUserId: report.reportedUser?.id ?? null,
+      postId: report.postId ?? null,
+      reason: report.reason,
+    });
+    return {
+      alreadyProcessed: false,
+      action,
+      report: { id: updated.id, status: updated.status },
+    };
+  }
+
+  /** Admin: help & support ticket queue. */
+  async adminListSupportTickets(query: { status?: unknown; take?: unknown; skip?: unknown } = {}) {
+    const prisma = this.prisma as any;
+    const rawStatus = typeof query?.status === 'string' ? query.status.trim().toUpperCase() : 'ALL';
+    const statuses = ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'];
+    const status = rawStatus === 'ALL' || statuses.includes(rawStatus) ? rawStatus : 'ALL';
+    const { take, skip } = parsePaging(query ?? {}, 30);
+    const where = status === 'ALL' ? {} : { status };
+    const [rows, total, grouped] = await Promise.all([
+      prisma.supportTicket.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take,
+        skip,
+        include: { user: { select: this.adminUserIdSelect() } },
+      }),
+      prisma.supportTicket.count({ where }),
+      prisma.supportTicket.groupBy({ by: ['status'], _count: { _all: true } }),
+    ]);
+    const counts: Record<string, number> = { OPEN: 0, IN_PROGRESS: 0, RESOLVED: 0, CLOSED: 0 };
+    for (const group of grouped ?? []) counts[group.status] = group._count?._all ?? 0;
+    counts.ALL = counts.OPEN + counts.IN_PROGRESS + counts.RESOLVED + counts.CLOSED;
+    return {
+      status,
+      take,
+      skip,
+      total,
+      hasMore: skip + rows.length < total,
+      counts,
+      statuses: ['ALL', ...statuses],
+      items: rows.map((row: any) => ({
+        id: row.id,
+        type: row.type,
+        subject: row.subject,
+        message: row.message,
+        status: row.status,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+        user: row.user
+          ? {
+              id: row.user.id,
+              username: row.user.username,
+              email: row.user.email ?? null,
+              displayName: row.user.profile?.displayName || row.user.username,
+              avatarUrl: row.user.profile?.avatarUrl ?? null,
+            }
+          : null,
+      })),
+    };
+  }
+
+  /** Admin: move a support ticket through its workflow. */
+  async adminUpdateSupportTicket(ticketId: string, adminId: string, input: any) {
+    const prisma = this.prisma as any;
+    const body = input && typeof input === 'object' ? input : {};
+    const status = String(body.status ?? '').trim().toUpperCase();
+    const allowed = ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'];
+    if (!allowed.includes(status)) throw new BadRequestException(`status must be one of ${allowed.join(', ')}`);
+    const ticket = await prisma.supportTicket.findUnique({
+      where: { id: ticketId },
+      select: { id: true, status: true, subject: true, userId: true },
+    });
+    if (!ticket) throw new NotFoundException('Support ticket not found');
+    if (ticket.status === status) {
+      return { alreadyProcessed: true, ticket: { id: ticket.id, status } };
+    }
+    const updated = await prisma.supportTicket.update({
+      where: { id: ticketId },
+      data: { status },
+      select: { id: true, status: true, updatedAt: true },
+    });
+    await this.audit(adminId, 'SUPPORT_TICKET_UPDATED', 'SupportTicket', ticketId, {
+      from: ticket.status,
+      to: status,
+      subject: ticket.subject,
+      userId: ticket.userId,
+    });
+    return {
+      alreadyProcessed: false,
+      ticket: { id: updated.id, status: updated.status, updatedAt: updated.updatedAt ?? null },
+      previousStatus: ticket.status,
+    };
+  }
+
+  /** Admin: global coin or diamond ledger with type and user search. */
+  async adminListTransactions(
+    query: { currency?: unknown; type?: unknown; q?: unknown; take?: unknown; skip?: unknown } = {},
+  ) {
+    const prisma = this.prisma as any;
+    const rawCurrency = typeof query?.currency === 'string' ? query.currency.trim().toUpperCase() : 'COINS';
+    const currency = rawCurrency === 'DIAMONDS' ? 'DIAMONDS' : 'COINS';
+    const { take, skip } = parsePaging(query ?? {}, 30);
+    const q = typeof query?.q === 'string' ? query.q.trim() : '';
+
+    if (currency === 'DIAMONDS') {
+      const types = ['ALL', 'EARNING', 'GIFT_EARNING', 'WITHDRAWAL', 'WITHDRAWAL_REFUND', 'ADJUSTMENT'];
+      const rawType = typeof query?.type === 'string' ? query.type.trim().toUpperCase() : 'ALL';
+      const type = types.includes(rawType) ? rawType : 'ALL';
+      const where: any = {};
+      if (type !== 'ALL') where.type = type;
+      if (q) {
+        where.user = {
+          OR: [
+            { username: { contains: q, mode: 'insensitive' } },
+            { email: { contains: q, mode: 'insensitive' } },
+          ],
+        };
+      }
+      const [rows, total] = await Promise.all([
+        prisma.diamondLedgerEntry.findMany({
+          where,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take,
+          skip,
+          include: { user: { select: this.adminUserIdSelect() } },
+        }),
+        prisma.diamondLedgerEntry.count({ where }),
+      ]);
+      return {
+        currency,
+        type,
+        types,
+        q,
+        take,
+        skip,
+        total,
+        hasMore: skip + rows.length < total,
+        items: rows.map((row: any) => ({
+          id: row.id,
+          currency: 'DIAMONDS',
+          type: row.type,
+          direction: Number(row.amount) >= 0 ? 'credit' : 'debit',
+          amount: Number(row.amount),
+          balanceAfter: Number(row.balanceAfter),
+          pendingAfter: Number(row.pendingAfter ?? 0),
+          createdAt: row.createdAt,
+          reference: row.sourceId ?? row.id,
+          description: row.description ?? null,
+          sourceType: row.sourceType ?? null,
+          actor: null,
+          user: this.shapeAdminUserRef(row.user),
+        })),
+      };
+    }
+
+    const types = [
+      'ALL',
+      'COIN_PURCHASE',
+      'GIFT_SENT',
+      'GIFT_RECEIVED',
+      'CALL_CHARGE',
+      'CHAT_CHARGE',
+      'REWARD',
+      'REFUND',
+      'WITHDRAWAL',
+      'SUBSCRIPTION',
+      'ADJUSTMENT',
+    ];
+    const rawType = typeof query?.type === 'string' ? query.type.trim().toUpperCase() : 'ALL';
+    const type = types.includes(rawType) ? rawType : 'ALL';
+    const where: any = {};
+    if (type !== 'ALL') where.type = type;
+    if (q) {
+      where.wallet = {
+        user: {
+          OR: [
+            { username: { contains: q, mode: 'insensitive' } },
+            { email: { contains: q, mode: 'insensitive' } },
+          ],
+        },
+      };
+    }
+    const [rows, total] = await Promise.all([
+      prisma.ledgerEntry.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take,
+        skip,
+        include: {
+          wallet: { select: { userId: true, user: { select: this.adminUserIdSelect() } } },
+          actor: { select: { id: true, username: true, profile: { select: { displayName: true } } } },
+        },
+      }),
+      prisma.ledgerEntry.count({ where }),
+    ]);
+    return {
+      currency,
+      type,
+      types,
+      q,
+      take,
+      skip,
+      total,
+      hasMore: skip + rows.length < total,
+      items: rows.map((row: any) => ({
+        id: row.id,
+        currency: 'COINS',
+        type: row.type,
+        direction: Number(row.amount) >= 0 ? 'credit' : 'debit',
+        amount: Number(row.amount),
+        balanceAfter: Number(row.balanceAfter),
+        pendingAfter: 0,
+        createdAt: row.createdAt,
+        reference: row.providerRef ?? row.id,
+        description: null,
+        sourceType: null,
+        actor: row.actor
+          ? {
+              id: row.actor.id,
+              username: row.actor.username,
+              displayName: row.actor.profile?.displayName || row.actor.username,
+            }
+          : null,
+        user: this.shapeAdminUserRef(row.wallet?.user),
+      })),
+    };
+  }
+
+  /** Admin: coin purchase history (real provider statuses only). */
+  async adminListPurchases(query: { status?: unknown; take?: unknown; skip?: unknown } = {}) {
+    const prisma = this.prisma as any;
+    const rawStatus = typeof query?.status === 'string' ? query.status.trim().toUpperCase() : 'ALL';
+    const statuses = ['ALL', 'PENDING', 'PAID', 'FAILED', 'CANCELLED', 'REFUNDED'];
+    const status = statuses.includes(rawStatus) ? rawStatus : 'ALL';
+    const { take, skip } = parsePaging(query ?? {}, 30);
+    const where = status === 'ALL' ? {} : { status };
+    const [rows, total] = await Promise.all([
+      prisma.coinPurchase.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take,
+        skip,
+        include: { user: { select: this.adminUserIdSelect() } },
+      }),
+      prisma.coinPurchase.count({ where }),
+    ]);
+    return {
+      status,
+      take,
+      skip,
+      total,
+      hasMore: skip + rows.length < total,
+      items: rows.map((row: any) => ({
+        id: row.id,
+        reference: row.reference,
+        packageId: row.packageId,
+        packageName: row.packageName,
+        coins: row.coins,
+        bonusCoins: row.bonusCoins ?? 0,
+        totalCoins: row.totalCoins,
+        priceCents: row.priceCents,
+        priceLabel: formatUsdCents(row.priceCents),
+        currency: row.currency ?? 'USD',
+        provider: row.provider,
+        status: row.status,
+        createdAt: row.createdAt,
+        paidAt: row.paidAt ?? null,
+        failureReason: row.failureReason ?? null,
+        user: this.shapeAdminUserRef(row.user),
+      })),
+    };
+  }
+
+  /** Admin: daily revenue, spend, earnings, signups, payouts and reports for charts. */
+  async adminAnalytics(query: { days?: unknown } = {}) {
+    const prisma = this.prisma as any;
+    const rawDays = Number(query?.days);
+    const days = Number.isFinite(rawDays) ? Math.max(1, Math.min(Math.floor(rawDays), 90)) : 14;
+    const since = new Date();
+    since.setUTCHours(0, 0, 0, 0);
+    since.setUTCDate(since.getUTCDate() - (days - 1));
+    const dayKey = (value: any) => new Date(value).toISOString().slice(0, 10);
+    const buckets = new Map<string, any>();
+    for (let i = 0; i < days; i++) {
+      const day = new Date(since);
+      day.setUTCDate(since.getUTCDate() + i);
+      buckets.set(dayKey(day), {
+        date: dayKey(day),
+        revenueCents: 0,
+        purchases: 0,
+        coinsSpent: 0,
+        diamondsEarned: 0,
+        newUsers: 0,
+        newWomen: 0,
+        payoutsCents: 0,
+        payoutsDiamonds: 0,
+        reports: 0,
+      });
+    }
+    const safeRows = async (fn: () => Promise<any[]>): Promise<any[]> => {
+      try {
+        return (await fn()) ?? [];
+      } catch {
+        return [];
+      }
+    };
+    const [spendRows, earnRows, purchaseRows, userRows, payoutRows, reportRows] = await Promise.all([
+      safeRows(() =>
+        prisma.ledgerEntry.findMany({
+          where: { createdAt: { gte: since }, type: { in: ['CHAT_CHARGE', 'CALL_CHARGE', 'GIFT_SENT'] } },
+          select: { createdAt: true, amount: true },
+        }),
+      ),
+      safeRows(() =>
+        prisma.diamondLedgerEntry.findMany({
+          where: { createdAt: { gte: since }, type: { in: ['EARNING', 'GIFT_EARNING'] } },
+          select: { createdAt: true, amount: true },
+        }),
+      ),
+      safeRows(() =>
+        prisma.coinPurchase.findMany({
+          where: {
+            status: 'PAID',
+            OR: [{ paidAt: { gte: since } }, { paidAt: null, createdAt: { gte: since } }],
+          },
+          select: { paidAt: true, createdAt: true, priceCents: true },
+        }),
+      ),
+      safeRows(() =>
+        prisma.user.findMany({
+          where: { createdAt: { gte: since } },
+          select: { createdAt: true, gender: true },
+        }),
+      ),
+      safeRows(() =>
+        prisma.withdrawalRequest.findMany({
+          where: {
+            status: 'PAID',
+            OR: [{ paidAt: { gte: since } }, { paidAt: null, reviewedAt: { gte: since } }],
+          },
+          select: { paidAt: true, reviewedAt: true, payoutUsdCents: true, diamonds: true },
+        }),
+      ),
+      safeRows(() =>
+        prisma.report.findMany({
+          where: { createdAt: { gte: since } },
+          select: { createdAt: true },
+        }),
+      ),
+    ]);
+    for (const row of spendRows) {
+      const bucket = buckets.get(dayKey(row.createdAt));
+      if (bucket) bucket.coinsSpent += Math.abs(Number(row.amount ?? 0));
+    }
+    for (const row of earnRows) {
+      const bucket = buckets.get(dayKey(row.createdAt));
+      if (bucket) bucket.diamondsEarned += Number(row.amount ?? 0);
+    }
+    for (const row of purchaseRows) {
+      const bucket = buckets.get(dayKey(row.paidAt ?? row.createdAt));
+      if (bucket) {
+        bucket.revenueCents += Number(row.priceCents ?? 0);
+        bucket.purchases += 1;
+      }
+    }
+    for (const row of userRows) {
+      const bucket = buckets.get(dayKey(row.createdAt));
+      if (bucket) {
+        bucket.newUsers += 1;
+        if (normalizeGender(row.gender) === 'woman') bucket.newWomen += 1;
+      }
+    }
+    for (const row of payoutRows) {
+      const bucket = buckets.get(dayKey(row.paidAt ?? row.reviewedAt));
+      if (bucket) {
+        bucket.payoutsCents += Number(row.payoutUsdCents ?? 0);
+        bucket.payoutsDiamonds += Number(row.diamonds ?? 0);
+      }
+    }
+    for (const row of reportRows) {
+      const bucket = buckets.get(dayKey(row.createdAt));
+      if (bucket) bucket.reports += 1;
+    }
+    const list = Array.from(buckets.values());
+    const totals = list.reduce(
+      (acc, bucket) => {
+        for (const key of [
+          'revenueCents',
+          'purchases',
+          'coinsSpent',
+          'diamondsEarned',
+          'newUsers',
+          'newWomen',
+          'payoutsCents',
+          'payoutsDiamonds',
+          'reports',
+        ]) {
+          acc[key] += bucket[key];
+        }
+        return acc;
+      },
+      {
+        revenueCents: 0,
+        purchases: 0,
+        coinsSpent: 0,
+        diamondsEarned: 0,
+        newUsers: 0,
+        newWomen: 0,
+        payoutsCents: 0,
+        payoutsDiamonds: 0,
+        reports: 0,
+      },
+    );
+    return { days, since: since.toISOString(), generatedAt: new Date().toISOString(), buckets: list, totals };
+  }
+
+  /** Admin: send an in-app SYSTEM notification to active users (all, women or men). */
+  async adminBroadcastNotification(adminId: string, input: any) {
+    const prisma = this.prisma as any;
+    const body = input && typeof input === 'object' ? input : {};
+    const title = typeof body.title === 'string' ? body.title.trim() : '';
+    const message = typeof body.body === 'string' ? body.body.trim() : '';
+    const rawAudience = typeof body.audience === 'string' ? body.audience.trim().toUpperCase() : 'ALL';
+    const audience = ['ALL', 'WOMEN', 'MEN'].includes(rawAudience) ? rawAudience : 'ALL';
+    if (title.length < 2) throw new BadRequestException('title must be at least 2 characters');
+    if (title.length > 120) throw new BadRequestException('title cannot be longer than 120 characters');
+    if (message.length > 500) throw new BadRequestException('body cannot be longer than 500 characters');
+
+    const where: any = { status: 'ACTIVE' };
+    if (audience === 'WOMEN') where.gender = { equals: 'woman', mode: 'insensitive' };
+    if (audience === 'MEN') where.gender = { equals: 'man', mode: 'insensitive' };
+    const users = await prisma.user.findMany({ where, select: { id: true } });
+    const ids = (users ?? []).map((u: any) => u.id).filter(Boolean);
+    let sent = 0;
+    for (let i = 0; i < ids.length; i += 500) {
+      const chunk = ids.slice(i, i + 500);
+      const result = await prisma.notification.createMany({
+        data: chunk.map((userId: string) => ({ userId, type: 'SYSTEM', title, body: message || null })),
+      });
+      sent += Number(result?.count ?? chunk.length);
+    }
+    await this.audit(adminId, 'NOTIFICATION_BROADCAST', 'Notification', null, {
+      title,
+      body: message || null,
+      audience,
+      recipients: sent,
+    });
+    return { sent, audience, title };
   }
 }
 

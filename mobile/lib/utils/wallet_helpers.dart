@@ -163,6 +163,8 @@ String walletFilterLabel(String filter) {
       return 'Withdrawals';
     case 'SUBSCRIPTION':
       return 'Subscriptions';
+    case 'ADJUSTMENT':
+      return 'Admin adjustments';
     default:
       return filter.isEmpty ? 'All' : filter[0] + filter.substring(1).toLowerCase();
   }
@@ -259,6 +261,8 @@ String walletTransactionTitle(Map<String, dynamic> item) {
       return 'Withdrawal';
     case 'SUBSCRIPTION':
       return 'Subscription';
+    case 'ADJUSTMENT':
+      return 'Admin balance adjustment';
     default:
       if (type.isEmpty) return 'Wallet transaction';
       final lower = type.replaceAll('_', ' ').toLowerCase();
@@ -324,6 +328,8 @@ IconData walletTransactionIcon(Map<String, dynamic> item) {
       return Icons.call_rounded;
     case 'CHAT_CHARGE':
       return Icons.chat_bubble_rounded;
+    case 'ADJUSTMENT':
+      return Icons.tune_rounded;
     default:
       return Icons.receipt_long_rounded;
   }
@@ -345,6 +351,8 @@ Color walletTransactionColor(Map<String, dynamic> item) {
       return const Color(0xFF0F766E);
     case 'CHAT_CHARGE':
       return const Color(0xFF2AA4E8);
+    case 'ADJUSTMENT':
+      return const Color(0xFF6B4A00);
     default:
       return const Color(0xFF777C86);
   }

@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 import '../../api/pulse_api.dart';
 import '../../utils/economy_helpers.dart';
 import 'admin_dashboard_screen.dart';
+import 'admin_user_detail_sheet.dart';
 
-/// Admin: search users and inspect their coin/diamond balances and KYC state.
+/// Admin: search and filter users, inspect balances/KYC and open the user
+/// management sheet for adjustments, suspension/bans and role changes.
 class AdminUsersTab extends StatefulWidget {
   const AdminUsersTab({super.key});
 
@@ -15,6 +17,8 @@ class AdminUsersTab extends StatefulWidget {
 
 class _AdminUsersTabState extends State<AdminUsersTab> {
   final _search = TextEditingController();
+  String _role = '';
+  String _status = '';
   bool _loading = true;
   String? _error;
   List<Map<String, dynamic>> _items = const [];
@@ -38,7 +42,12 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
       _error = null;
     });
     try {
-      final data = await context.read<PulseApi>().adminUsers(q: _search.text, take: 40);
+      final data = await context.read<PulseApi>().adminUsers(
+            q: _search.text,
+            role: _role,
+            status: _status,
+            take: 40,
+          );
       if (!mounted) return;
       setState(() {
         _items = mapListOf(data['items']);
@@ -54,35 +63,132 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
     }
   }
 
+  Future<void> _manage(Map<String, dynamic> user) async {
+    final id = stringOrNull(user['id']) ?? stringOrNull(user['username']) ?? '';
+    if (id.isEmpty) return;
+    final changed = await showAdminUserSheet(context, id);
+    if (changed == true && mounted) await _load();
+  }
+
+  void _setRole(String role) {
+    if (_role == role) return;
+    setState(() => _role = role);
+    _load();
+  }
+
+  void _setStatus(String status) {
+    if (_status == status) return;
+    setState(() => _status = status);
+    _load();
+  }
+
+  Widget _filterChip({
+    required Key key,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: ChoiceChip(
+        key: key,
+        label: Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+        selected: selected,
+        visualDensity: VisualDensity.compact,
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        onSelected: (_) => onTap(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
         Container(
           color: Colors.white,
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-          child: Row(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: TextField(
-                  key: const ValueKey('admin-users-search'),
-                  controller: _search,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: (_) => _load(),
-                  decoration: const InputDecoration(
-                    hintText: 'Search username, email or name',
-                    prefixIcon: Icon(Icons.search_rounded, size: 20),
-                    border: OutlineInputBorder(),
-                    isDense: true,
-                    contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: const ValueKey('admin-users-search'),
+                      controller: _search,
+                      textInputAction: TextInputAction.search,
+                      onSubmitted: (_) => _load(),
+                      decoration: const InputDecoration(
+                        hintText: 'Search username, email or name',
+                        prefixIcon: Icon(Icons.search_rounded, size: 20),
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 6),
+                  IconButton(
+                    key: const ValueKey('admin-users-search-submit'),
+                    tooltip: 'Search',
+                    onPressed: _load,
+                    icon: const Icon(Icons.arrow_forward_rounded),
+                  ),
+                ],
               ),
-              const SizedBox(width: 6),
-              IconButton(
-                tooltip: 'Search',
-                onPressed: _load,
-                icon: const Icon(Icons.arrow_forward_rounded),
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _filterChip(
+                      key: const ValueKey('admin-users-role-ALL'),
+                      label: 'All roles',
+                      selected: _role.isEmpty,
+                      onTap: () => _setRole(''),
+                    ),
+                    _filterChip(
+                      key: const ValueKey('admin-users-role-ADMIN'),
+                      label: 'Admins',
+                      selected: _role == 'ADMIN',
+                      onTap: () => _setRole('ADMIN'),
+                    ),
+                    _filterChip(
+                      key: const ValueKey('admin-users-role-USER'),
+                      label: 'Members',
+                      selected: _role == 'USER',
+                      onTap: () => _setRole('USER'),
+                    ),
+                    const SizedBox(width: 4),
+                    Container(width: 1, height: 22, color: adminCardBorder),
+                    const SizedBox(width: 10),
+                    _filterChip(
+                      key: const ValueKey('admin-users-status-ALL'),
+                      label: 'All statuses',
+                      selected: _status.isEmpty,
+                      onTap: () => _setStatus(''),
+                    ),
+                    _filterChip(
+                      key: const ValueKey('admin-users-status-ACTIVE'),
+                      label: 'Active',
+                      selected: _status == 'ACTIVE',
+                      onTap: () => _setStatus('ACTIVE'),
+                    ),
+                    _filterChip(
+                      key: const ValueKey('admin-users-status-SUSPENDED'),
+                      label: 'Suspended',
+                      selected: _status == 'SUSPENDED',
+                      onTap: () => _setStatus('SUSPENDED'),
+                    ),
+                    _filterChip(
+                      key: const ValueKey('admin-users-status-BANNED'),
+                      label: 'Banned',
+                      selected: _status == 'BANNED',
+                      onTap: () => _setStatus('BANNED'),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -121,7 +227,7 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
             Text('Showing $_count user${_count == 1 ? '' : 's'}', style: const TextStyle(color: adminMuted, fontSize: 12, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             for (final user in _items) ...[
-              _UserCard(user: user),
+              _UserCard(user: user, onManage: () => _manage(user)),
               const SizedBox(height: 8),
             ],
           ],
@@ -132,9 +238,10 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
 }
 
 class _UserCard extends StatelessWidget {
-  const _UserCard({required this.user});
+  const _UserCard({required this.user, required this.onManage});
 
   final Map<String, dynamic> user;
+  final VoidCallback onManage;
 
   @override
   Widget build(BuildContext context) {
@@ -147,6 +254,7 @@ class _UserCard extends StatelessWidget {
     final coins = intOf(user['coinBalance']);
     final diamonds = intOf(user['diamondBalance']);
     final pending = intOf(user['diamondPending']);
+    final userId = stringOrNull(user['id']) ?? username;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -198,6 +306,22 @@ class _UserCard extends StatelessWidget {
               _Pill(icon: Icons.payments_outlined, text: 'paid out ${formatDiamonds(intOf(user['lifetimeWithdrawn']))}', color: const Color(0xFF6B4A00)),
             ],
           ),
+          if (status != 'DELETED') ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: OutlinedButton.icon(
+                key: ValueKey('admin-user-manage-$userId'),
+                onPressed: onManage,
+                icon: const Icon(Icons.manage_accounts_outlined, size: 16),
+                label: const Text('View & manage'),
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

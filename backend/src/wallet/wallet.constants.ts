@@ -165,6 +165,7 @@ export const TRANSACTION_TYPES = [
   'REFUND',
   'CALL_CHARGE',
   'CHAT_CHARGE',
+  'ADJUSTMENT',
 ] as const;
 
 export type WalletTransactionFilter = (typeof TRANSACTION_TYPES)[number];

@@ -859,13 +859,17 @@ Diamonds are visible on **Profile → Diamonds & earnings** for every account; e
 
 - `User.role` (`USER` default, `ADMIN`) plus `AdminGuard` (runs after `JwtAuthGuard` and re-reads role/status from the database, so revoking admin access or suspending an account takes effect immediately even with an unexpired token). Non-admins receive `403 "Admin access required"`; unauthenticated requests remain `401`.
 - Seeded admin `pulseadmin` (see Test accounts). Set `ADMIN_SEED_PASSWORD` before `npm run prisma:seed` to override the default password. **Change it before sharing or deploying the database.**
-- The **Economy admin dashboard** opens from Profile → **Economy admin dashboard** (the entry is only shown to users with `role = ADMIN`, sourced from the profile API / `/api/economy/rates` viewer flags). Six tabs:
-  - **Overview** — live users/gender counts, circulating coins, coins spent, circulating/pending diamonds, lifetime earned/withdrawn, paid coin revenue and purchases, withdrawal counts and USD by status, KYC counts, pending queues, recent audit trail and the SOYO research note.
+- The **Economy admin dashboard** opens from Profile → **Economy admin dashboard** (the entry is only shown to users with `role = ADMIN`, sourced from the profile API / `/api/economy/rates` viewer flags). Ten tabs, modelled on the SOYO-style back office (queue-first overview, quick actions, moderation, support, ledgers and audit):
+  - **Overview** — quick actions (Reports, Support, Transactions, Audit log, Announcement), live users/gender counts, circulating coins, coins spent, circulating/pending diamonds, lifetime earned/withdrawn, paid coin revenue and purchases, withdrawal counts and USD by status, KYC counts, moderation counts (open reports/support tickets, suspended/banned users), a 14-day analytics card (paid revenue, coins spent, purchases, diamonds earned, payouts, new users/women, reports filed), open moderation/support previews, pending withdrawal/KYC previews, recent audit trail and the SOYO research note.
   - **Settings** — edit all `EconomySettings` fields (toggles, rates, earn share %, diamonds per `$1`, minimum withdrawal, fee %, payout methods, payout note) with validation and live save.
   - **Packages** — list, create, edit, deactivate/reactivate coin packages (price, coins, bonus, product id, description, popular flag, sort order).
   - **Payouts** — withdrawal queue with status filter/search, approve, mark paid with real reference, reject with admin note, and full account details for payout execution.
   - **KYC** — pending/all KYC submissions, verify or reject with note.
-  - **Users** — search users by username/name/email and view coin balance, diamond balance/pending, KYC status, lifetime earned/withdrawn and withdrawal counts.
+  - **Users** — search by username/name/email, filter by role (`ALL`/`ADMIN`/`USER`) and status (`ALL`/`ACTIVE`/`SUSPENDED`/`BANNED`), view coin balance, diamond balance/pending, KYC status, lifetime earned/withdrawn and withdrawal counts. **View & manage** opens a user sheet with full profile/KYC metadata, recent coin and diamond ledgers, withdrawals, and guarded actions: adjust coins/diamonds (signed whole number, required reason, never below zero, writes an `ADJUSTMENT` ledger entry + audit + realtime balance update), change account status (suspend/ban require a reason, revoke refresh tokens, cannot target yourself), and promote/remove admin (cannot target yourself; never removes the last active admin).
+  - **Reports** — moderation queue from user reports (`OPEN`/`RESOLVED`/`DISMISSED`/`ALL`) with reporter/reported user, reason, details and reported post; resolve as Dismiss, Warn, Remove post (deletes the post and cascades its reports), Suspend user or Ban user, with optional note. Suspend/ban revokes refresh tokens.
+  - **Support** — support ticket inbox (`OPEN`/`IN_PROGRESS`/`RESOLVED`/`CLOSED`/`ALL`) with type, user, subject, message and timestamp; move tickets between open, in progress, resolved, closed and reopened.
+  - **Transactions** — global coin and diamond ledger with type filter and user search, paged load-more, balance after and admin actor; plus coin purchase history with provider, price, package snapshot, status and failure reason.
+  - **Audit** — newest-first admin audit log of the last 100 recorded actions with admin, target, details and timestamp.
 
 ### API summary (all require `Authorization: Bearer <accessToken>`, `/api` prefix)
 
@@ -884,7 +888,7 @@ Diamonds are visible on **Profile → Diamonds & earnings** for every account; e
 
 | Method | Endpoint | Notes |
 | --- | --- | --- |
-| `GET` | `/api/admin/overview` | Live stats, pending withdrawals/KYC, counts, recent audit, `settings`, `researchNote` |
+| `GET` | `/api/admin/overview` | Live stats, pending withdrawals/KYC, counts, `analytics` (14-day buckets + totals), `openReports`/`openReportsTotal`/`reportCounts`, `openSupportTickets`/`openSupportTicketsTotal`/`ticketCounts`, recent audit, `settings`, `researchNote` |
 | `GET` / `PATCH` | `/api/admin/settings` | Read / update `EconomySettings` (validated: integer rate ranges, `diamondEarnBps` 0–10,000, `diamondsPerUsd` 1–10,000,000, `minWithdrawalDiamonds` ≥ 1, `withdrawalFeeBps` 0–5,000, non-empty subset of supported payout methods) |
 | `GET` / `POST` | `/api/admin/packages` | List all packages / create a package (`409` on duplicate id) |
 | `PATCH` / `DELETE` | `/api/admin/packages/:id` | Update a package / deactivate it (soft delete: `active = false`; seeded default packages can be re-activated/edited) |
@@ -894,10 +898,22 @@ Diamonds are visible on **Profile → Diamonds & earnings** for every account; e
 | `POST` | `/api/admin/withdrawals/:id/reject` | `PENDING/APPROVED → REJECTED` with `{ adminNote }` (required); refunds reserved diamonds (idempotent) |
 | `GET` | `/api/admin/kyc?status=&take=&skip=` | KYC submissions with counts |
 | `POST` | `/api/admin/kyc/:id/review` | `{ status: "VERIFIED" \| "REJECTED", note }`; note required when rejecting |
-| `GET` | `/api/admin/users?q=&take=&skip=` | Search users with coin/diamond balances, KYC status, lifetime earned/withdrawn, withdrawal count |
+| `GET` | `/api/admin/users?q=&role=&status=&take=&skip=` | Search users with coin/diamond balances, KYC status, lifetime earned/withdrawn, withdrawal count; optional role/status filters |
+| `GET` | `/api/admin/users/:id` | User detail: profile, balances, KYC record, recent coin and diamond ledger entries and withdrawals |
+| `POST` | `/api/admin/users/:id/adjust` | `{ currency: "COINS" \| "DIAMONDS", amount, reason }` - signed non-zero whole number, reason required, balance never goes negative; writes an `ADJUSTMENT` ledger entry, audit log and realtime balance update |
+| `PATCH` | `/api/admin/users/:id/status` | `{ status: "ACTIVE" \| "SUSPENDED" \| "BANNED", reason? }` - reason required for suspended/banned; rejects self-targeting; revokes refresh tokens |
+| `PATCH` | `/api/admin/users/:id/role` | `{ role: "USER" \| "ADMIN" }` - rejects self-targeting and removing the last active admin |
+| `GET` | `/api/admin/reports?status=&take=&skip=` | Moderation report queue with counts (`OPEN`/`RESOLVED`/`DISMISSED`/`ALL`) and reporter/reported/post details |
+| `POST` | `/api/admin/reports/:id/resolve` | `{ action: "DISMISS" \| "WARN" \| "REMOVE_POST" \| "SUSPEND_USER" \| "BAN_USER", note? }` - closes the report; remove post deletes it, suspend/ban revokes refresh tokens |
+| `GET` | `/api/admin/support-tickets?status=&take=&skip=` | Support ticket inbox with counts (`OPEN`/`IN_PROGRESS`/`RESOLVED`/`CLOSED`/`ALL`) |
+| `PATCH` | `/api/admin/support-tickets/:id` | `{ status }` - move a ticket between open, in progress, resolved, closed |
+| `GET` | `/api/admin/transactions?currency=&type=&q=&take=&skip=` | Global coin (`CHAT_CHARGE`, `CALL_CHARGE`, `GIFT_SENT`, `GIFT_RECEIVED`, `COIN_PURCHASE`, `ADJUSTMENT`, ...) or diamond ledger with type filter and user search |
+| `GET` | `/api/admin/purchases?status=&take=&skip=` | Coin purchase history with user, package snapshot, provider, price and status |
+| `GET` | `/api/admin/analytics?days=` | Daily buckets (up to 90 days, default 14) with revenue, purchases, coins spent, diamonds earned, payouts, new users/women and reports, plus totals |
+| `POST` | `/api/admin/notifications/broadcast` | `{ title, body?, audience: "ALL" \| "WOMEN" \| "MEN" }` - sends a `SYSTEM` notification to active users (chunked) and returns the recipient count |
 | `GET` | `/api/admin/audit?take=&skip=` | Admin audit log entries (`action`, `targetType`, `targetId`, `details`, admin, timestamp) |
 
-Audit actions recorded: `ECONOMY_SETTINGS_UPDATED`, `COIN_PACKAGE_CREATED`, `COIN_PACKAGE_UPDATED`, `COIN_PACKAGE_DEACTIVATED`, `KYC_VERIFIED`, `KYC_REJECTED`, `WITHDRAWAL_APPROVED`, `WITHDRAWAL_PAID`, `WITHDRAWAL_REJECTED`.
+Audit actions recorded: `ECONOMY_SETTINGS_UPDATED`, `COIN_PACKAGE_CREATED`, `COIN_PACKAGE_UPDATED`, `COIN_PACKAGE_DEACTIVATED`, `KYC_VERIFIED`, `KYC_REJECTED`, `WITHDRAWAL_APPROVED`, `WITHDRAWAL_PAID`, `WITHDRAWAL_REJECTED`, `USER_COINS_ADJUSTED`, `USER_DIAMONDS_ADJUSTED`, `USER_STATUS_UPDATED`, `USER_ROLE_UPDATED`, `REPORT_RESOLVED`, `SUPPORT_TICKET_UPDATED`, `NOTIFICATION_BROADCAST`.
 
 **Changes to existing endpoints**
 
@@ -917,7 +933,7 @@ Audit actions recorded: `ECONOMY_SETTINGS_UPDATED`, `COIN_PACKAGE_CREATED`, `COI
 | Withdraw | `mobile/lib/screens/withdraw_screen.dart` | Shows available diamonds and USD estimate, validates against the live minimum and payout methods, collects method, account name/number, bank name (when required) and note, generates an idempotency key per submission so double taps never double-reserve, and lists recent requests with status, payout reference / admin note and **Cancel** for `PENDING` rows. |
 | Wallet dashboard | `mobile/lib/screens/wallet_dashboard_screen.dart` | Adds a real diamond card (balance, USD value, eligibility) and links to Diamond earnings/transactions; coin purchase packages now come from the admin-managed catalogue. |
 | Wallet transactions | `mobile/lib/screens/wallet_transactions_screen.dart` + `mobile/lib/utils/wallet_helpers.dart` | Adds `CHAT_CHARGE` (Chat charges filter, chat-bubble icon, honest labels) and hides it unless `features.chatChargesEnabled`; call charges filter follows the live `callChargesEnabled` flag. |
-| Economy admin | `mobile/lib/screens/admin/admin_dashboard_screen.dart` (tabs: `admin_overview_tab.dart`, `admin_settings_screen.dart`, `admin_packages_screen.dart`, `admin_payouts_screen.dart`, `admin_kyc_screen.dart`, `admin_users_screen.dart`) | Six-tab admin dashboard described above; every mutation calls the real admin API, shows server errors inline, and refreshes data after success. |
+| Economy admin | `mobile/lib/screens/admin/admin_dashboard_screen.dart` (shell + overview), `admin_settings_screen.dart`, `admin_packages_screen.dart`, `admin_payouts_screen.dart`, `admin_kyc_screen.dart`, `admin_users_screen.dart`, `admin_user_detail_sheet.dart`, `admin_reports_screen.dart`, `admin_support_screen.dart`, `admin_transactions_screen.dart`, `admin_audit_screen.dart` | Ten-tab admin dashboard described above; every mutation calls the real admin API, shows server errors inline, and refreshes data after success. |
 | Profile entries | `mobile/lib/screens/profile_screen.dart` | **Diamonds & earnings** for all users; **Economy admin dashboard** only when the profile payload reports `role == ADMIN` (server-enforced regardless of UI). |
 | Shared helpers | `mobile/lib/utils/economy_helpers.dart`, `mobile/lib/widgets/diamond_transaction_tile.dart`, `mobile/lib/api/pulse_api.dart`, `mobile/lib/api/chat_socket.dart` | Formatting/validation helpers (rates, USD conversion, diamond amounts, statuses, labels), transaction tile widget, `PulseApi` economy/admin methods and realtime `chat:ready` / presence hooks used for online call eligibility tests. |
 
@@ -927,7 +943,7 @@ Audit actions recorded: `ECONOMY_SETTINGS_UPDATED`, `COIN_PACKAGE_CREATED`, `COI
   - `User.role` (`UserRole`: `USER`, `ADMIN`) and relation fields for the models below.
   - `DiamondWallet` (1:1 per user: `balance`, `pending`, `lifetimeEarned`, `lifetimeWithdrawn`) and `DiamondLedgerEntry` (`EARNING`, `GIFT_EARNING`, `WITHDRAWAL`, `WITHDRAWAL_REFUND`, `ADJUSTMENT`; amount, balanceAfter, counterparty, snapshot `earnBps`, idempotency key, metadata) — appends only, unique idempotency keys prevent duplicates.
   - `EconomySettings` (single `default` row with all rates/flags/fees), `CoinPackageConfig` (admin-managed packages), `CallBilling` (per call + `minuteIndex` unique, coins, diamonds, timestamps), `KycProfile` (per user, status `PENDING`/`VERIFIED`/`REJECTED`), `WithdrawalRequest` (reference, idempotency key, diamonds, USD math snapshot, status `PENDING`/`APPROVED`/`PAID`/`REJECTED`/`CANCELLED`, payout method/account snapshot, payout reference, admin note, timestamps) and `EconomyAuditLog`.
-  - `TransactionType` gains `CHAT_CHARGE`.
+  - `TransactionType` gains `CHAT_CHARGE` and `ADJUSTMENT` (the latter applied by migration `20261231000000_admin_adjustment`).
 - Seeder updates: `pulseadmin` (`ADMIN`, password `ADMIN_SEED_PASSWORD ?? 'Pulse!123'`), default `EconomySettings`, 7 default packages, and `nova`'s 6,500 diamonds as a logged `ADJUSTMENT` (not `EARNING`). `nova` keeps 250 coins, `kai` keeps 100 coins / 0 diamonds.
 
 ### Configuration (`backend/.env`)
@@ -956,12 +972,12 @@ No secrets are committed; `backend/.env` stays untracked.
 # Backend
 cd backend
 npm run build
-npm test -- --runInBand        # 14 suites, 194 tests passing (economy.service.spec.ts has 17 tests)
+npm test -- --runInBand        # 15 suites, 201 tests passing (economy.service.spec.ts + admin-ops.service.spec.ts)
 
 # Mobile
 cd ../mobile
-C:\src\flutter\bin\flutter.bat analyze                 # 0 errors (6 pre-existing warnings in unrelated screens)
-C:\src\flutter\bin\flutter.bat test                    # 172 tests passing
+C:\src\flutter\bin\flutter.bat analyze                 # 0 errors (pre-existing warnings/info in unrelated screens)
+C:\src\flutter\bin\flutter.bat test                    # 184 tests passing
 C:\src\flutter\bin\flutter.bat build web --release --no-wasm-dry-run
 ```
 
@@ -978,8 +994,9 @@ Live verification performed against the seeded database, live backend (`http://l
   - Withdrawals: below-minimum (`4,999` → `400`), unsupported method `400`, above-balance `400`; request reserves 5,000; idempotency replay returns same request (`alreadyProcessed`); hold ledger `-5000`; cancel refunds; idempotent cancel; kyc/approval-state guards; admin queue shows user/KYC/account; approve → paid without reference `400`; paid with real reference; repeated transitions `alreadyProcessed`; second request paid, third rejected with note and refunded; final wallet balance `B - 5000` (`7,200` = 12,200 − 5,000), `pending 0`, `lifetimeWithdrawn 5000`, `lifetimeEarned 200`; stats `PAID=1`, `REJECTED=1`.
   - Admin users search, overview stats, audit log contains settings/package/KYC/withdrawal actions.
   - Fixture cleanup removed all `e2e_*` users, ledger rows, audit rows and packages; economy settings were restored (`chatRateCoins=30`, billing enabled) and seeded state verified (`nova` 250/6,500, `kai` 100/0, 7 packages).
-- **Flutter tests** (`economy_helpers_test.dart`, `economy_smoke_test.dart`, `admin_economy_smoke_test.dart`, wallet helper tests + existing 124+ tests) — 172 passed.
+- **Flutter tests** (`economy_helpers_test.dart`, `economy_smoke_test.dart`, `admin_economy_smoke_test.dart`, wallet helper tests + existing suites) — 184 passed (admin smoke covers user filters/manage sheet adjust/status/role, reports, support, transactions/purchases, audit, analytics and broadcast).
 - **Live browser verification** at `http://localhost:8080` with the rebuilt web bundle:
   - Logged in as `pulseadmin` → Profile shows **Economy admin dashboard** → Overview tab renders live stats (501 users, 239 women, coins in wallets, 6,500 diamonds, pending queues empty, audit) from `/api/admin/overview`; Settings tab renders all editable inputs (chat 30, voice 250, video 1,000, earn share, diamonds per `$1`, minimum withdrawal, fee) with live values.
   - Logged in as `nova` → Profile shows **Diamonds & earnings** (no admin dashboard entry) → renders `6,500 diamonds ≈ $1.30`, lifetime earned 0, withdrawn 0, live conversion/minimum note, rate card, **Request withdrawal** / **Verify identity (KYC)** buttons and the seeded `ADJUSTMENT` ledger row labelled as not earned from payments.
+  - **Admin expansion live check** (after migration `20261231000000_admin_adjustment`, backend rebuild and web rebuild): `pulseadmin` opens the 10-tab Economy admin; Overview shows the new quick actions, 14-day analytics card, moderation counts and open reports/support previews from real API data; **Reports**, **Support**, **Transactions** (coins/diamonds/purchases) and **Audit** (32 real recorded actions) load from `/api/admin/*` with HTTP 200; **Users** filters by role/status and searches `nova`; the **View & manage** sheet shows Nova's real 250 coins / 6,500 diamonds, recent diamond ledger, KYC state and guarded action buttons (adjust coins/diamonds, change status, make admin).
 - Seed balances were never spent during verification; throwaway accounts were used for all mutations and deleted afterwards.

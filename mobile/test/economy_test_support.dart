@@ -293,6 +293,10 @@ Map<String, dynamic> makeOverview({
   List<Map<String, dynamic>> pendingWithdrawals = const [],
   List<Map<String, dynamic>> pendingKyc = const [],
   List<Map<String, dynamic>> recentAudit = const [],
+  Map<String, dynamic>? analytics,
+  List<Map<String, dynamic>>? openReports,
+  List<Map<String, dynamic>>? openSupportTickets,
+  Map<String, dynamic>? moderation,
 }) {
   return {
     'stats': {
@@ -313,6 +317,7 @@ Map<String, dynamic> makeOverview({
         'CANCELLED': {'count': 0, 'diamonds': 0, 'payoutUsdCents': 0},
       },
       'kyc': {'pending': pendingKyc.length},
+      if (moderation != null) 'moderation': moderation,
       'generatedAt': '2026-12-29T12:00:00.000Z',
     },
     'settings': settings ?? makeSettings(),
@@ -325,6 +330,230 @@ Map<String, dynamic> makeOverview({
     'pendingKycTotal': pendingKyc.length,
     'kycCounts': {'PENDING': pendingKyc.length},
     'recentAudit': recentAudit,
+    if (analytics != null) 'analytics': analytics,
+    if (openReports != null) ...{
+      'openReports': openReports,
+      'openReportsTotal': openReports.length,
+      'reportCounts': {'OPEN': openReports.length, 'RESOLVED': 0, 'DISMISSED': 0, 'ALL': openReports.length},
+    },
+    if (openSupportTickets != null) ...{
+      'openSupportTickets': openSupportTickets,
+      'openSupportTicketsTotal': openSupportTickets.length,
+      'ticketCounts': {'OPEN': openSupportTickets.length, 'IN_PROGRESS': 0, 'RESOLVED': 0, 'CLOSED': 0, 'ALL': openSupportTickets.length},
+    },
+  };
+}
+
+Map<String, dynamic> makeAdminReport({
+  String id = 'rep_1',
+  String reason = 'SPAM',
+  String? details = 'Posting spam links',
+  String status = 'OPEN',
+  String reporterUsername = 'kai',
+  String reportedUsername = 'nova',
+  String reportedDisplayName = 'Nova Doe',
+  String reportedStatus = 'ACTIVE',
+  String? postText,
+  String createdAt = '2026-12-29T10:00:00.000Z',
+}) {
+  return {
+    'id': id,
+    'reason': reason,
+    'details': details,
+    'status': status,
+    'createdAt': createdAt,
+    'conversationId': null,
+    'messageId': null,
+    'postId': postText == null ? null : 'post_$id',
+    'reporter': {
+      'id': 'u_$reporterUsername',
+      'username': reporterUsername,
+      'displayName': reporterUsername == 'kai' ? 'Kai Mensah' : reporterUsername,
+      'avatarUrl': null,
+    },
+    'reportedUser': {
+      'id': 'u_$reportedUsername',
+      'username': reportedUsername,
+      'displayName': reportedDisplayName,
+      'avatarUrl': null,
+      'status': reportedStatus,
+    },
+    'post': postText == null
+        ? null
+        : {
+            'id': 'post_$id',
+            'text': postText,
+            'createdAt': '2026-12-29T09:30:00.000Z',
+            'authorId': 'u_$reportedUsername',
+          },
+  };
+}
+
+Map<String, dynamic> makeAdminTicket({
+  String id = 'ticket_1',
+  String type = 'TECHNICAL_ISSUE',
+  String subject = 'App crashes on login',
+  String message = 'The app closes right after I enter my password.',
+  String status = 'OPEN',
+  String username = 'nova',
+  String displayName = 'Nova Doe',
+  String createdAt = '2026-12-29T10:00:00.000Z',
+}) {
+  return {
+    'id': id,
+    'type': type,
+    'subject': subject,
+    'message': message,
+    'status': status,
+    'createdAt': createdAt,
+    'updatedAt': createdAt,
+    'user': {
+      'id': 'u_$username',
+      'username': username,
+      'email': '$username@example.com',
+      'displayName': displayName,
+      'avatarUrl': null,
+    },
+  };
+}
+
+Map<String, dynamic> makeAdminLedgerEntry({
+  String id = 'tx_1',
+  String currency = 'COINS',
+  String type = 'CHAT_CHARGE',
+  int amount = -20,
+  int balanceAfter = 230,
+  String? description,
+  String reference = 'ref_1',
+  String username = 'nova',
+  String displayName = 'Nova Doe',
+  String? actorUsername,
+  String createdAt = '2026-12-29T10:00:00.000Z',
+}) {
+  return {
+    'id': id,
+    'currency': currency,
+    'type': type,
+    'direction': amount >= 0 ? 'credit' : 'debit',
+    'amount': amount,
+    'balanceAfter': balanceAfter,
+    'pendingAfter': 0,
+    'createdAt': createdAt,
+    'reference': reference,
+    'description': description,
+    'sourceType': currency == 'DIAMONDS' ? 'chat' : null,
+    'actor': actorUsername == null
+        ? null
+        : {'id': 'u_$actorUsername', 'username': actorUsername, 'displayName': actorUsername},
+    'user': {
+      'id': 'u_$username',
+      'username': username,
+      'displayName': displayName,
+      'avatarUrl': null,
+    },
+  };
+}
+
+Map<String, dynamic> makeAdminPurchase({
+  String id = 'purchase_1',
+  String reference = 'PL-20261229-0001',
+  String packageName = 'Starter',
+  int totalCoins = 1000,
+  int priceCents = 199,
+  String provider = 'WEB_GATEWAY',
+  String status = 'PAID',
+  String username = 'kai',
+  String displayName = 'Kai Mensah',
+  String createdAt = '2026-12-29T10:00:00.000Z',
+  String? paidAt = '2026-12-29T10:01:00.000Z',
+  String? failureReason,
+}) {
+  return {
+    'id': id,
+    'reference': reference,
+    'packageId': 'coins_1k',
+    'packageName': packageName,
+    'coins': totalCoins,
+    'bonusCoins': 0,
+    'totalCoins': totalCoins,
+    'priceCents': priceCents,
+    'priceLabel': '\$${(priceCents / 100).toStringAsFixed(2)}',
+    'currency': 'USD',
+    'provider': provider,
+    'status': status,
+    'createdAt': createdAt,
+    'paidAt': paidAt,
+    'failureReason': failureReason,
+    'user': {
+      'id': 'u_$username',
+      'username': username,
+      'displayName': displayName,
+      'avatarUrl': null,
+    },
+  };
+}
+
+Map<String, dynamic> makeAnalytics({List<Map<String, dynamic>>? buckets}) {
+  final list = buckets ??
+      [
+        {'date': '2026-12-27', 'revenueCents': 199, 'purchases': 1, 'coinsSpent': 20, 'diamondsEarned': 10, 'newUsers': 1, 'newWomen': 1, 'payoutsCents': 0, 'payoutsDiamonds': 0, 'reports': 0},
+        {'date': '2026-12-28', 'revenueCents': 0, 'purchases': 0, 'coinsSpent': 0, 'diamondsEarned': 0, 'newUsers': 0, 'newWomen': 0, 'payoutsCents': 0, 'payoutsDiamonds': 0, 'reports': 0},
+        {'date': '2026-12-29', 'revenueCents': 1497, 'purchases': 2, 'coinsSpent': 480, 'diamondsEarned': 240, 'newUsers': 4, 'newWomen': 2, 'payoutsCents': 100, 'payoutsDiamonds': 5000, 'reports': 1},
+      ];
+  int sum(String key) => list.fold<int>(0, (total, bucket) => total + ((bucket[key] as num?)?.toInt() ?? 0));
+  return {
+    'days': list.length,
+    'since': '2026-12-27T00:00:00.000Z',
+    'generatedAt': '2026-12-29T12:00:00.000Z',
+    'buckets': list,
+    'totals': {
+      'revenueCents': sum('revenueCents'),
+      'purchases': sum('purchases'),
+      'coinsSpent': sum('coinsSpent'),
+      'diamondsEarned': sum('diamondsEarned'),
+      'newUsers': sum('newUsers'),
+      'newWomen': sum('newWomen'),
+      'payoutsCents': sum('payoutsCents'),
+      'payoutsDiamonds': sum('payoutsDiamonds'),
+      'reports': sum('reports'),
+    },
+  };
+}
+
+Map<String, dynamic> makeAdminUserDetail({
+  Map<String, dynamic>? user,
+  Map<String, dynamic>? kyc,
+  List<Map<String, dynamic>> recentCoinTransactions = const [],
+  List<Map<String, dynamic>> recentDiamondTransactions = const [],
+  List<Map<String, dynamic>> withdrawals = const [],
+}) {
+  final base = user ?? makeAdminUser();
+  return {
+    'user': {
+      'phone': '+2348000000000',
+      'language': 'en',
+      'dateOfBirth': '1996-04-12T00:00:00.000Z',
+      'emailVerified': true,
+      'phoneVerified': false,
+      'twoFactorEnabled': false,
+      'avatarUrl': null,
+      'biography': 'Hello from Pulse',
+      'location': 'Lagos',
+      'profileVerified': true,
+      'purchases': 1,
+      'posts': 2,
+      'reportsReceived': 0,
+      'reportsSent': 0,
+      ...base,
+    },
+    'kyc': kyc ??
+        {
+          ...makeKyc(status: 'VERIFIED'),
+          'idNumber': 'A12345678',
+        },
+    'recentCoinTransactions': recentCoinTransactions,
+    'recentDiamondTransactions': recentDiamondTransactions,
+    'withdrawals': withdrawals,
   };
 }
 
@@ -498,6 +727,46 @@ class FakeEconomyApi extends PulseApi {
   // Admin: users
   List<Map<String, dynamic>> adminUserItems = [];
   final List<String> adminUserQueries = [];
+  final List<Map<String, dynamic>> adminUserFilters = [];
+  final Map<String, Map<String, dynamic>> adminUserDetails = {};
+  final List<String> adminUserDetailRequests = [];
+  final List<Map<String, dynamic>> adminAdjustments = [];
+  final List<Map<String, dynamic>> adminStatusUpdates = [];
+  final List<Map<String, dynamic>> adminRoleUpdates = [];
+  Object? adminUserActionError;
+  Object? adminUserDetailError;
+
+  // Admin: moderation (reports)
+  List<Map<String, dynamic>> adminReportItems = [];
+  Map<String, dynamic> adminReportCounts = const {};
+  final List<Map<String, dynamic>> adminReportRequests = [];
+  final List<Map<String, dynamic>> adminReportActions = [];
+  Object? adminReportError;
+
+  // Admin: support tickets
+  List<Map<String, dynamic>> adminSupportItems = [];
+  Map<String, dynamic> adminSupportCounts = const {};
+  final List<Map<String, dynamic>> adminSupportRequests = [];
+  final List<Map<String, dynamic>> adminSupportActions = [];
+  Object? adminSupportError;
+
+  // Admin: transactions / purchases
+  Map<String, List<Map<String, dynamic>>> adminLedger = {'COINS': [], 'DIAMONDS': []};
+  List<Map<String, dynamic>> adminPurchases = [];
+  final List<Map<String, dynamic>> adminTransactionRequests = [];
+  final List<Map<String, dynamic>> adminPurchaseRequests = [];
+  Object? adminTransactionError;
+
+  // Admin: analytics / broadcast / audit
+  Map<String, dynamic> adminAnalyticsData = makeAnalytics();
+  Object? adminAnalyticsError;
+  int adminAnalyticsCalls = 0;
+  final List<Map<String, dynamic>> adminBroadcasts = [];
+  Object? adminBroadcastError;
+  Map<String, dynamic>? adminBroadcastResponse;
+  List<Map<String, dynamic>> adminAuditItems = [];
+  final List<Map<String, dynamic>> adminAuditRequests = [];
+  Object? adminAuditError;
 
   // Admin: overview
   Map<String, dynamic> overview = makeOverview();
@@ -789,10 +1058,322 @@ class FakeEconomyApi extends PulseApi {
     };
   }
 
+  Map<String, dynamic>? _findAdminUser(String userId) {
+    for (final user in adminUserItems) {
+      if (user['id'] == userId || user['username'] == userId) return user;
+    }
+    return null;
+  }
+
   @override
-  Future<Map<String, dynamic>> adminUsers({String q = '', int take = 25}) async {
+  Future<Map<String, dynamic>> adminUsers({
+    String q = '',
+    String role = '',
+    String status = '',
+    int take = 25,
+  }) async {
     adminUserQueries.add(q);
-    return {'q': q, 'take': take, 'count': adminUserItems.length, 'items': adminUserItems};
+    adminUserFilters.add({'q': q, 'role': role, 'status': status, 'take': take});
+    return {
+      'q': q,
+      'role': role.isEmpty ? null : role,
+      'status': status.isEmpty ? null : status,
+      'take': take,
+      'count': adminUserItems.length,
+      'items': adminUserItems,
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> adminUserDetail(String userId) async {
+    adminUserDetailRequests.add(userId);
+    if (adminUserDetailError != null) throw adminUserDetailError!;
+    final override = adminUserDetails[userId];
+    if (override != null) {
+      final current = _findAdminUser(userId);
+      if (current == null) return override;
+      // Keep the fixture in sync with balances/status/role mutated through the
+      // fake admin actions so reloading the sheet mirrors the real backend.
+      final userMap = Map<String, dynamic>.from(override['user'] as Map? ?? {});
+      for (final key in const ['coinBalance', 'diamondBalance', 'diamondPending', 'status', 'role']) {
+        if (current.containsKey(key)) userMap[key] = current[key];
+      }
+      return {...override, 'user': userMap};
+    }
+    var summary = _findAdminUser(userId);
+    if (summary == null) {
+      summary = makeAdminUser();
+      summary['id'] = userId;
+      summary['username'] = userId;
+    }
+    return makeAdminUserDetail(user: summary);
+  }
+
+  @override
+  Future<Map<String, dynamic>> adminAdjustUserBalance(
+    String userId, {
+    required String currency,
+    required int amount,
+    required String reason,
+  }) async {
+    adminAdjustments.add({'userId': userId, 'currency': currency, 'amount': amount, 'reason': reason});
+    if (adminUserActionError != null) throw adminUserActionError!;
+    final user = _findAdminUser(userId);
+    final username = (user?['username'] as String?) ?? 'user';
+    final coinBefore = (user?['coinBalance'] as num?)?.toInt() ?? 0;
+    final diamondBefore = (user?['diamondBalance'] as num?)?.toInt() ?? 0;
+    final before = currency == 'COINS' ? coinBefore : diamondBefore;
+    final after = before + amount;
+    if (currency == 'COINS') {
+      user?['coinBalance'] = after;
+    } else {
+      user?['diamondBalance'] = after;
+    }
+    return {
+      'adjustment': {
+        'id': 'adj_${adminAdjustments.length}',
+        'currency': currency,
+        'amount': amount,
+        'reason': reason,
+        'balanceBefore': before,
+        'balanceAfter': after,
+      },
+      'user': {
+        'id': userId,
+        'username': username,
+        'coinBalance': currency == 'COINS' ? after : coinBefore,
+        'diamondBalance': currency == 'DIAMONDS' ? after : diamondBefore,
+        'diamondPending': (user?['diamondPending'] as num?)?.toInt() ?? 0,
+      },
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> adminUpdateUserStatus(
+    String userId, {
+    required String status,
+    String? reason,
+  }) async {
+    adminStatusUpdates.add({'userId': userId, 'status': status, 'reason': reason});
+    if (adminUserActionError != null) throw adminUserActionError!;
+    final user = _findAdminUser(userId);
+    final previous = (user?['status'] as String?) ?? 'ACTIVE';
+    final already = previous == status;
+    if (!already) user?['status'] = status;
+    return {
+      'alreadyProcessed': already,
+      'previousStatus': previous,
+      'user': {
+        'id': userId,
+        'username': (user?['username'] as String?) ?? 'user',
+        'status': status,
+      },
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> adminUpdateUserRole(String userId, {required String role}) async {
+    adminRoleUpdates.add({'userId': userId, 'role': role});
+    if (adminUserActionError != null) throw adminUserActionError!;
+    final user = _findAdminUser(userId);
+    final previous = (user?['role'] as String?) ?? 'USER';
+    final already = previous == role;
+    if (!already) user?['role'] = role;
+    return {
+      'alreadyProcessed': already,
+      'previousRole': previous,
+      'user': {
+        'id': userId,
+        'username': (user?['username'] as String?) ?? 'user',
+        'role': role,
+      },
+    };
+  }
+
+  Map<String, int> _countByStatus(List<Map<String, dynamic>> items, List<String> statuses, [String? allKey]) {
+    final counts = {for (final status in statuses) status: 0};
+    for (final item in items) {
+      final status = (item['status'] as String?) ?? '';
+      if (counts.containsKey(status)) counts[status] = counts[status]! + 1;
+    }
+    if (allKey != null) counts[allKey] = items.length;
+    return counts;
+  }
+
+  @override
+  Future<Map<String, dynamic>> adminListReports({String status = 'OPEN', int take = 30, int skip = 0}) async {
+    adminReportRequests.add({'status': status, 'take': take, 'skip': skip});
+    if (adminReportError != null) throw adminReportError!;
+    final filtered = status == 'ALL'
+        ? adminReportItems
+        : adminReportItems.where((item) => item['status'] == status).toList();
+    final start = skip.clamp(0, filtered.length);
+    final end = (start + take).clamp(0, filtered.length);
+    final counts = adminReportCounts.isNotEmpty
+        ? adminReportCounts
+        : _countByStatus(adminReportItems, const ['OPEN', 'RESOLVED', 'DISMISSED'], 'ALL');
+    return {
+      'status': status,
+      'statuses': const ['ALL', 'OPEN', 'RESOLVED', 'DISMISSED'],
+      'take': take,
+      'skip': skip,
+      'total': filtered.length,
+      'hasMore': end < filtered.length,
+      'counts': counts,
+      'items': filtered.sublist(start, end),
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> adminResolveReport(String reportId, {required String action, String? note}) async {
+    adminReportActions.add({'reportId': reportId, 'action': action, 'note': note});
+    if (adminReportError != null) throw adminReportError!;
+    final matches = adminReportItems.where((item) => item['id'] == reportId);
+    final item = matches.isEmpty ? null : matches.first;
+    final finalStatus = action == 'DISMISS' ? 'DISMISSED' : 'RESOLVED';
+    item?['status'] = finalStatus;
+    if (action == 'SUSPEND_USER' || action == 'BAN_USER') {
+      final reported = (item?['reportedUser'] as Map?)?.cast<String, dynamic>();
+      reported?['status'] = action == 'BAN_USER' ? 'BANNED' : 'SUSPENDED';
+    }
+    return {
+      'alreadyProcessed': false,
+      'action': action,
+      'report': {'id': reportId, 'status': finalStatus},
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> adminListSupportTickets({String status = 'ALL', int take = 30, int skip = 0}) async {
+    adminSupportRequests.add({'status': status, 'take': take, 'skip': skip});
+    if (adminSupportError != null) throw adminSupportError!;
+    final filtered = status == 'ALL'
+        ? adminSupportItems
+        : adminSupportItems.where((item) => item['status'] == status).toList();
+    final start = skip.clamp(0, filtered.length);
+    final end = (start + take).clamp(0, filtered.length);
+    final counts = adminSupportCounts.isNotEmpty
+        ? adminSupportCounts
+        : _countByStatus(adminSupportItems, const ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'], 'ALL');
+    return {
+      'status': status,
+      'statuses': const ['ALL', 'OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'],
+      'take': take,
+      'skip': skip,
+      'total': filtered.length,
+      'hasMore': end < filtered.length,
+      'counts': counts,
+      'items': filtered.sublist(start, end),
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> adminUpdateSupportTicket(String ticketId, {required String status}) async {
+    adminSupportActions.add({'ticketId': ticketId, 'status': status});
+    if (adminSupportError != null) throw adminSupportError!;
+    final matches = adminSupportItems.where((item) => item['id'] == ticketId);
+    final item = matches.isEmpty ? null : matches.first;
+    final previous = item?['status'];
+    item?['status'] = status;
+    return {
+      'alreadyProcessed': previous == status,
+      'previousStatus': previous,
+      'ticket': {'id': ticketId, 'status': status, 'updatedAt': '2026-12-29T12:05:00.000Z'},
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> adminListTransactions({
+    String currency = 'COINS',
+    String type = 'ALL',
+    String q = '',
+    int take = 30,
+    int skip = 0,
+  }) async {
+    adminTransactionRequests.add({'currency': currency, 'type': type, 'q': q, 'take': take, 'skip': skip});
+    if (adminTransactionError != null) throw adminTransactionError!;
+    final needle = q.trim().toLowerCase();
+    final all = adminLedger[currency] ?? const <Map<String, dynamic>>[];
+    final filtered = all.where((item) {
+      if (type != 'ALL' && item['type'] != type) return false;
+      if (needle.isNotEmpty) {
+        final username = ((item['user'] as Map?)?['username'] as String? ?? '').toLowerCase();
+        if (!username.contains(needle)) return false;
+      }
+      return true;
+    }).toList();
+    final start = skip.clamp(0, filtered.length);
+    final end = (start + take).clamp(0, filtered.length);
+    final types = currency == 'DIAMONDS'
+        ? const ['ALL', 'EARNING', 'GIFT_EARNING', 'WITHDRAWAL', 'WITHDRAWAL_REFUND', 'ADJUSTMENT']
+        : const [
+            'ALL',
+            'COIN_PURCHASE',
+            'GIFT_SENT',
+            'GIFT_RECEIVED',
+            'CALL_CHARGE',
+            'CHAT_CHARGE',
+            'REWARD',
+            'REFUND',
+            'WITHDRAWAL',
+            'SUBSCRIPTION',
+            'ADJUSTMENT',
+          ];
+    return {
+      'currency': currency,
+      'type': type,
+      'types': types,
+      'q': q,
+      'take': take,
+      'skip': skip,
+      'total': filtered.length,
+      'hasMore': end < filtered.length,
+      'items': filtered.sublist(start, end),
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> adminListPurchases({String status = 'ALL', int take = 30, int skip = 0}) async {
+    adminPurchaseRequests.add({'status': status, 'take': take, 'skip': skip});
+    if (adminTransactionError != null) throw adminTransactionError!;
+    final filtered = status == 'ALL'
+        ? adminPurchases
+        : adminPurchases.where((item) => item['status'] == status).toList();
+    final start = skip.clamp(0, filtered.length);
+    final end = (start + take).clamp(0, filtered.length);
+    return {
+      'status': status,
+      'take': take,
+      'skip': skip,
+      'total': filtered.length,
+      'hasMore': end < filtered.length,
+      'items': filtered.sublist(start, end),
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> adminAnalytics({int days = 14}) async {
+    adminAnalyticsCalls++;
+    if (adminAnalyticsError != null) throw adminAnalyticsError!;
+    return adminAnalyticsData;
+  }
+
+  @override
+  Future<Map<String, dynamic>> adminBroadcastNotification({
+    required String title,
+    String body = '',
+    String audience = 'ALL',
+  }) async {
+    adminBroadcasts.add({'title': title, 'body': body, 'audience': audience});
+    if (adminBroadcastError != null) throw adminBroadcastError!;
+    return adminBroadcastResponse ?? {'sent': 2, 'audience': audience, 'title': title};
+  }
+
+  @override
+  Future<Map<String, dynamic>> adminAuditLogs({int take = 40}) async {
+    adminAuditRequests.add({'take': take});
+    if (adminAuditError != null) throw adminAuditError!;
+    return {'take': take, 'items': adminAuditItems.take(take).toList()};
   }
 }
 

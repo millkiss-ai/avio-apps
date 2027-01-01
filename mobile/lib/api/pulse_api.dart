@@ -1165,10 +1165,132 @@ class PulseApi extends ChangeNotifier {
     return Map<String, dynamic>.from(response.data as Map);
   }
 
-  Future<Map<String, dynamic>> adminUsers({String q = '', int take = 25}) async {
+  Future<Map<String, dynamic>> adminUsers({
+    String q = '',
+    String role = '',
+    String status = '',
+    int take = 25,
+  }) async {
     final response = await dio.get('/admin/users', queryParameters: {
       if (q.trim().isNotEmpty) 'q': q.trim(),
+      if (role.trim().isNotEmpty) 'role': role.trim(),
+      if (status.trim().isNotEmpty) 'status': status.trim(),
       'take': take,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminUserDetail(String userId) async {
+    final response = await dio.get('/admin/users/${Uri.encodeComponent(userId)}');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminAdjustUserBalance(
+    String userId, {
+    required String currency,
+    required int amount,
+    required String reason,
+  }) async {
+    final response = await dio.post('/admin/users/${Uri.encodeComponent(userId)}/adjust', data: {
+      'currency': currency,
+      'amount': amount,
+      'reason': reason.trim(),
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminUpdateUserStatus(
+    String userId, {
+    required String status,
+    String? reason,
+  }) async {
+    final response = await dio.patch('/admin/users/${Uri.encodeComponent(userId)}/status', data: {
+      'status': status,
+      if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminUpdateUserRole(String userId, {required String role}) async {
+    final response = await dio.patch('/admin/users/${Uri.encodeComponent(userId)}/role', data: {'role': role});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminListReports({String status = 'OPEN', int take = 30, int skip = 0}) async {
+    final response = await dio.get('/admin/reports', queryParameters: {
+      'status': status,
+      'take': take,
+      'skip': skip,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminResolveReport(String reportId, {required String action, String? note}) async {
+    final response = await dio.post('/admin/reports/${Uri.encodeComponent(reportId)}/resolve', data: {
+      'action': action,
+      if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminListSupportTickets({
+    String status = 'ALL',
+    int take = 30,
+    int skip = 0,
+  }) async {
+    final response = await dio.get('/admin/support-tickets', queryParameters: {
+      'status': status,
+      'take': take,
+      'skip': skip,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminUpdateSupportTicket(String ticketId, {required String status}) async {
+    final response = await dio.patch('/admin/support-tickets/${Uri.encodeComponent(ticketId)}', data: {'status': status});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminListTransactions({
+    String currency = 'COINS',
+    String type = 'ALL',
+    String q = '',
+    int take = 30,
+    int skip = 0,
+  }) async {
+    final response = await dio.get('/admin/transactions', queryParameters: {
+      'currency': currency,
+      'type': type,
+      if (q.trim().isNotEmpty) 'q': q.trim(),
+      'take': take,
+      'skip': skip,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminListPurchases({String status = 'ALL', int take = 30, int skip = 0}) async {
+    final response = await dio.get('/admin/purchases', queryParameters: {
+      'status': status,
+      'take': take,
+      'skip': skip,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminAnalytics({int days = 14}) async {
+    final response = await dio.get('/admin/analytics', queryParameters: {'days': days});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> adminBroadcastNotification({
+    required String title,
+    String body = '',
+    String audience = 'ALL',
+  }) async {
+    final response = await dio.post('/admin/notifications/broadcast', data: {
+      'title': title.trim(),
+      if (body.trim().isNotEmpty) 'body': body.trim(),
+      'audience': audience,
     });
     return Map<String, dynamic>.from(response.data as Map);
   }

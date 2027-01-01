@@ -26,12 +26,15 @@ export class AdminController {
 
   @Get('overview')
   async overview() {
-    const [stats, settings, withdrawals, kyc, audit] = await Promise.all([
+    const [stats, settings, withdrawals, kyc, audit, analytics, reports, tickets] = await Promise.all([
       this.economy.adminStats(),
       this.economy.adminGetSettings(),
       this.economy.adminListWithdrawals({ status: 'PENDING', take: 10 }),
       this.economy.adminListKyc({ status: 'PENDING', take: 10 }),
       this.economy.adminAuditLogs({ take: 12 }),
+      this.economy.adminAnalytics({ days: 14 }),
+      this.economy.adminListReports({ status: 'OPEN', take: 5 }),
+      this.economy.adminListSupportTickets({ status: 'OPEN', take: 5 }),
     ]);
     return {
       stats,
@@ -43,7 +46,19 @@ export class AdminController {
       pendingKycTotal: kyc.total,
       kycCounts: kyc.counts,
       recentAudit: audit.items,
+      analytics,
+      openReports: reports.items,
+      openReportsTotal: reports.total,
+      reportCounts: reports.counts,
+      openSupportTickets: tickets.items,
+      openSupportTicketsTotal: tickets.total,
+      ticketCounts: tickets.counts,
     };
+  }
+
+  @Get('analytics')
+  analytics(@Query() query: any) {
+    return this.economy.adminAnalytics(query ?? {});
   }
 
   @Get('settings')
@@ -113,6 +128,64 @@ export class AdminController {
   @Get('users')
   users(@Query() query: any) {
     return this.economy.adminUsers(query ?? {});
+  }
+
+  @Get('users/:id')
+  userDetail(@Param('id') id: string) {
+    return this.economy.adminUserDetail(id);
+  }
+
+  @Post('users/:id/adjust')
+  @HttpCode(200)
+  adjustUserBalance(@Req() req: any, @Param('id') id: string, @Body() body: any) {
+    return this.economy.adminAdjustUserBalance(id, req.user.userId, body ?? {});
+  }
+
+  @Patch('users/:id/status')
+  updateUserStatus(@Req() req: any, @Param('id') id: string, @Body() body: any) {
+    return this.economy.adminUpdateUserStatus(id, req.user.userId, body ?? {});
+  }
+
+  @Patch('users/:id/role')
+  updateUserRole(@Req() req: any, @Param('id') id: string, @Body() body: any) {
+    return this.economy.adminUpdateUserRole(id, req.user.userId, body ?? {});
+  }
+
+  @Get('reports')
+  reports(@Query() query: any) {
+    return this.economy.adminListReports(query ?? {});
+  }
+
+  @Post('reports/:id/resolve')
+  @HttpCode(200)
+  resolveReport(@Req() req: any, @Param('id') id: string, @Body() body: any) {
+    return this.economy.adminResolveReport(id, req.user.userId, body ?? {});
+  }
+
+  @Get('support-tickets')
+  supportTickets(@Query() query: any) {
+    return this.economy.adminListSupportTickets(query ?? {});
+  }
+
+  @Patch('support-tickets/:id')
+  updateSupportTicket(@Req() req: any, @Param('id') id: string, @Body() body: any) {
+    return this.economy.adminUpdateSupportTicket(id, req.user.userId, body ?? {});
+  }
+
+  @Get('transactions')
+  transactions(@Query() query: any) {
+    return this.economy.adminListTransactions(query ?? {});
+  }
+
+  @Get('purchases')
+  purchases(@Query() query: any) {
+    return this.economy.adminListPurchases(query ?? {});
+  }
+
+  @Post('notifications/broadcast')
+  @HttpCode(200)
+  broadcastNotification(@Req() req: any, @Body() body: any) {
+    return this.economy.adminBroadcastNotification(req.user.userId, body ?? {});
   }
 
   @Get('audit')

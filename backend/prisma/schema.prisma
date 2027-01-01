@@ -29,6 +29,7 @@ enum TransactionType {
   WITHDRAWAL
   REFUND
   SUBSCRIPTION
+  ADJUSTMENT
 }
 
 model User {
