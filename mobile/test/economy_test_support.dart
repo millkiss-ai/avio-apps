@@ -692,6 +692,7 @@ class FakeEconomyApi extends PulseApi {
   int walletBalance = 100;
   bool callChargesEnabled = false;
   int walletDashboardCalls = 0;
+  Object? walletDashboardError;
 
   // Profile
   Map<String, dynamic>? profile;
@@ -798,6 +799,7 @@ class FakeEconomyApi extends PulseApi {
   @override
   Future<Map<String, dynamic>> getWalletDashboard() async {
     walletDashboardCalls++;
+    if (walletDashboardError != null) throw walletDashboardError!;
     return {
       'balance': walletBalance,
       'walletUpdatedAt': '2026-12-29T10:00:00.000Z',

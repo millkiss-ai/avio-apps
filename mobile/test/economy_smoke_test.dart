@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pulse/screens/coin_balance_screen.dart';
 import 'package:pulse/screens/diamond_transactions_screen.dart';
 import 'package:pulse/screens/diamond_wallet_screen.dart';
 import 'package:pulse/screens/kyc_screen.dart';
@@ -460,6 +461,113 @@ void main() {
       expect(find.text('Economy admin'), findsOneWidget);
       expect(find.text('Economy overview'), findsOneWidget);
       expect(api.overviewCalls, 1);
+    });
+
+    testWidgets('man profile shows only Coins and it opens the remaining coin balance only', (tester) async {
+      useLargeSurface(tester);
+      final api = FakeEconomyApi()
+        ..currentUser = {'role': 'USER', 'username': 'kai'}
+        ..walletBalance = 100
+        ..profile = {
+          'id': 'u_kai',
+          'username': 'kai',
+          'displayName': 'Kai',
+          'gender': 'Man',
+          'isVerified': false,
+          'rankTier': 'Bronze',
+          'rank': 1,
+          'followers': 0,
+          'following': 0,
+          'profileViews': 0,
+          'gallery': <dynamic>[],
+          'interests': <dynamic>[],
+          'relationshipStatusVisible': true,
+          'relationshipIntentVisible': true,
+          'galleryVisibility': 'public',
+        };
+      await tester.pumpWidget(wrapEconomy(api, const ProfileScreen()));
+      await settle(tester);
+
+      final coinsEntry = find.byKey(const ValueKey('profile-coins'));
+      expect(coinsEntry, findsOneWidget);
+      expect(find.text('Coins'), findsOneWidget);
+      expect(find.text('Coins & wallet'), findsNothing);
+      expect(find.byKey(const ValueKey('profile-diamond-wallet')), findsNothing);
+      expect(find.text('Diamonds & earnings'), findsNothing);
+      expect(find.byKey(const ValueKey('profile-admin-dashboard')), findsNothing);
+
+      await tester.ensureVisible(coinsEntry);
+      await tester.tap(coinsEntry);
+      await settle(tester);
+
+      expect(find.text('Coins'), findsOneWidget);
+      expect(find.byKey(const ValueKey('coin-balance-card')), findsOneWidget);
+      expect(find.text('Coin balance'), findsOneWidget);
+      expect(find.text('100 coins'), findsOneWidget);
+      expect(find.textContaining('Diamond'), findsNothing);
+      expect(find.textContaining('diamond'), findsNothing);
+      expect(find.text('Buy coins'), findsNothing);
+      expect(find.text('Transactions'), findsNothing);
+      expect(find.text('Rewards'), findsNothing);
+      expect(api.walletDashboardCalls, 1);
+      expect(api.dashboardCalls, 0);
+    });
+
+    testWidgets('woman profile keeps Coins & wallet and Diamonds & earnings untouched', (tester) async {
+      useLargeSurface(tester);
+      final api = FakeEconomyApi()
+        ..currentUser = {'role': 'USER', 'username': 'nova'}
+        ..profile = {
+          'id': 'u_nova',
+          'username': 'nova',
+          'displayName': 'Nova',
+          'gender': 'Woman',
+          'isVerified': false,
+          'rankTier': 'Bronze',
+          'rank': 1,
+          'followers': 0,
+          'following': 0,
+          'profileViews': 0,
+          'gallery': <dynamic>[],
+          'interests': <dynamic>[],
+          'relationshipStatusVisible': true,
+          'relationshipIntentVisible': true,
+          'galleryVisibility': 'public',
+        };
+      await tester.pumpWidget(wrapEconomy(api, const ProfileScreen()));
+      await settle(tester);
+
+      expect(find.byKey(const ValueKey('profile-coins')), findsNothing);
+      expect(find.text('Coins & wallet'), findsOneWidget);
+      expect(find.byKey(const ValueKey('profile-diamond-wallet')), findsOneWidget);
+      expect(find.text('Diamonds & earnings'), findsOneWidget);
+
+      await tester.tap(find.text('Coins & wallet'));
+      await settle(tester);
+      expect(find.text('Coins & wallet'), findsOneWidget);
+      expect(find.text('Diamond wallet'), findsOneWidget);
+    });
+
+    testWidgets('coin balance screen shows failures honestly and retries', (tester) async {
+      useLargeSurface(tester);
+      final api = FakeEconomyApi()
+        ..walletBalance = 100
+        ..walletDashboardError = dioError(503, 'Coin balance is unavailable');
+      await tester.pumpWidget(wrapEconomy(api, const CoinBalanceScreen()));
+      await settle(tester);
+
+      expect(find.text('Coin balance is unavailable'), findsOneWidget);
+      expect(find.text('100 coins'), findsNothing);
+      expect(find.text('Try again'), findsOneWidget);
+
+      api.walletDashboardError = null;
+      await tester.tap(find.text('Try again'));
+      await settle(tester);
+
+      expect(find.text('Coin balance is unavailable'), findsNothing);
+      expect(find.text('100 coins'), findsOneWidget);
+      expect(find.textContaining('Diamond'), findsNothing);
+      expect(api.walletDashboardCalls, 2);
     });
   });
 }

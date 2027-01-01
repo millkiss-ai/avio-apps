@@ -10,6 +10,7 @@ import 'profile_gallery_screen.dart';
 import 'relationship_status_screen.dart';
 
 import 'admin/admin_dashboard_screen.dart';
+import 'coin_balance_screen.dart';
 import 'diamond_wallet_screen.dart';
 import 'gift_store_screen.dart';
 import 'gift_history_screen.dart';
@@ -61,6 +62,11 @@ String _memberSince(dynamic raw) {
     'December',
   ];
   return '${months[date.month - 1]} ${date.year}';
+}
+
+bool _isManProfile(Map<String, dynamic>? profile) {
+  final raw = (profile?['gender'] as String?)?.trim().toLowerCase();
+  return raw == 'man' || raw == 'male' || raw == 'm';
 }
 
 List<Map<String, dynamic>> _galleryItems(Map<String, dynamic> profile) {
@@ -474,28 +480,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
           label: const Text('Relationship status'),
         ),
         const SizedBox(height: 10),
-        FilledButton.tonalIcon(
-          onPressed: () => _open(const WalletDashboardScreen()),
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(48),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        if (_isManProfile(_profile))
+          FilledButton.tonalIcon(
+            key: const ValueKey('profile-coins'),
+            onPressed: () => _open(const CoinBalanceScreen()),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            icon: const Icon(Icons.account_balance_wallet_outlined),
+            label: const Text('Coins'),
+          )
+        else ...[
+          FilledButton.tonalIcon(
+            onPressed: () => _open(const WalletDashboardScreen()),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            icon: const Icon(Icons.account_balance_wallet_outlined),
+            label: const Text('Coins & wallet'),
           ),
-          icon: const Icon(Icons.account_balance_wallet_outlined),
-          label: const Text('Coins & wallet'),
-        ),
-        const SizedBox(height: 10),
-        FilledButton.tonalIcon(
-          key: const ValueKey('profile-diamond-wallet'),
-          onPressed: () => _open(const DiamondWalletScreen()),
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(48),
-            backgroundColor: const Color(0xFFFFF8E1),
-            foregroundColor: const Color(0xFF6B4A00),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          const SizedBox(height: 10),
+          FilledButton.tonalIcon(
+            key: const ValueKey('profile-diamond-wallet'),
+            onPressed: () => _open(const DiamondWalletScreen()),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              backgroundColor: const Color(0xFFFFF8E1),
+              foregroundColor: const Color(0xFF6B4A00),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            icon: const Icon(Icons.diamond_outlined),
+            label: const Text('Diamonds & earnings', style: TextStyle(fontWeight: FontWeight.w800)),
           ),
-          icon: const Icon(Icons.diamond_outlined),
-          label: const Text('Diamonds & earnings', style: TextStyle(fontWeight: FontWeight.w800)),
-        ),
+        ],
         if (context.read<PulseApi>().currentUser?['role'] == 'ADMIN') ...[
           const SizedBox(height: 10),
           FilledButton.icon(
