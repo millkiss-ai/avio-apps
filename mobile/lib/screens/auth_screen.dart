@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import 'package:provider/provider.dart';
 import '../api/pulse_api.dart';
+import '../widgets/password_field.dart';
 import 'email_verification_screen.dart';
+import 'password_reset_screen.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -14,6 +16,7 @@ class AuthScreen extends StatefulWidget {
 class _AuthScreenState extends State<AuthScreen> {
   final _identifier = TextEditingController();
   final _password = TextEditingController();
+  final _confirm = TextEditingController();
   bool _register = false;
   bool _loading = false;
   String? _error;
@@ -22,22 +25,59 @@ class _AuthScreenState extends State<AuthScreen> {
   void dispose() {
     _identifier.dispose();
     _password.dispose();
+    _confirm.dispose();
     super.dispose();
   }
 
+  Future<void> _openForgotPassword() async {
+    if (_loading) return;
+    FocusScope.of(context).unfocus();
+    final raw = _identifier.text.trim();
+    final resetEmail = await Navigator.of(context).push<String?>(
+      MaterialPageRoute<String?>(
+        builder: (_) => ForgotPasswordScreen(
+          initialEmail: isEmailAddress(raw) ? raw : '',
+        ),
+      ),
+    );
+    if (!mounted || resetEmail == null) return;
+    _identifier.text = resetEmail;
+    _password.clear();
+    _confirm.clear();
+    setState(() {
+      _register = false;
+      _error = null;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Password reset. Sign in with your new password.'),
+      ),
+    );
+  }
+
   Future<void> _submit() async {
+    if (_loading) return;
+    if (_register) {
+      final email = _identifier.text.trim();
+      if (!isEmailAddress(email)) {
+        setState(() => _error = 'Enter a valid email address.');
+        return;
+      }
+      if (_password.text.isEmpty) {
+        setState(() => _error = 'Password is required.');
+        return;
+      }
+      if (_password.text != _confirm.text) {
+        setState(() => _error = 'Passwords do not match.');
+        return;
+      }
+    }
+    FocusScope.of(context).unfocus();
     final api = context.read<PulseApi>();
     setState(() { _loading = true; _error = null; });
     try {
       if (_register) {
         final email = _identifier.text.trim();
-        if (!isEmailAddress(email)) {
-          setState(() {
-            _loading = false;
-            _error = 'Enter a valid email address.';
-          });
-          return;
-        }
         final result = await api.register({
           'username': email,
           'email': email,
@@ -179,9 +219,11 @@ class _AuthScreenState extends State<AuthScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text(
-                          'Sign in to meet new friends',
-                          style: TextStyle(
+                        Text(
+                          _register
+                              ? 'Create your account to meet new friends'
+                              : 'Sign in to meet new friends',
+                          style: const TextStyle(
                             fontSize: 19,
                             fontWeight: FontWeight.w900,
                             color: Color(0xFF142133),
@@ -189,13 +231,24 @@ class _AuthScreenState extends State<AuthScreen> {
                           ),
                         ),
                         const SizedBox(height: 4),
-                        const Text(
-                          'Quick Match, chats, calls, live rooms and gifts are waiting.',
-                          style: TextStyle(color: Color(0xFF6B7A8F), fontSize: 12.5, height: 1.4),
+                        Text(
+                          _register
+                              ? 'Sign up with your email and confirm your password.'
+                              : 'Quick Match, chats, calls, live rooms and gifts are waiting.',
+                          style: const TextStyle(color: Color(0xFF6B7A8F), fontSize: 12.5, height: 1.4),
                         ),
                         const SizedBox(height: 20),
                         TextField(
+                          key: const ValueKey('auth-identifier'),
                           controller: _identifier,
+                          enabled: !_loading,
+                          keyboardType: _register
+                              ? TextInputType.emailAddress
+                              : TextInputType.text,
+                          textInputAction: TextInputAction.next,
+                          autofillHints: _register
+                              ? const [AutofillHints.email]
+                              : const [AutofillHints.username],
                           decoration: InputDecoration(
                             labelText: _register
                                 ? 'Email address'
@@ -205,15 +258,68 @@ class _AuthScreenState extends State<AuthScreen> {
                           ),
                         ),
                         const SizedBox(height: 14),
-                        TextField(
-                          controller: _password,
-                          obscureText: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Password',
-                            prefixIcon: Icon(Icons.lock_outline_rounded, color: Color(0xFF2AA4E8)),
-                            border: OutlineInputBorder(),
+                        PulsePasswordField(
+                          key: ValueKey(
+                            'auth-password-field-${_register ? 'register' : 'login'}',
                           ),
+                          fieldKey: const ValueKey('auth-password'),
+                          visibilityKey: const ValueKey('auth-password-visibility'),
+                          controller: _password,
+                          enabled: !_loading,
+                          label: 'Password',
+                          prefixIcon: Icons.lock_outline_rounded,
+                          textInputAction: _register
+                              ? TextInputAction.next
+                              : TextInputAction.done,
+                          onSubmitted: (_) {
+                            if (!_register) _submit();
+                          },
+                          autofillHints: [
+                            _register
+                                ? AutofillHints.newPassword
+                                : AutofillHints.password,
+                          ],
                         ),
+                        if (_register) ...[
+                          const SizedBox(height: 14),
+                          PulsePasswordField(
+                            key: const ValueKey('auth-confirm-field'),
+                            fieldKey: const ValueKey('auth-confirm-password'),
+                            visibilityKey: const ValueKey('auth-confirm-visibility'),
+                            controller: _confirm,
+                            enabled: !_loading,
+                            label: 'Confirm password',
+                            prefixIcon: Icons.lock_outline_rounded,
+                            textInputAction: TextInputAction.done,
+                            onSubmitted: (_) => _submit(),
+                            autofillHints: const [AutofillHints.newPassword],
+                          ),
+                        ] else ...[
+                          const SizedBox(height: 2),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              key: const ValueKey('auth-forgot-password'),
+                              onPressed: _loading ? null : _openForgotPassword,
+                              style: TextButton.styleFrom(
+                                foregroundColor: const Color(0xFF2AA4E8),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 4,
+                                ),
+                                minimumSize: const Size(0, 36),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: const Text(
+                                'Forgot password?',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                         if (_error != null) ...[
                           const SizedBox(height: 12),
                           Container(
@@ -244,7 +350,16 @@ class _AuthScreenState extends State<AuthScreen> {
                                 ),
                         ),
                         TextButton(
-                          onPressed: _loading ? null : () => setState(() => _register = !_register),
+                          onPressed: _loading
+                              ? null
+                              : () {
+                                  FocusScope.of(context).unfocus();
+                                  setState(() {
+                                    _register = !_register;
+                                    _error = null;
+                                    _confirm.clear();
+                                  });
+                                },
                           child: Text(_register ? 'Already have an account? Sign in' : 'New here? Create account'),
                         ),
                       ],

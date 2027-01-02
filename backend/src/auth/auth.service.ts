@@ -20,9 +20,15 @@ import {
   emailMaxAttempts,
   emailResendCooldownSeconds,
   generateVerificationCode,
+  hashPasswordResetCode,
   hashVerificationCode,
   isValidEmail,
+  newPasswordError,
   normalizeEmail,
+  passwordResetCodeTtlMinutes,
+  passwordResetCodeTtlMs,
+  passwordResetMaxAttempts,
+  passwordResetResendCooldownSeconds,
 } from './auth.utils';
 import { EMAIL_NOT_CONFIGURED_MESSAGE, EmailService } from './email.service';
 
@@ -311,6 +317,175 @@ export class AuthService {
     };
   }
 
+  /**
+   * Starts password recovery. The initial response is deliberately the same
+   * whether or not an account uses the address; a code is only mailed when the
+   * account exists. Resends inside the cooldown return an explicit 429.
+   */
+  async forgotPassword(body: { email?: string }) {
+    const email = normalizeEmail(body?.email);
+    if (!email || !isValidEmail(email)) {
+      throw new BadRequestException('A valid email address is required');
+    }
+    this.assertEmailDeliveryConfigured();
+
+    const ttlMs = passwordResetCodeTtlMs();
+    const response = {
+      sent: true,
+      email,
+      expiresInSeconds: Math.floor(ttlMs / 1000),
+      resendAfterSeconds: passwordResetResendCooldownSeconds(),
+    };
+
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    if (!user) return response;
+
+    const existing = await this.prisma.passwordResetCode.findUnique({
+      where: { userId: user.id },
+    });
+    const now = Date.now();
+    const cooldownMs = passwordResetResendCooldownSeconds() * 1000;
+    if (existing && now - existing.sentAt.getTime() < cooldownMs) {
+      const retryAfterSeconds = Math.max(
+        1,
+        Math.ceil((cooldownMs - (now - existing.sentAt.getTime())) / 1000),
+      );
+      throw new HttpException(
+        {
+          statusCode: HttpStatus.TOO_MANY_REQUESTS,
+          message: `Please wait ${retryAfterSeconds} seconds before requesting another code.`,
+          error: 'Too Many Requests',
+          retryAfterSeconds,
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    const code = generateVerificationCode();
+    const data = {
+      codeHash: hashPasswordResetCode(user.id, code),
+      expiresAt: new Date(now + ttlMs),
+      attempts: 0,
+      sentAt: new Date(now),
+    };
+    await this.prisma.passwordResetCode.upsert({
+      where: { userId: user.id },
+      create: { userId: user.id, ...data },
+      update: data,
+    });
+
+    try {
+      await this.emailService.sendPasswordResetCode(email, code, passwordResetCodeTtlMinutes());
+    } catch (error) {
+      if (existing) {
+        await this.prisma.passwordResetCode
+          .update({
+            where: { id: existing.id },
+            data: {
+              codeHash: existing.codeHash,
+              expiresAt: existing.expiresAt,
+              attempts: existing.attempts,
+              sentAt: existing.sentAt,
+            },
+          })
+          .catch(() => undefined);
+      } else {
+        await this.prisma.passwordResetCode
+          .deleteMany({ where: { userId: user.id } })
+          .catch(() => undefined);
+      }
+      throw error;
+    }
+
+    return response;
+  }
+
+  async resetPassword(body: {
+    email?: string;
+    code?: string;
+    newPassword?: string;
+    confirmPassword?: string;
+  }) {
+    const email = normalizeEmail(body?.email);
+    if (!email || !isValidEmail(email)) {
+      throw new BadRequestException('A valid email address is required');
+    }
+    const code = String(body?.code ?? '').trim();
+    if (!/^\d{6}$/.test(code)) {
+      throw new BadRequestException('Enter the six-digit reset code');
+    }
+    const passwordError = newPasswordError(body?.newPassword);
+    if (passwordError) throw new BadRequestException(passwordError);
+    if (body?.confirmPassword !== undefined && body.confirmPassword !== body.newPassword) {
+      throw new BadRequestException('Passwords do not match');
+    }
+    const newPassword = body.newPassword as string;
+
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    if (!user) {
+      throw new BadRequestException('Invalid or expired reset code');
+    }
+    const record = await this.prisma.passwordResetCode.findUnique({
+      where: { userId: user.id },
+    });
+    if (!record) {
+      throw new BadRequestException('Reset code not found. Request a new code.');
+    }
+    if (record.expiresAt.getTime() <= Date.now()) {
+      throw new BadRequestException('Reset code expired. Request a new code.');
+    }
+    const maxAttempts = passwordResetMaxAttempts();
+    if (record.attempts >= maxAttempts) {
+      throw new BadRequestException('Too many incorrect attempts. Request a new code.');
+    }
+
+    const matches = codeHashesMatch(record.codeHash, hashPasswordResetCode(user.id, code));
+    if (!matches) {
+      const attempts = record.attempts + 1;
+      await this.prisma.passwordResetCode.update({
+        where: { id: record.id },
+        data: { attempts },
+      });
+      const remaining = Math.max(0, maxAttempts - attempts);
+      if (remaining === 0) {
+        throw new BadRequestException('Too many incorrect attempts. Request a new code.');
+      }
+      throw new BadRequestException(
+        `Incorrect code. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.`,
+      );
+    }
+
+    // Consume the code before changing credentials so concurrent requests
+    // cannot reuse the same code.
+    const consumed = await this.prisma.passwordResetCode.deleteMany({
+      where: { id: record.id, userId: user.id },
+    });
+    if (consumed.count !== 1) {
+      throw new BadRequestException('Reset code not found. Request a new code.');
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+    const now = new Date();
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          passwordHash,
+          ...(user.emailVerified
+            ? {}
+            : { emailVerified: true, emailVerifiedAt: now }),
+        },
+      }),
+      this.prisma.refreshToken.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: now },
+      }),
+      this.prisma.emailVerificationCode.deleteMany({ where: { userId: user.id } }),
+    ]);
+
+    return { reset: true };
+  }
+
   async me(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -323,8 +498,12 @@ export class AuthService {
     const {
       passwordHash: _passwordHash,
       emailVerificationCode: _emailVerificationCode,
+      passwordResetCode: _passwordResetCode,
       ...safeUser
-    } = user as typeof user & { emailVerificationCode?: unknown };
+    } = user as typeof user & {
+      emailVerificationCode?: unknown;
+      passwordResetCode?: unknown;
+    };
     return {
       ...safeUser,
       wallet: safeUser.wallet

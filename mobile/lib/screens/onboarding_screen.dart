@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/pulse_api.dart';
 import '../widgets/country_picker_sheet.dart';
+import '../widgets/password_field.dart';
 import 'auth_screen.dart';
 import 'email_verification_screen.dart';
 import 'main_shell.dart';
@@ -209,6 +210,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   String _country = 'United States';
   bool _terms = false;
   bool _loading = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -223,23 +225,29 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
   Future<void> _continue() async {
     final email = _email.text.trim();
+    String? error;
     if (_name.text.trim().isEmpty ||
         _username.text.trim().isEmpty ||
-        !isEmailAddress(email) ||
-        _password.text.isEmpty ||
-        _password.text != _confirm.text ||
-        _dob == null ||
-        !_terms) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Complete all fields with a valid email, matching passwords and accept the terms',
-          ),
-        ),
-      );
+        !isEmailAddress(email)) {
+      error = 'Complete all required fields with a valid email address.';
+    } else if (_password.text.isEmpty) {
+      error = 'Password is required.';
+    } else if (_password.text != _confirm.text) {
+      error = 'Passwords do not match.';
+    } else if (_dob == null) {
+      error = 'Select your date of birth.';
+    } else if (!_terms) {
+      error = 'Accept the Terms and Conditions to continue.';
+    }
+    if (error != null) {
+      setState(() => _error = error);
       return;
     }
-    setState(() => _loading = true);
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final result = await context.read<PulseApi>().register({
         'fullName': _name.text.trim(),
@@ -267,13 +275,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            pulseErrorMessage(error, fallback: 'Could not create account'),
-          ),
-        ),
-      );
+      setState(() {
+        _error = pulseErrorMessage(error, fallback: 'Could not create account');
+      });
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -297,9 +301,27 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             const SizedBox(height: 12),
             _RegistrationField(label: 'Phone number (optional)', controller: _phone, keyboardType: TextInputType.phone),
             const SizedBox(height: 12),
-            _RegistrationField(label: 'Password', controller: _password, obscure: true),
+            PulsePasswordField(
+              key: const ValueKey('signup-password-field'),
+              fieldKey: const ValueKey('signup-password'),
+              visibilityKey: const ValueKey('signup-password-visibility'),
+              controller: _password,
+              enabled: !_loading,
+              label: 'Password',
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.newPassword],
+            ),
             const SizedBox(height: 12),
-            _RegistrationField(label: 'Confirm password', controller: _confirm, obscure: true),
+            PulsePasswordField(
+              key: const ValueKey('signup-confirm-field'),
+              fieldKey: const ValueKey('signup-confirm-password'),
+              visibilityKey: const ValueKey('signup-confirm-visibility'),
+              controller: _confirm,
+              enabled: !_loading,
+              label: 'Confirm password',
+              textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.newPassword],
+            ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: () async {
@@ -345,7 +367,25 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               contentPadding: EdgeInsets.zero,
               title: const Text('I agree to the Terms and Conditions'),
             ),
-            const SizedBox(height: 8),
+            if (_error != null) ...[
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFE1EC),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  _error!,
+                  style: const TextStyle(
+                    color: Color(0xFFC2185B),
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ] else
+              const SizedBox(height: 8),
             FilledButton(
               onPressed: _loading ? null : _continue,
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
@@ -368,20 +408,17 @@ class _RegistrationField extends StatelessWidget {
   const _RegistrationField({
     required this.label,
     required this.controller,
-    this.obscure = false,
     this.keyboardType,
   });
 
   final String label;
   final TextEditingController controller;
-  final bool obscure;
   final TextInputType? keyboardType;
 
   @override
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
-      obscureText: obscure,
       keyboardType: keyboardType,
       decoration: InputDecoration(
         labelText: label,

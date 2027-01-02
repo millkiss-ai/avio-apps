@@ -143,4 +143,56 @@ describe('EmailService', () => {
       new EmailService().sendVerificationCode('new@example.com', '123456', 5),
     ).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
+
+  it('refuses to send a password reset email when SMTP is not configured', async () => {
+    const service = new EmailService();
+    const error = await service
+      .sendPasswordResetCode('new@example.com', '654321', 10)
+      .catch((e) => e);
+    expect(error).toBeInstanceOf(ServiceUnavailableException);
+    expect(error.message).toBe(EMAIL_NOT_CONFIGURED_MESSAGE);
+    expect(createTransport).not.toHaveBeenCalled();
+  });
+
+  it('sends the password reset code with Pulse branding and expiry', async () => {
+    process.env.SMTP_HOST = 'smtp.example.com';
+    process.env.SMTP_PORT = '465';
+    process.env.SMTP_SECURE = 'true';
+    process.env.SMTP_USER = 'apikey';
+    process.env.SMTP_PASS = 'secret';
+    process.env.SMTP_FROM = 'Pulse <no-reply@example.com>';
+    sendMail.mockResolvedValue({ accepted: ['new@example.com'], rejected: [] });
+    const service = new EmailService();
+
+    await service.sendPasswordResetCode('new@example.com', '654321', 10);
+
+    expect(sendMail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        from: 'Pulse <no-reply@example.com>',
+        to: 'new@example.com',
+        subject: 'Reset your Pulse password',
+      }),
+    );
+    const mail = sendMail.mock.calls[0][0];
+    expect(mail.text).toContain('654321');
+    expect(mail.text).toContain('expires in 10 minutes');
+    expect(mail.text).toContain('password will not change');
+    expect(mail.html).toContain('654321');
+    expect(mail.html).toContain('#2AA4E8');
+    expect(mail.html).toContain('10 minutes');
+  });
+
+  it('maps password reset SMTP failures to an honest 503 without leaking details', async () => {
+    process.env.SMTP_HOST = 'smtp.example.com';
+    process.env.SMTP_FROM = 'Pulse <no-reply@example.com>';
+    sendMail.mockRejectedValue(new Error('535 authentication failed for secret'));
+    const error = await new EmailService()
+      .sendPasswordResetCode('new@example.com', '654321', 5)
+      .catch((e) => e);
+    expect(error).toBeInstanceOf(ServiceUnavailableException);
+    expect(error.message).toBe(
+      'Could not send the password reset email. Check the SMTP settings and try again.',
+    );
+    expect(error.message).not.toContain('secret');
+  });
 });

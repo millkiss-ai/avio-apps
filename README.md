@@ -95,6 +95,9 @@ Add these to `backend/.env` (see `backend/.env.example`) and restart the API:
 | `EMAIL_VERIFICATION_TTL_MINUTES` | Code lifetime, default `10` |
 | `EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS` | Minimum seconds between resends, default `60` |
 | `EMAIL_VERIFICATION_MAX_ATTEMPTS` | Wrong-code attempts before the code is locked, default `5` |
+| `PASSWORD_RESET_TTL_MINUTES` | Password reset code lifetime, default `10` (or `EMAIL_VERIFICATION_TTL_MINUTES` when set) |
+| `PASSWORD_RESET_RESEND_COOLDOWN_SECONDS` | Minimum seconds between reset code resends, default `60` |
+| `PASSWORD_RESET_MAX_ATTEMPTS` | Wrong reset-code attempts before lockout, default `5` |
 | `EMAIL_CODE_SECRET` | Secret for code hashing (falls back to `JWT_ACCESS_SECRET`); set a long random value in production |
 
 Provider examples:
@@ -107,7 +110,7 @@ Provider examples:
 
 Honest limits:
 
-- Until `SMTP_HOST` and `SMTP_FROM` are configured, `POST /api/auth/register` and `POST /api/auth/resend-verification` return `503` with `Email delivery is not configured. Set SMTP_HOST and SMTP_FROM (plus SMTP_USER and SMTP_PASS when your provider requires authentication) in backend/.env and restart the API.` No account is created and no code is faked.
+- Until `SMTP_HOST` and `SMTP_FROM` are configured, `POST /api/auth/register`, `POST /api/auth/resend-verification` and `POST /api/auth/forgot-password` return `503` with `Email delivery is not configured. Set SMTP_HOST and SMTP_FROM (plus SMTP_USER and SMTP_PASS when your provider requires authentication) in backend/.env and restart the API.` No account is created, no reset code is stored and no code is faked.
 - If the provider rejects or cannot be reached during registration, the new account is rolled back and the real error is returned. If a resend fails, the previous code stays valid and the UI shows the error.
 - Codes are single-use: verifying deletes the code, marks `emailVerified`/`emailVerifiedAt`, and returns session tokens. Requesting a new code replaces the previous one and resets attempts.
 - `POST /api/auth/register` no longer accepts phone-only sign-ups; a valid email address is required. Existing accounts keep their phone/username login.
@@ -129,6 +132,29 @@ Honest limits:
 | `POST /api/auth/resend-verification` | `{ email }` | `201 { sent: true, email, expiresInSeconds, resendAfterSeconds }`; replaces the code (and resets attempts). `404` unknown email; `400` already verified; `429 { retryAfterSeconds }` within the cooldown; `503` SMTP not configured |
 
 Migration `backend/prisma/migrations/20261224010000_email_verification` adds `User.emailVerified` (default `false`), `User.emailVerifiedAt`, and the `EmailVerificationCode` table, and marks every pre-existing account as verified.
+
+## Password Recovery
+
+The **Login** card now has a **Forgot password?** link, and every password entry in the app has an eye button that shows or hides the typed password: sign-in, create-account password + confirm password, the standalone **Sign Up** form (`onboarding_screen.dart`), the reset form's new password + confirm password, and **Account security → Change password** (current password + new password). Each field toggles independently.
+
+### Recovery flow (mobile)
+
+1. **Login → Forgot password?** (`auth_screen.dart` → `password_reset_screen.dart`). The email typed in the login identifier field is prefilled when it is a valid email address.
+2. **Recover password** (`ForgotPasswordScreen`) asks for the account email, validates it locally and calls `POST /api/auth/forgot-password`. The server error (for example the SMTP `503` setup hint) is shown inline; the screen never pretends a code was sent.
+3. **Reset password** (`ResetPasswordScreen`) collects the six-digit emailed code, a new password (at least 8 characters) and confirm password — each with its own eye button. It shows a live resend countdown, calls `POST /api/auth/forgot-password` for resends and respects server `retryAfterSeconds` cooldowns.
+4. A successful `POST /api/auth/reset-password` consumes the code, updates the password, verifies the email, revokes all refresh tokens and returns to **Login** with the email prefilled and `Password reset. Sign in with your new password.` The user signs in with the new password; no session is created automatically.
+
+### Recovery security and API
+
+- Codes are six digits, stored only as a domain-separated HMAC hash (`PasswordResetCode`, `hashPasswordResetCode`), expire after 10 minutes by default, are single-use, allow 5 wrong attempts and obey the resend cooldown. Emails are sent by `EmailService.sendPasswordResetCode` through the same SMTP settings as verification.
+- `POST /api/auth/forgot-password` returns the same generic `{ sent, email, expiresInSeconds, resendAfterSeconds }` response whether or not an account uses the email, and only sends mail when the account exists. A `429 { retryAfterSeconds }` is returned while a code was just sent for an existing account; this honest cooldown response can reveal that an account exists if the endpoint is probed again within the cooldown window. `503` is returned honestly when SMTP is not configured.
+- `POST /api/auth/reset-password` requires `{ email, code, newPassword, confirmPassword? }`, rejects passwords shorter than 8 characters or mismatched confirm passwords, marks an unverified account's email as verified (the code proves mailbox ownership), revokes every active refresh token and never returns tokens.
+- Migration `backend/prisma/migrations/20270101000000_password_reset` creates `PasswordResetCode`.
+
+| Endpoint | Body | Result |
+| --- | --- | --- |
+| `POST /api/auth/forgot-password` | `{ email }` | `201 { sent: true, email, expiresInSeconds, resendAfterSeconds }`; sends a six-digit reset code only when the account exists. `400` invalid email; `429 { retryAfterSeconds }` during cooldown; `503` SMTP not configured or delivery failed |
+| `POST /api/auth/reset-password` | `{ email, code, newPassword, confirmPassword? }` | `201 { reset: true }`; consumed code, new bcrypt hash, verified email, refresh tokens revoked. `400` invalid email/code, short or mismatched password, wrong/expired/locked code |
 
 ## User Profiles (Module 4)
 
@@ -973,12 +999,12 @@ No secrets are committed; `backend/.env` stays untracked.
 # Backend
 cd backend
 npm run build
-npm test -- --runInBand        # 15 suites, 201 tests passing (economy.service.spec.ts + admin-ops.service.spec.ts)
+npm test -- --runInBand        # 15 suites, 216 tests passing (economy, admin-ops, auth password recovery + email delivery)
 
 # Mobile
 cd ../mobile
 C:\src\flutter\bin\flutter.bat analyze                 # 0 errors (pre-existing warnings/info in unrelated screens)
-C:\src\flutter\bin\flutter.bat test                    # 187 tests passing
+C:\src\flutter\bin\flutter.bat test                    # 194 tests passing (incl. auth_password_reset_test.dart)
 C:\src\flutter\bin\flutter.bat build web --release --no-wasm-dry-run
 ```
 
@@ -995,7 +1021,8 @@ Live verification performed against the seeded database, live backend (`http://l
   - Withdrawals: below-minimum (`4,999` → `400`), unsupported method `400`, above-balance `400`; request reserves 5,000; idempotency replay returns same request (`alreadyProcessed`); hold ledger `-5000`; cancel refunds; idempotent cancel; kyc/approval-state guards; admin queue shows user/KYC/account; approve → paid without reference `400`; paid with real reference; repeated transitions `alreadyProcessed`; second request paid, third rejected with note and refunded; final wallet balance `B - 5000` (`7,200` = 12,200 − 5,000), `pending 0`, `lifetimeWithdrawn 5000`, `lifetimeEarned 200`; stats `PAID=1`, `REJECTED=1`.
   - Admin users search, overview stats, audit log contains settings/package/KYC/withdrawal actions.
   - Fixture cleanup removed all `e2e_*` users, ledger rows, audit rows and packages; economy settings were restored (`chatRateCoins=30`, billing enabled) and seeded state verified (`nova` 250/6,500, `kai` 100/0, 7 packages).
-- **Flutter tests** (`economy_helpers_test.dart`, `economy_smoke_test.dart`, `admin_economy_smoke_test.dart`, wallet helper tests + existing suites) — 187 passed (admin smoke covers user filters/manage sheet adjust/status/role, reports, support, transactions/purchases, audit, analytics and broadcast; economy smoke covers the men-only **Coins** profile entry and coin-balance-only screen, and verifies the woman profile stays unchanged).
+- **Password recovery live check** (migration `20270101000000_password_reset` applied, backend rebuilt/restarted and web rebuilt): **Login** shows **Forgot password?**; the eye button changes the password input from `type=password` to `type=text` and back (`Show password` / `Hide password`); **Create account** mode shows Password + Confirm password with separate eye buttons and blocks mismatches with inline `Passwords do not match.`; **Recover password → Reset password** works for a generic email response and shows the code / new password / confirm password fields with independent eye buttons, resend countdown and inline validation. API E2E against a throwaway `resetcheck` user with an inserted hashed reset code confirmed `POST /api/auth/reset-password` returns `201 {reset:true}`, the old password returns `401`, the new password returns `201` with tokens, `emailVerified` becomes `true`, the old refresh token is revoked and the reset code is deleted; unknown emails get the same generic forgot-password response without sending mail, and throwaway data was removed afterwards.
+- **Flutter tests** (`auth_password_reset_test.dart`, `economy_helpers_test.dart`, `economy_smoke_test.dart`, `admin_economy_smoke_test.dart`, wallet helper tests + existing suites) - 194 passed (password reset tests cover eye toggles on sign-in/create-account/sign-up/reset/account-security, confirm-password mismatch, forgot-password validation and honest 503 errors, full recover → reset flow, wrong-code errors, resend cooldown and prefilled return to sign-in; admin smoke covers user filters/manage sheet adjust/status/role, reports, support, transactions/purchases, audit, analytics and broadcast; economy smoke covers the men-only **Coins** profile entry and coin-balance-only screen, and verifies the woman profile stays unchanged). Backend tests (`auth.service.spec.ts`, `email.service.spec.ts` + suite) - 216 passed, including reset code hashing, generic unknown-email response, cooldown/replacement, rollback on SMTP failure, expiry, 5-attempt lockout, single use, session revocation, email verification on reset and configurable TTL/cooldown/attempts.
 - **Live browser verification** at `http://localhost:8080` with the rebuilt web bundle:
   - Logged in as `pulseadmin` → Profile shows **Economy admin dashboard** → Overview tab renders live stats (501 users, 239 women, coins in wallets, 6,500 diamonds, pending queues empty, audit) from `/api/admin/overview`; Settings tab renders all editable inputs (chat 30, voice 250, video 1,000, earn share, diamonds per `$1`, minimum withdrawal, fee) with live values.
   - Logged in as `nova` → Profile shows **Diamonds & earnings** (no admin dashboard entry) → renders `6,500 diamonds ≈ $1.30`, lifetime earned 0, withdrawn 0, live conversion/minimum note, rate card, **Request withdrawal** / **Verify identity (KYC)** buttons and the seeded `ADJUSTMENT` ledger row labelled as not earned from payments.

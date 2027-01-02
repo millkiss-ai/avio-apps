@@ -84,24 +84,81 @@ export class EmailService {
   </body>
 </html>`;
 
+    await this.sendCodeEmail({
+      to,
+      subject: 'Your Pulse verification code',
+      text,
+      html,
+      logLabel: 'verification',
+      failureMessage:
+        'Could not send the verification email. Check the SMTP settings and try again.',
+    });
+  }
+
+  async sendPasswordResetCode(to: string, code: string, expiresInMinutes: number): Promise<void> {
+    const settings = this.settings;
+    if (!settings) throw new ServiceUnavailableException(EMAIL_NOT_CONFIGURED_MESSAGE);
+
+    const text = [
+      `Your Pulse password reset code is: ${code}`,
+      '',
+      `Enter this code in the app to set a new password. It expires in ${expiresInMinutes} minute${expiresInMinutes === 1 ? '' : 's'}.`,
+      'If you did not request a password reset, you can ignore this email. Your password will not change.',
+    ].join('\n');
+
+    const html = `<!doctype html>
+<html>
+  <body style="margin:0;padding:24px;background:#f2f7fc;font-family:Arial,Helvetica,sans-serif;color:#142133;">
+    <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:18px;padding:32px;border-top:6px solid #2AA4E8;">
+      <h1 style="margin:0 0 8px;font-size:24px;color:#142133;">Reset your Pulse password</h1>
+      <p style="margin:0 0 20px;line-height:1.5;color:#3f4b5b;">Enter this six-digit code in the Pulse app to choose a new password:</p>
+      <p style="margin:0 0 20px;font-size:34px;font-weight:800;letter-spacing:8px;color:#2AA4E8;">${code}</p>
+      <p style="margin:0 0 12px;line-height:1.5;color:#3f4b5b;">The code expires in ${expiresInMinutes} minute${expiresInMinutes === 1 ? '' : 's'}.</p>
+      <p style="margin:0;color:#6b7a8f;font-size:13px;line-height:1.5;">If you did not request a password reset, you can ignore this email. Your password will not change.</p>
+    </div>
+  </body>
+</html>`;
+
+    await this.sendCodeEmail({
+      to,
+      subject: 'Reset your Pulse password',
+      text,
+      html,
+      logLabel: 'password reset',
+      failureMessage:
+        'Could not send the password reset email. Check the SMTP settings and try again.',
+    });
+  }
+
+  private async sendCodeEmail(input: {
+    to: string;
+    subject: string;
+    text: string;
+    html: string;
+    logLabel: string;
+    failureMessage: string;
+  }): Promise<void> {
+    const settings = this.settings;
+    if (!settings) throw new ServiceUnavailableException(EMAIL_NOT_CONFIGURED_MESSAGE);
+
     try {
       const info = await this.getTransporter().sendMail({
         from: settings.from,
-        to,
+        to: input.to,
         replyTo: settings.replyTo,
-        subject: 'Your Pulse verification code',
-        text,
-        html,
+        subject: input.subject,
+        text: input.text,
+        html: input.html,
       });
       if (Array.isArray(info.rejected) && info.rejected.length > 0) {
-        throw new Error(`SMTP rejected recipient ${maskEmail(to)}`);
+        throw new Error(`SMTP rejected recipient ${maskEmail(input.to)}`);
       }
     } catch (error) {
       const detail = error instanceof Error ? error.message : 'unknown SMTP error';
-      this.logger.error(`Could not send verification email to ${maskEmail(to)}: ${detail}`);
-      throw new ServiceUnavailableException(
-        'Could not send the verification email. Check the SMTP settings and try again.',
+      this.logger.error(
+        `Could not send ${input.logLabel} email to ${maskEmail(input.to)}: ${detail}`,
       );
+      throw new ServiceUnavailableException(input.failureMessage);
     }
   }
 

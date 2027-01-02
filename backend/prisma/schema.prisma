@@ -58,6 +58,7 @@ model User {
   wallet                Wallet?
   refreshTokens         RefreshToken[]
   emailVerificationCode EmailVerificationCode?
+  passwordResetCode     PasswordResetCode?
   posts                 Post[]
   comments              Comment[]
   commentLikes          CommentLike[]
@@ -169,6 +170,17 @@ model RefreshToken {
 }
 
 model EmailVerificationCode {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  sentAt    DateTime @default(now())
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PasswordResetCode {
   id        String   @id @default(cuid())
   userId    String   @unique
   codeHash  String

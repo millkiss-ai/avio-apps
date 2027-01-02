@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../api/pulse_api.dart';
+import '../widgets/password_field.dart';
 
 const _muted = Color(0xFF777C86);
 const _primary = Color(0xFF2AA4E8);
@@ -170,9 +171,28 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
               children: [
                 // Change password
                 _section('Change password', [
-                  TextField(controller: _currentPwController, obscureText: true, decoration: const InputDecoration(labelText: 'Current password', border: OutlineInputBorder())),
-                  const SizedBox(height: 8),
-                  TextField(controller: _newPwController, obscureText: true, decoration: const InputDecoration(labelText: 'New password', border: OutlineInputBorder())),
+                  PulsePasswordField(
+                    key: const ValueKey('security-current-password-field'),
+                    fieldKey: const ValueKey('security-current-password'),
+                    visibilityKey: const ValueKey('security-current-password-visibility'),
+                    controller: _currentPwController,
+                    enabled: !_changingPassword,
+                    label: 'Current password',
+                    textInputAction: TextInputAction.next,
+                    autofillHints: const [AutofillHints.password],
+                  ),
+                  const SizedBox(height: 12),
+                  PulsePasswordField(
+                    key: const ValueKey('security-new-password-field'),
+                    fieldKey: const ValueKey('security-new-password'),
+                    visibilityKey: const ValueKey('security-new-password-visibility'),
+                    controller: _newPwController,
+                    enabled: !_changingPassword,
+                    label: 'New password',
+                    helperText: 'At least 8 characters',
+                    textInputAction: TextInputAction.done,
+                    autofillHints: const [AutofillHints.newPassword],
+                  ),
                   const SizedBox(height: 12),
                   ElevatedButton(
                     onPressed: _changingPassword ? null : _changePassword,
@@ -191,12 +211,15 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                 ]),
                 // Two-factor
                 _section('Two-factor authentication', [
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: _twoFactor,
-                    onChanged: _toggle2FA,
-                    title: const Text('Enable 2FA', style: TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text('Add an extra layer of security to your account.', style: TextStyle(color: _muted, fontSize: 13)),
+                  Material(
+                    type: MaterialType.transparency,
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: _twoFactor,
+                      onChanged: _toggle2FA,
+                      title: const Text('Enable 2FA', style: TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text('Add an extra layer of security to your account.', style: TextStyle(color: _muted, fontSize: 13)),
+                    ),
                   ),
                 ]),
                 // Active sessions

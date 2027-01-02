@@ -96,6 +96,31 @@ class PulseApi extends ChangeNotifier {
     return Map<String, dynamic>.from(response.data as Map);
   }
 
+  /// Requests a six-digit password reset code for [email]. The API returns the
+  /// same generic response whether or not an account uses the address.
+  Future<Map<String, dynamic>> forgotPassword(String email) async {
+    final response = await dio.post('/auth/forgot-password', data: {
+      'email': email,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Completes password recovery with the emailed code and a new password.
+  /// No session is created; the user signs in with the new password.
+  Future<void> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+    String? confirmPassword,
+  }) async {
+    await dio.post('/auth/reset-password', data: {
+      'email': email,
+      'code': code,
+      'newPassword': newPassword,
+      if (confirmPassword != null) 'confirmPassword': confirmPassword,
+    });
+  }
+
   Future<void> login(String identifier, String password) async {
     final response = await dio.post('/auth/login', data: {
       'identifier': identifier,

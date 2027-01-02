@@ -26,6 +26,19 @@ export class AuthController {
     return this.auth.resendVerification(body);
   }
 
+  @Post('forgot-password')
+  forgotPassword(@Body() body: { email?: string }) {
+    return this.auth.forgotPassword(body ?? {});
+  }
+
+  @Post('reset-password')
+  resetPassword(
+    @Body()
+    body: { email?: string; code?: string; newPassword?: string; confirmPassword?: string },
+  ) {
+    return this.auth.resetPassword(body ?? {});
+  }
+
   @Post('refresh')
   refresh(@Body() body: { refreshToken: string }) {
     return this.auth.refresh(body.refreshToken);

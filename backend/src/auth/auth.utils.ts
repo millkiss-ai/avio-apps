@@ -4,6 +4,26 @@ export const EMAIL_CODE_LENGTH = 6;
 export const DEFAULT_EMAIL_CODE_TTL_MINUTES = 10;
 export const DEFAULT_EMAIL_RESEND_COOLDOWN_SECONDS = 60;
 export const DEFAULT_EMAIL_MAX_ATTEMPTS = 5;
+export const MIN_PASSWORD_LENGTH = 8;
+
+export function passwordResetCodeTtlMinutes(): number {
+  const parsed = Number.parseInt(process.env.PASSWORD_RESET_TTL_MINUTES ?? '', 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : emailCodeTtlMinutes();
+}
+
+export function passwordResetCodeTtlMs(): number {
+  return passwordResetCodeTtlMinutes() * 60 * 1000;
+}
+
+export function passwordResetResendCooldownSeconds(): number {
+  const parsed = Number.parseInt(process.env.PASSWORD_RESET_RESEND_COOLDOWN_SECONDS ?? '', 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : emailResendCooldownSeconds();
+}
+
+export function passwordResetMaxAttempts(): number {
+  const parsed = Number.parseInt(process.env.PASSWORD_RESET_MAX_ATTEMPTS ?? '', 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : emailMaxAttempts();
+}
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -35,6 +55,26 @@ export function hashVerificationCode(userId: string, code: string): string {
   return createHmac('sha256', verificationCodePepper())
     .update(`${userId}:${code}`)
     .digest('hex');
+}
+
+/** Password reset codes are domain-separated from email verification codes. */
+export function hashPasswordResetCode(userId: string, code: string): string {
+  return createHmac('sha256', verificationCodePepper())
+    .update(`password-reset:${userId}:${code}`)
+    .digest('hex');
+}
+
+export function newPasswordError(password: unknown): string | null {
+  if (typeof password !== 'string' || password.length === 0) {
+    return 'New password is required';
+  }
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return `New password must be at least ${MIN_PASSWORD_LENGTH} characters`;
+  }
+  if (password.length > 128) {
+    return 'New password must be 128 characters or fewer';
+  }
+  return null;
 }
 
 export function codeHashesMatch(storedHash: string, computedHash: string): boolean {
